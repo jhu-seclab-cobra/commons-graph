@@ -197,4 +197,4 @@ For the planned array and typed adjacency implementation, register keys/kinds be
 
 ## Open Gaps
 
-[Storage mechanism questions](design-gaps-storage.md) identify costs and unsupported capabilities.
+[Storage mechanism questions](design-gaps-storage.md) identify costs and unsupported capabilities. When the platform identifies a `.gml` file as `application/gml+xml`, `JgraphtGmlIOImpl.isValidFile` rejects files the exporter wrote. This Storage file API case has no PHP Finding and is reproduced by `isValidFile returns true for exported gml file` in [JgraphtGmlIOImplTest](../commons-graph-impl-jgrapht/src/test/kotlin/edu/jhu/cobra/commons/graph/nio/JgraphtGmlIOImplTest.kt).
