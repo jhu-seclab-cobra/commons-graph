@@ -33,11 +33,12 @@ public object NativeCsvIOImpl : IStorageExporter, IStorageImporter {
         predicate: EntityFilter,
     ): Path {
         NativeCsvWriter(path = dstFile).use { writer ->
-            from.nodeIDs.filter(predicate).forEach { nodeId ->
+            val nodeIDs = from.nodeIDs.filterTo(LinkedHashSet(), predicate)
+            nodeIDs.forEach { nodeId ->
                 writer.writeNode(nodeId.toString(), from.getNodeProperties(nodeId))
             }
-            from.edgeIDs.filter(predicate).forEach { edgeId ->
-                val (src, dst, tag) = from.getEdgeStructure(edgeId)
+            from.findEdgesForExport(nodeIDs, predicate).forEach { (edgeId, edge) ->
+                val (src, dst, tag) = edge
                 writer.writeEdge(edgeId.toString(), src.toString(), dst.toString(), tag, from.getEdgeProperties(edgeId))
             }
             for (name in from.metaNames) {

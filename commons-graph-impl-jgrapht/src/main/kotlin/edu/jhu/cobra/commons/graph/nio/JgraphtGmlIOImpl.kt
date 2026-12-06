@@ -5,19 +5,13 @@ import edu.jhu.cobra.commons.graph.storage.logCompletion
 import edu.jhu.cobra.commons.graph.storage.nio.EntityFilter
 import edu.jhu.cobra.commons.graph.storage.nio.IStorageExporter
 import edu.jhu.cobra.commons.graph.storage.nio.IStorageImporter
+import edu.jhu.cobra.commons.graph.storage.nio.findEdgesForExport
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.serializer.DftCharBufferSerializerImpl
 import edu.jhu.cobra.commons.value.serializer.Type
 import edu.jhu.cobra.commons.value.serializer.asCharBuffer
 import io.github.oshai.kotlinlogging.KotlinLogging
-import java.nio.BufferUnderflowException
-import java.nio.file.Files
-import java.nio.file.Path
-import kotlin.io.path.exists
-import kotlin.io.path.fileSize
-import kotlin.io.path.isRegularFile
-import kotlin.io.path.notExists
 import org.jgrapht.graph.DirectedPseudograph
 import org.jgrapht.nio.Attribute
 import org.jgrapht.nio.AttributeType
@@ -26,6 +20,13 @@ import org.jgrapht.nio.ImportException
 import org.jgrapht.nio.gml.GmlExporter
 import org.jgrapht.nio.gml.GmlImporter
 import org.jgrapht.util.SupplierUtil
+import java.nio.BufferUnderflowException
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.exists
+import kotlin.io.path.fileSize
+import kotlin.io.path.isRegularFile
+import kotlin.io.path.notExists
 
 private val operationLogger = KotlinLogging.logger {}
 
@@ -60,22 +61,16 @@ public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {
     ): Path {
         require(dstFile.notExists() || dstFile.fileSize() == 0L) { "File $dstFile already exists" }
         val exporter = GmlExporter<Int, Int>()
-        val nodeList = from.nodeIDs.filter(predicate).toList()
+        val nodeList = from.nodeIDs.filter(predicate)
         val idOfVx = nodeList.withIndex().associate { (index, node) -> node to index }
-        // An edge whose endpoint node was filtered out cannot be represented; skip it.
-        val edgeList =
-            from.edgeIDs.filter(predicate).filter { edgeID ->
-                val structure = from.getEdgeStructure(edgeID)
-                structure.src in idOfVx && structure.dst in idOfVx
-            }
+        val edgeList = from.findEdgesForExport(idOfVx.keys, predicate).toList()
         exporter.setVertexAttributeProvider { index: Int ->
             val nodeID = nodeList[index]
             val metaProp = mapOf(NODE_ID_ATTR to StrVal(nodeID.toString()))
             metaProp.mapValues { (_, value) -> value.toAttribute } + propertyAttributes(from.getNodeProperties(nodeID))
         }
         exporter.setEdgeAttributeProvider { index: Int ->
-            val edgeID = edgeList[index]
-            val structure = from.getEdgeStructure(edgeID)
+            val (edgeID, structure) = edgeList[index]
             val metaProp =
                 mapOf(
                     EDGE_SRC_ATTR to StrVal(structure.src.toString()),
@@ -86,8 +81,7 @@ public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {
         }
         val graph = DirectedPseudograph<Int, Int>(Int::class.java)
         nodeList.forEachIndexed { index, _ -> graph.addVertex(index) }
-        edgeList.forEachIndexed { index, edge ->
-            val edgeStructure = from.getEdgeStructure(edge)
+        edgeList.forEachIndexed { index, (_, edgeStructure) ->
             graph.addEdge(idOfVx.getValue(edgeStructure.src), idOfVx.getValue(edgeStructure.dst), index)
         }
         exporter.setParameter(GmlExporter.Parameter.EXPORT_CUSTOM_VERTEX_ATTRIBUTES, true)

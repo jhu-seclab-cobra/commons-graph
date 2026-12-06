@@ -32,6 +32,7 @@ import kotlin.test.assertTrue
  * - `export creates parent directories if not exist`
  * - `export throws when file already exists`
  * - `export with node predicate filters nodes and edges`
+ * - `filtered export round trip keeps only edges between exported nodes`
  * - `export throws when node property uses reserved key` -- "_nid" would be overwritten
  * - `export throws when edge property uses reserved key` -- "_etag" would be overwritten
  * - `import throws when node record lacks nid key` -- foreign node record is not skipped silently
@@ -129,6 +130,26 @@ internal class MapDbGraphIOImplTest {
         assertEquals(2, dstStorage.nodeIDs.size)
         assertEquals(1, dstStorage.edgeIDs.size)
         dstStorage.close()
+    }
+
+    @Test
+    fun `filtered export round trip keeps only edges between exported nodes`() {
+        val first = srcStorage.addNode(mapOf("name" to "a".strVal))
+        val second = srcStorage.addNode(mapOf("name" to "c".strVal))
+        val excluded = srcStorage.addNode(mapOf("name" to "b".strVal))
+        srcStorage.addEdge(first, excluded, tag = "excluded destination")
+        srcStorage.addEdge(excluded, first, tag = "excluded source")
+        val excludedEdge = srcStorage.addEdge(second, first, tag = "excluded edge")
+        srcStorage.addEdge(first, second, tag = "keep")
+        MapDbGraphIOImpl.export(tempFile, srcStorage) { it != excluded && it != excludedEdge }
+        MapDBStorageImpl { memoryDB() }.use { target ->
+            MapDbGraphIOImpl.import(tempFile, target)
+            val edge = target.getEdgeStructure(target.edgeIDs.single())
+            assertEquals(setOf(edge.src, edge.dst), target.nodeIDs)
+            assertEquals("a".strVal, target.getNodeProperty(edge.src, "name"))
+            assertEquals("c".strVal, target.getNodeProperty(edge.dst, "name"))
+            assertEquals("keep", edge.tag)
+        }
     }
 
     // -- Reserved property keys --

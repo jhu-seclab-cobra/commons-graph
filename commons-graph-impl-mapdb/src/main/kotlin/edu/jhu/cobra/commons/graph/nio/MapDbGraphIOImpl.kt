@@ -2,26 +2,27 @@ package edu.jhu.cobra.commons.graph.nio
 
 import edu.jhu.cobra.commons.graph.InvalidPropNameException
 import edu.jhu.cobra.commons.graph.storage.IStorage
-import edu.jhu.cobra.commons.graph.storage.logCompletion
 import edu.jhu.cobra.commons.graph.storage.MapDbValSerializer
+import edu.jhu.cobra.commons.graph.storage.logCompletion
 import edu.jhu.cobra.commons.graph.storage.nio.EntityFilter
 import edu.jhu.cobra.commons.graph.storage.nio.IStorageExporter
 import edu.jhu.cobra.commons.graph.storage.nio.IStorageImporter
+import edu.jhu.cobra.commons.graph.storage.nio.findEdgesForExport
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.MapVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.mapVal
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.mapdb.DB
+import org.mapdb.DBException
+import org.mapdb.DBMaker
 import java.nio.file.Path
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.notExists
-import org.mapdb.DB
-import org.mapdb.DBException
-import org.mapdb.DBMaker
 
 private val operationLogger = KotlinLogging.logger {}
 
@@ -70,15 +71,15 @@ public object MapDbGraphIOImpl : IStorageExporter, IStorageImporter {
         predicate: EntityFilter,
     ): Path {
         require(dstFile.notExists()) { "File $dstFile already exists" }
-        val exportNodeIds = from.nodeIDs.filter(predicate)
-        val exportEdgeIds = from.edgeIDs.filter(predicate)
-        exportNodeIds.forEach { rejectReservedProps(it, from.getNodeProperties(it)) }
-        exportEdgeIds.forEach { rejectReservedProps(it, from.getEdgeProperties(it)) }
+        val exportNodeIDs = from.nodeIDs.filterTo(LinkedHashSet(), predicate)
+        val exportedEdges = from.findEdgesForExport(exportNodeIDs, predicate).toList()
+        exportNodeIDs.forEach { rejectReservedProps(it, from.getNodeProperties(it)) }
+        exportedEdges.forEach { (edgeId, _) -> rejectReservedProps(edgeId, from.getEdgeProperties(edgeId)) }
         if (dstFile.parent.notExists()) dstFile.createParentDirectories()
         val dbManager = DBMaker.fileDB(dstFile.toFile()).fileMmapEnableIfSupported().make()
         dbManager.use {
-            exportNodes(dbManager, from, exportNodeIds)
-            exportEdges(dbManager, from, exportEdgeIds)
+            exportNodes(dbManager, from, exportNodeIDs)
+            exportEdges(dbManager, from, exportedEdges)
             exportMeta(dbManager, from)
         }
         return dstFile
@@ -87,7 +88,7 @@ public object MapDbGraphIOImpl : IStorageExporter, IStorageImporter {
     private fun exportNodes(
         dbManager: DB,
         from: IStorage,
-        nodeIds: List<Int>,
+        nodeIds: Set<Int>,
     ) {
         val nodesList = dbManager.indexTreeList("nodes", mapValSerializer).create()
         nodeIds.forEach { nodeID ->
@@ -99,12 +100,11 @@ public object MapDbGraphIOImpl : IStorageExporter, IStorageImporter {
     private fun exportEdges(
         dbManager: DB,
         from: IStorage,
-        edgeIds: List<Int>,
+        edges: List<Pair<Int, IStorage.EdgeStructure>>,
     ) {
         val edgesList = dbManager.indexTreeList("edges", mapValSerializer).create()
-        edgeIds.forEach { edgeID ->
+        edges.forEach { (edgeID, structure) ->
             val edgeProperties = from.getEdgeProperties(id = edgeID).mapVal
-            val structure = from.getEdgeStructure(edgeID)
             edgesList.add(
                 edgeProperties.also {
                     it[EDGE_SRC_KEY] = IntVal(structure.src.toLong())

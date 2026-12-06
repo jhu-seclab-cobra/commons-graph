@@ -1,7 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage.nio
 
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
-import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 import java.nio.file.Files
 import java.nio.file.Path
@@ -15,8 +14,9 @@ import kotlin.test.assertEquals
 /*
  * Black-box tests for NativeCsvIOImpl: node and edge predicates on export and import.
  *
- * - `export with node filter excludes filtered nodes` -- node filter predicate
+ * - `filtered export round trip can retain one node and no edges` -- excluded destination
  * - `export with edge filter excludes filtered edges` -- edge filter predicate
+ * - `filtered export round trip keeps only edges between exported nodes`
  * - `import with node filter excludes node and its edges` -- node predicate skips the node and
  *   every edge referencing it
  * - `import with edge filter excludes edge but keeps nodes` -- edge predicate skips only the edge
@@ -43,19 +43,19 @@ internal class NativeCsvIOImplFilterTest {
     // Export with filter predicate
     // ========================================================================
     @Test
-    fun `export with node filter excludes filtered nodes`() {
-        val n1 = storage.addNode(mapOf("name" to "Keep".strVal))
-        val n2 = storage.addNode(mapOf("name" to "Drop".strVal))
+    fun `filtered export round trip can retain one node and no edges`() {
+        val kept = storage.addNode(mapOf("name" to "a".strVal))
+        val excluded = storage.addNode(mapOf("name" to "b".strVal))
+        val edge = storage.addEdge(kept, excluded, tag = "a to b")
 
         val exportPath = tempDir.resolve("filtered_nodes")
-        NativeCsvIOImpl.export(exportPath, storage) { it == n1 }
+        NativeCsvIOImpl.export(exportPath, storage) { it == kept || it == edge }
 
         val target = NativeStorageImpl()
         NativeCsvIOImpl.import(exportPath, target)
 
-        assertEquals(1, target.nodeIDs.size)
-        val name = (target.getNodeProperties(target.nodeIDs.first())["name"] as StrVal).core
-        assertEquals("Keep", name)
+        assertEquals("a".strVal, target.getNodeProperty(target.nodeIDs.single(), "name"))
+        assertEquals(emptySet(), target.edgeIDs)
     }
 
     @Test
@@ -78,6 +78,26 @@ internal class NativeCsvIOImplFilterTest {
         assertEquals(1, target.edgeIDs.size)
         val tag = target.getEdgeStructure(target.edgeIDs.first()).tag
         assertEquals("keep", tag)
+    }
+
+    @Test
+    fun `filtered export round trip keeps only edges between exported nodes`() {
+        val first = storage.addNode(mapOf("name" to "a".strVal))
+        val second = storage.addNode(mapOf("name" to "c".strVal))
+        val excluded = storage.addNode(mapOf("name" to "b".strVal))
+        storage.addEdge(first, excluded, tag = "excluded destination")
+        storage.addEdge(excluded, first, tag = "excluded source")
+        val excludedEdge = storage.addEdge(second, first, tag = "excluded edge")
+        storage.addEdge(first, second, tag = "keep")
+        val exportPath = tempDir.resolve("filtered_endpoints")
+        NativeCsvIOImpl.export(exportPath, storage) { it != excluded && it != excludedEdge }
+        val target = NativeStorageImpl()
+        NativeCsvIOImpl.import(exportPath, target)
+        val edge = target.getEdgeStructure(target.edgeIDs.single())
+        assertEquals(setOf(edge.src, edge.dst), target.nodeIDs)
+        assertEquals("a".strVal, target.getNodeProperty(edge.src, "name"))
+        assertEquals("c".strVal, target.getNodeProperty(edge.dst, "name"))
+        assertEquals("keep", edge.tag)
     }
 
     // -- Import filtering (C5.3) --

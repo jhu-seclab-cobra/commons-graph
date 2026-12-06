@@ -12,10 +12,11 @@ public interface IStorageExporter {
     /**
      * Exports data from an [IStorage] object to a destination file specified by [dstFile].
      *
+     * An edge is exported only when both endpoint nodes are exported.
+     *
      * @param dstFile The path to the destination file.
      * @param from The [IStorage] object from which to export data.
-     * @param predicate An optional [EntityFilter] predicate used to filter the entities to be exported.
-     *                  By default, all entities will be exported.
+     * @param predicate An [EntityFilter] on node and edge IDs. By default, it accepts all IDs.
      * @return The path to the exported file.
      */
     public fun export(
@@ -24,3 +25,15 @@ public interface IStorageExporter {
         predicate: EntityFilter = { true },
     ): Path
 }
+
+internal fun IStorage.findEdgesForExport(
+    exportedNodeIDs: Set<Int>,
+    predicate: EntityFilter,
+): Sequence<Pair<Int, IStorage.EdgeStructure>> =
+    edgeIDs
+        .asSequence()
+        .filter(predicate)
+        .mapNotNull { edgeId ->
+            val edge = getEdgeStructure(edgeId)
+            if (edge.src in exportedNodeIDs && edge.dst in exportedNodeIDs) edgeId to edge else null
+        }

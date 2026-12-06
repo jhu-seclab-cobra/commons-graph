@@ -13,7 +13,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -26,7 +25,7 @@ import kotlin.test.assertTrue
  * - `export and import preserve nonempty storage attributes` -- reserved and encoded names retain all values
  * - `import with node filter excludes node and its edges` -- node predicate skips the node
  *   and every edge referencing it
- * - `export with node filter skips edges of filtered nodes` -- no NPE on dangling edges
+ * - `filtered export round trip keeps only edges between exported nodes`
  * - `import decodes short serialized attribute values` -- 5-char frames such as `True:` survive
  */
 internal class JgraphtGmlIOImplImportTest {
@@ -135,16 +134,22 @@ internal class JgraphtGmlIOImplImportTest {
     }
 
     @Test
-    fun `export with node filter skips edges of filtered nodes`() {
-        val n1 = srcStorage.addNode(mapOf("name" to "a".strVal))
-        val n2 = srcStorage.addNode(mapOf("name" to "b".strVal))
-        srcStorage.addEdge(n1, n2, "dangling")
-
-        JgraphtGmlIOImpl.export(tempFile, srcStorage) { it != n2 }
-
-        val content = Files.readString(tempFile)
-        assertEquals(1, Regex("""node\s*\[""").findAll(content).count())
-        assertFalse(content.contains("edge"))
+    fun `filtered export round trip keeps only edges between exported nodes`() {
+        val first = srcStorage.addNode(mapOf("name" to "a".strVal))
+        val second = srcStorage.addNode(mapOf("name" to "c".strVal))
+        val excluded = srcStorage.addNode(mapOf("name" to "b".strVal))
+        srcStorage.addEdge(first, excluded, tag = "excluded destination")
+        srcStorage.addEdge(excluded, first, tag = "excluded source")
+        val excludedEdge = srcStorage.addEdge(second, first, tag = "excluded edge")
+        srcStorage.addEdge(first, second, tag = "keep")
+        JgraphtGmlIOImpl.export(tempFile, srcStorage) { it != excluded && it != excludedEdge }
+        val target = JgraphtStorageImpl()
+        JgraphtGmlIOImpl.import(tempFile, target)
+        val edge = target.getEdgeStructure(target.edgeIDs.single())
+        assertEquals(setOf(edge.src, edge.dst), target.nodeIDs)
+        assertEquals("a".strVal, target.getNodeProperty(edge.src, "name"))
+        assertEquals("c".strVal, target.getNodeProperty(edge.dst, "name"))
+        assertEquals("keep", edge.tag)
     }
 
     // -- attribute value decoding --
