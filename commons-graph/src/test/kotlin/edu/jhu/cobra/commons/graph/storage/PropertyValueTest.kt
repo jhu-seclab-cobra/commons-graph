@@ -2,6 +2,7 @@
  * Immutable content transport for caller-owned buffers.
  * - should retain typed content and protect compatibility aliases: one captured payload across named reads/writes.
  * - should publish membership and a selected cell together: complete family content through Freeze and revert.
+ * - should return the stored membership without copying: named and cell reads share the immutable member list.
  * - should expose an empty compatibility map for a deleted family: deletion retains no compatibility member.
  * - should distinguish required primitive zero from absence: zero and numeric limits remain values.
  */
@@ -115,6 +116,36 @@ internal class PropertyValueTest {
             assertEquals("n9", fixed.getValue("cell:C:L2").get(key))
             access.writer.clearActiveLayer()
             assertEquals("n7", access.reader.read { it.getEdgeContent(edge, "cell:C:L")?.get(key) })
+        }
+    }
+
+    @Test
+    fun `should return the stored membership without copying`() {
+        val key = IndexedPropertyKey("labels", "cell:", String::class, ContentCellCodec, "call")
+        StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
+            val node = access.writer.write { it.addNode() }
+            val edge = access.writer.write { it.addEdge(node, node, "call") }
+            access.writer.write {
+                it.setEdgeCell(edge, key, "C", "second", "n7")
+                it.setEdgeCell(edge, key, "C", "first", "n8")
+            }
+            val stored = access.reader.read { checkNotNull(it.getEdgeContent(edge, key.name)) }
+            val members = stored.members(key)
+            access.reader.read {
+                assertSame(stored, it.getEdgeContent(edge, key.name))
+                assertSame(members, it.edgeCells(edge, key).members())
+            }
+            assertEquals(listOf("second", "first"), members)
+            assertFailsWith<UnsupportedOperationException> { (members as MutableList<String>).clear() }
+
+            access.writer.write { it.setEdgeCell(edge, key, "other", "first", "n9") }
+            assertSame(stored, access.reader.read { it.getEdgeContent(edge, key.name) })
+            access.writer.write {
+                it.setEdgeCell(edge, key, "C", "first", null)
+                it.setEdgeCell(edge, key, "other", "first", null)
+            }
+            assertEquals(listOf("second"), access.reader.read { it.edgeCells(edge, key).members() })
+            assertEquals(listOf("second", "first"), members)
         }
     }
 }

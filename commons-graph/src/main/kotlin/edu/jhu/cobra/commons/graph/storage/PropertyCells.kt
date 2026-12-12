@@ -36,10 +36,9 @@ internal class CapturedFamily<T : Any>(
 ) : CapturedProperty {
     private val counts = HashMap<Int, Int>()
     private var membership = IntArray(0)
-    private var membershipOrder = IntArray(0)
+    private var memberContent: CapturedMembers? = null
     var anchorWritten = false
         private set
-    private var anchorDeleted = false
 
     fun lookup(first: String, second: String): T? {
         val pair = address(first, second) ?: return null
@@ -49,7 +48,7 @@ internal class CapturedFamily<T : Any>(
     fun hasEdit(first: String, second: String): Boolean = address(first, second)?.let(cells::containsKey) == true
 
     fun content(name: String): PropertyValue? {
-        if (name == key.name) return if (anchorWritten && !anchorDeleted) CapturedMembers(key, members()) else null
+        if (name == key.name) return memberContent
         val address = key.indexedCodec.cellAddress(name) ?: return null
         return lookup(address.first, address.second)?.let { CapturedField(key, it) }
     }
@@ -64,13 +63,13 @@ internal class CapturedFamily<T : Any>(
         }
     }
 
-    fun members(): List<String> = membershipOrder.map(symbols::text)
+    fun members(): List<String> = memberContent?.members(key).orEmpty()
 
     fun setMembers(members: List<String>?) {
         anchorWritten = true
-        anchorDeleted = members == null
-        membershipOrder = members.orEmpty().map(symbols::intern).distinct().toIntArray()
-        membership = membershipOrder.sortedArray()
+        val order = members.orEmpty().map(symbols::intern).distinct()
+        membership = order.sorted().toIntArray()
+        memberContent = members?.let { CapturedMembers(key, order.map(symbols::text)) }
     }
 
     fun set(first: String, second: String, value: T?, updateMembership: Boolean) {
@@ -83,7 +82,6 @@ internal class CapturedFamily<T : Any>(
         if (before != null && value == null) counts[secondId] = counts.getValue(secondId) - 1
         if (!updateMembership) return
         anchorWritten = true
-        anchorDeleted = false
         val at = membership.binarySearch(secondId)
         if (value != null && at < 0) {
             val insert = -at - 1
@@ -92,17 +90,18 @@ internal class CapturedFamily<T : Any>(
             next[insert] = secondId
             membership.copyInto(next, destinationOffset = insert + 1, startIndex = insert)
             membership = next
-            membershipOrder += secondId
-        }
-        if (value == null && counts[secondId] == 0 && at >= 0) {
+            memberContent = CapturedMembers(key, members() + symbols.text(secondId))
+        } else if (value == null && counts[secondId] == 0 && at >= 0) {
             membership = membership.filter { it != secondId }.toIntArray()
-            membershipOrder = membershipOrder.filter { it != secondId }.toIntArray()
+            memberContent = CapturedMembers(key, members().filterNot { it == second })
+        } else if (memberContent == null) {
+            memberContent = CapturedMembers(key, emptyList())
         }
     }
 
     override fun compatibility(name: String): IValue? {
         if (name == key.name) {
-            return if (anchorWritten && !anchorDeleted) key.indexedCodec.encodeMembers(members()) else null
+            return memberContent?.snapshot()
         }
         val address = key.indexedCodec.cellAddress(name) ?: return null
         return lookup(address.first, address.second)?.let(key.codec::encode)
@@ -114,9 +113,11 @@ internal class CapturedFamily<T : Any>(
         } == true
 
     override fun isPresent(name: String): Boolean =
-        if (name == key.name) anchorWritten && !anchorDeleted else key.indexedCodec.cellAddress(name)?.let {
-            lookup(it.first, it.second) != null
-        } == true
+        if (name == key.name) {
+            memberContent != null
+        } else {
+            key.indexedCodec.cellAddress(name)?.let { lookup(it.first, it.second) != null } == true
+        }
 
     override fun copyInto(name: String, target: MutableMap<String, IValue>) {
         compatibility(key.name)?.let { target[key.name] = it }
@@ -139,9 +140,8 @@ internal class CapturedFamily<T : Any>(
         if (frozen == null || anchorWritten) return this
         val result = CapturedFamily(key, symbols)
         result.membership = frozen.membership
-        result.membershipOrder = frozen.membershipOrder
+        result.memberContent = frozen.memberContent
         result.anchorWritten = frozen.anchorWritten
-        result.anchorDeleted = frozen.anchorDeleted
         result.cells.putAll(frozen.cells)
         result.counts.putAll(frozen.counts)
         for ((pair, value) in cells) {
