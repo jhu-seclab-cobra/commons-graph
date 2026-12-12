@@ -7,7 +7,9 @@ import kotlin.concurrent.withLock
 // The adapter shares the storage lock; no independent lock can interleave a compound storage operation.
 internal class StorageAccessGuard(private val lock: Lock) {
     private var closed = false
-    private val readDepth = ThreadLocal<Int>()
+
+    // Only the thread holding the storage lock accesses this field.
+    private var readDepth = 0
 
     val mutationLock: Lock = object : HoldCountingLock, Lock by lock {
         override fun holdsOfCurrentThread(): Int = lock.holdsOfCurrentThread()
@@ -17,12 +19,14 @@ internal class StorageAccessGuard(private val lock: Lock) {
         override fun tryLock(time: Long, unit: TimeUnit): Boolean = acquire { lock.tryLock(time, unit) }
     }
 
-    private fun acquire(action: () -> Boolean): Boolean {
-        checkWritable()
+    private inline fun acquire(action: () -> Boolean): Boolean {
         if (!action()) return false
-        if (closed) {
+        try {
+            checkWritable()
+            checkOpen()
+        } catch (failure: IllegalStateException) {
             lock.unlock()
-            error("Storage access is closed")
+            throw failure
         }
         return true
     }
@@ -30,9 +34,7 @@ internal class StorageAccessGuard(private val lock: Lock) {
     fun checkOpen() { check(!closed) { "Storage access is closed" } }
 
     private fun checkWritable() {
-        val depth = readDepth.get()
-        if (depth == null) readDepth.remove()
-        check((depth ?: 0) == 0) { "Mutation inside a read scope" }
+        check(readDepth == 0) { "Mutation inside a read scope" }
     }
 
     fun <R> read(action: () -> R): R = lock.withLock {
@@ -40,30 +42,31 @@ internal class StorageAccessGuard(private val lock: Lock) {
         action()
     }
 
-    fun <R> readScoped(action: () -> R): R = read {
-        val depth = readDepth.get() ?: 0
-        readDepth.set(depth + 1)
-        try {
-            action()
-        } finally {
-            if (depth == 0) readDepth.remove() else readDepth.set(depth)
+    fun <R> readScoped(action: () -> R): R =
+        read {
+            readDepth++
+            try {
+                action()
+            } finally {
+                readDepth--
+            }
         }
-    }
 
-    fun <R> write(action: () -> R): R {
-        checkWritable()
-        return read(action)
-    }
+    fun <R> write(action: () -> R): R =
+        lock.withLock {
+            checkWritable()
+            checkOpen()
+            action()
+        }
 
     fun close(action: () -> Unit) {
-        checkWritable()
         lock.withLock {
+            checkWritable()
             if (closed) return
             try {
                 action()
             } finally {
                 closed = true
-                readDepth.remove()
             }
         }
     }

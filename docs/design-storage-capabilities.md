@@ -12,7 +12,7 @@
 
 ### StorageAccess
 
-`StorageAccess(storage: LayeredStorage)` takes exclusive ownership of the supplied storage. A caller retains no direct access to it after construction. The storage must expose a non-null `criticalSectionLock`; construction rejects an unsupported guard before publishing capabilities. The adapter allocates no identity map or property store. Existing `NodeID` mapping and opaque source/destination/tag identity remain graph-owned; storage IDs are forwarded without parsing or translation.
+`StorageAccess(storage: LayeredStorage)` takes exclusive ownership of the supplied storage. A caller retains no direct access to it after construction. The storage supplies its reentrant exclusive guard as `criticalSectionLock`. Construction rejects a missing guard before publishing capabilities. The adapter allocates no identity map or property store. Existing `NodeID` mapping and opaque source/destination/tag identity remain graph-owned; storage IDs are forwarded without parsing or translation.
 
 `reader: GraphReader`, `writer: GraphWriter` and `compatibility: LayeredStorage` share one lifetime. `close()` is idempotent, clears the owned storage once, closes an owned closeable storage, and invalidates every capability even if cleanup throws. The storage-owned listener lifetime ends when the owner and its graphs are released. The compatibility contract preserves selected Tag group, pair, exact adjacency and physical-layer reads; it does not fall back to a flat view.
 
@@ -20,7 +20,7 @@
 
 `GraphReader.read(action: (StorageReadScope) -> R): R` supplies a reader valid only on the entering thread until the action exits, including exceptional exit. Nested reads have independent lifetimes. A saved scope or iterator fails with `IllegalStateException` after exit, on another thread or after owner closure. An iterator checks lifetime on both `hasNext` and `next`. No scope object exposes a writer or the underlying storage.
 
-The adapter holds the storage's existing exclusive critical section for the whole action. This conservative adapter excludes writers and other threads' reads; it promises no parallel-read throughput. It never upgrades a read lock. A write, freeze, revert, clear, close or compatibility critical-section acquisition attempted by that thread inside a read scope fails before mutation. A caller snapshots selected IDs, exits the scope and then writes.
+The adapter holds the storage's reentrant exclusive guard throughout the action on the calling thread. The thread holding that guard owns the read depth and resets it to zero when the outermost read scope exits. After acquiring the guard, a write, freeze, revert, clear, close or compatibility critical-section acquisition checks that depth. An attempt inside a read scope restores the previous hold count and fails before mutation. An attempt on another thread can proceed once it acquires the guard. A caller snapshots selected IDs, exits the scope and then writes.
 
 `StorageReadScope` selects node IDs, edge IDs, edge structure, directional Tag group IDs, pair/triple IDs and node/edge/meta properties through the current storage APIs. A missing node in a directional read retains its entity error; absent pair/triple lookup retains empty/null. Borrowed outgoing and incoming iterators preserve the selected storage encounter order. Callback iteration consumes the same iterator within the action. Snapshot collections and copied property content may escape.
 
