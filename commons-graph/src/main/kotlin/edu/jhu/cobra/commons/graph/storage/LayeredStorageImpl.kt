@@ -33,7 +33,7 @@ private val operationLogger = KotlinLogging.logger {}
  * restricted to nodes that exist only in the active layer; deleting a frozen-layer node
  * throws [FrozenLayerModificationException].
  *
- * Thread-safe: every operation acquires [lock], mirroring [NativeConcurStorageImpl]. Every
+ * Reads reuse the current thread's exclusive hold on [lock] or take its shared lock. Every
  * returned collection is a copy taken under the lock; later writes, [freeze], and
  * [clearActiveLayer] never change it.
  * [criticalSectionLock] is its write lock; revert listeners run while it is held. [clearActiveLayer] and [clear]
@@ -89,6 +89,9 @@ public class LayeredStorageImpl(
 
     private val lock = ReentrantReadWriteLock()
 
+    // The current writer already excludes every other writer, including across a compound graph operation.
+    private inline fun <T> read(action: () -> T): T = if (lock.isWriteLockedByCurrentThread) action() else lock.readLock().withLock(action)
+
     override val criticalSectionLock: Lock get() = lock.writeLock()
     private val revertListeners = CopyOnWriteArrayList<RevertListener>()
 
@@ -97,7 +100,7 @@ public class LayeredStorageImpl(
     private var edgeCounter: Int = 0
 
     private var boundFamilies = propertyFamilies
-    override val propertyFamilies: EdgePropertyFamilies? get() = lock.readLock().withLock { boundFamilies }
+    override val propertyFamilies: EdgePropertyFamilies? get() = read { boundFamilies }
 
     override fun bindPropertyFamilies(families: EdgePropertyFamilies) {
         lock.writeLock().withLock {
@@ -116,13 +119,13 @@ public class LayeredStorageImpl(
 
     override val adjacencyProjection: AdjacencyProjection? get() = exact?.projection
 
-    internal val indexedEdgeCount: Int get() = lock.readLock().withLock { exact?.size ?: 0 }
+    internal val indexedEdgeCount: Int get() = read { exact?.size ?: 0 }
 
     // ============================================================================
     // LAYERED STORAGE API
     // ============================================================================
 
-    override val layerCount: Int get() = lock.readLock().withLock { if (layers.frozen != null) 2 else 1 }
+    override val layerCount: Int get() = read { if (layers.frozen != null) 2 else 1 }
 
     override fun freeze() {
         val started = System.nanoTime()
@@ -170,9 +173,9 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     override val nodeIDs: Set<Int>
-        get() = lock.readLock().withLock { java.util.Set.copyOf(layers.nodeIds()) }
+        get() = read { java.util.Set.copyOf(layers.nodeIds()) }
 
-    override fun containsNode(id: Int): Boolean = lock.readLock().withLock { layers.containsNode(id) }
+    override fun containsNode(id: Int): Boolean = read { layers.containsNode(id) }
 
     override fun addNode(properties: Map<String, IValue>): Int =
         lock.writeLock().withLock {
@@ -184,12 +187,12 @@ public class LayeredStorageImpl(
         }
 
     override fun getNodeProperties(id: Int): Map<String, IValue> =
-        lock.readLock().withLock { java.util.Map.copyOf(layers.nodeProperties(id)) }
+        read { java.util.Map.copyOf(layers.nodeProperties(id)) }
 
     override fun getNodeProperty(
         id: Int,
         name: String,
-    ): IValue? = lock.readLock().withLock { layers.nodeProperty(id, name) }
+    ): IValue? = read { layers.nodeProperty(id, name) }
 
     override fun setNodeProperties(
         id: Int,
@@ -224,9 +227,9 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     override val edgeIDs: Set<Int>
-        get() = lock.readLock().withLock { java.util.Set.copyOf(layers.edgeIds()) }
+        get() = read { java.util.Set.copyOf(layers.edgeIds()) }
 
-    override fun containsEdge(id: Int): Boolean = lock.readLock().withLock { layers.containsEdge(id) }
+    override fun containsEdge(id: Int): Boolean = read { layers.containsEdge(id) }
 
     override fun addEdge(
         src: Int,
@@ -247,31 +250,31 @@ public class LayeredStorageImpl(
             id
         }
 
-    override fun getEdgeStructure(id: Int): IStorage.EdgeStructure = lock.readLock().withLock { layers.edgeStructure(id) }
+    override fun getEdgeStructure(id: Int): IStorage.EdgeStructure = read { layers.edgeStructure(id) }
 
     override fun getEdgeProperties(id: Int): Map<String, IValue> =
-        lock.readLock().withLock { java.util.Map.copyOf(layers.edgeProperties(id)) }
+        read { java.util.Map.copyOf(layers.edgeProperties(id)) }
 
     /** A copy of the edge's properties as [layer] holds them, read under one lock; null when [layer] has no row. */
     override fun getEdgeProperties(
         id: Int,
         layer: StorageLayer,
-    ): Map<String, IValue>? = lock.readLock().withLock { layers.edgeProperties(id, layer)?.toMap() }
+    ): Map<String, IValue>? = read { layers.edgeProperties(id, layer)?.toMap() }
 
     override fun getEdgeProperty(
         id: Int,
         name: String,
-    ): IValue? = lock.readLock().withLock { layers.edgeProperty(id, name) }
+    ): IValue? = read { layers.edgeProperty(id, name) }
 
     /** Reads one property in the chosen layer without collecting the edge row. */
     override fun getEdgeProperty(
         id: Int,
         name: String,
         layer: StorageLayer,
-    ): IValue? = lock.readLock().withLock { layers.edgeProperty(id, name, layer) }
+    ): IValue? = read { layers.edgeProperty(id, name, layer) }
 
     override fun hasActiveEdgeProperty(id: Int, name: String): Boolean =
-        lock.readLock().withLock { active.containsEdge(id) && active.hasEdgeProperty(id, name) }
+        read { active.containsEdge(id) && active.hasEdgeProperty(id, name) }
 
     override fun setEdgeProperties(
         id: Int,
@@ -302,21 +305,39 @@ public class LayeredStorageImpl(
     internal fun validateContents(properties: Map<String, PropertyValue?>, tag: String?): Unit =
         lock.writeLock().withLock { state().prepareContents(properties, tag); Unit }
 
-    internal fun nodeContents(id: Int): Map<String, PropertyValue> = lock.readLock().withLock {
-        state(); layers.nodeContents(id)
-    }
+    internal fun nodeContents(id: Int): Map<String, PropertyValue> =
+        read {
+            state()
+            layers.nodeContents(id)
+        }
 
-    internal fun nodeContent(id: Int, name: String): PropertyValue? = lock.readLock().withLock {
-        state(); layers.nodeContent(id, name)
-    }
+    internal fun nodeContent(
+        id: Int,
+        name: String,
+    ): PropertyValue? =
+        read {
+            state()
+            layers.nodeContent(id, name)
+        }
 
-    internal fun edgeContents(id: Int, layer: StorageLayer): Map<String, PropertyValue>? = lock.readLock().withLock {
-        state(); layers.edgeContents(id, layer)
-    }
+    internal fun edgeContents(
+        id: Int,
+        layer: StorageLayer,
+    ): Map<String, PropertyValue>? =
+        read {
+            state()
+            layers.edgeContents(id, layer)
+        }
 
-    internal fun edgeContent(id: Int, name: String, layer: StorageLayer): PropertyValue? = lock.readLock().withLock {
-        state(); layers.edgeContent(id, name, layer)
-    }
+    internal fun edgeContent(
+        id: Int,
+        name: String,
+        layer: StorageLayer,
+    ): PropertyValue? =
+        read {
+            state()
+            layers.edgeContent(id, name, layer)
+        }
 
     internal fun setNodeContents(id: Int, properties: Map<String, PropertyValue?>) = lock.writeLock().withLock {
         val state = state()
@@ -338,13 +359,17 @@ public class LayeredStorageImpl(
         active.setCapturedEdgeProperties(id, prepared.apply({ active.capturedEdgeProperty(id, it) }, state.symbols))
     }
 
-    internal fun <T : Any> nodeField(id: Int, key: PropertyKey<T>): T? = lock.readLock().withLock {
-        state().schema.requireKey(key)
-        key.value(layers.capturedNodeProperty(id, key.name))
-    }
+    internal fun <T : Any> nodeField(
+        id: Int,
+        key: PropertyKey<T>,
+    ): T? =
+        read {
+            state().schema.requireKey(key)
+            key.value(layers.capturedNodeProperty(id, key.name))
+        }
 
     internal fun <T : Any> edgeField(id: Int, key: PropertyKey<T>, layer: StorageLayer): T? =
-        lock.readLock().withLock {
+        read {
             state().schema.requireKey(key)
             key.value(layers.capturedEdgeProperty(id, key.name, layer))
         }
@@ -354,16 +379,20 @@ public class LayeredStorageImpl(
         key: IndexedPropertyKey<T>,
         layer: StorageLayer,
         lifetime: StorageScope,
-    ): CellReader<T> = lock.readLock().withLock {
-        state().schema.requireKey(key)
-        if (layer == StorageLayer.VISIBLE && !layers.containsEdge(id)) return@withLock CellReader(null, lifetime)
-        val selected = key.family(layers.capturedEdgeProperty(id, key.name,
-            if (layer == StorageLayer.VISIBLE) StorageLayer.ACTIVE else layer))
-        val frozen = if (layer == StorageLayer.VISIBLE) {
-            key.family(layers.capturedEdgeProperty(id, key.name, StorageLayer.FROZEN))
-        } else null
-        CellReader(selected ?: frozen, lifetime, if (selected == null) null else frozen)
-    }
+    ): CellReader<T> =
+        read {
+            state().schema.requireKey(key)
+            if (layer == StorageLayer.VISIBLE && !layers.containsEdge(id)) return@read CellReader(null, lifetime)
+            val selectedLayer = if (layer == StorageLayer.VISIBLE) StorageLayer.ACTIVE else layer
+            val selected = key.family(layers.capturedEdgeProperty(id, key.name, selectedLayer))
+            val frozen =
+                if (layer == StorageLayer.VISIBLE) {
+                    key.family(layers.capturedEdgeProperty(id, key.name, StorageLayer.FROZEN))
+                } else {
+                    null
+                }
+            CellReader(selected ?: frozen, lifetime, if (selected == null) null else frozen)
+        }
 
     internal fun <T : Any> setNodeField(id: Int, key: PropertyKey<T>, value: T?) = lock.writeLock().withLock {
         state().schema.requireKey(key)
@@ -420,48 +449,89 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     override fun getIncomingEdges(id: Int): Set<Int> =
-        lock.readLock().withLock {
+        read {
             copyAdjacency(id, active.inEdges[id], layers.frozen?.incomingEdges(id)?.let(layers::withoutTombstones))
         }
 
     override fun getOutgoingEdges(id: Int): Set<Int> =
-        lock.readLock().withLock {
+        read {
             copyAdjacency(id, active.outEdges[id], layers.frozen?.outgoingEdges(id)?.let(layers::withoutTombstones))
         }
 
-    override fun getIncomingEdges(id: Int, group: String): Set<Int> = lock.readLock().withLock {
-        if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-        copyAdjacency(id, active.tagAdjacency.incoming(id, group),
-            layers.frozen?.incomingEdges(id, group)?.let(layers::withoutTombstones))
-    }
+    override fun getIncomingEdges(
+        id: Int,
+        group: String,
+    ): Set<Int> =
+        read {
+            if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
+            copyAdjacency(
+                id,
+                active.tagAdjacency.incoming(id, group),
+                layers.frozen?.incomingEdges(id, group)?.let(layers::withoutTombstones),
+            )
+        }
 
-    override fun getOutgoingEdges(id: Int, group: String): Set<Int> = lock.readLock().withLock {
-        if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-        copyAdjacency(id, active.tagAdjacency.outgoing(id, group),
-            layers.frozen?.outgoingEdges(id, group)?.let(layers::withoutTombstones))
-    }
+    override fun getOutgoingEdges(
+        id: Int,
+        group: String,
+    ): Set<Int> =
+        read {
+            if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
+            copyAdjacency(
+                id,
+                active.tagAdjacency.outgoing(id, group),
+                layers.frozen?.outgoingEdges(id, group)?.let(layers::withoutTombstones),
+            )
+        }
 
-    override fun getIncomingEdges(id: Int, groups: Set<String>): Set<Int> = lock.readLock().withLock {
-        if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-        copyAdjacency(id, active.tagAdjacency.incoming(id, groups),
-            layers.frozen?.incomingEdges(id, groups)?.let(layers::withoutTombstones))
-    }
+    override fun getIncomingEdges(
+        id: Int,
+        groups: Set<String>,
+    ): Set<Int> =
+        read {
+            if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
+            copyAdjacency(
+                id,
+                active.tagAdjacency.incoming(id, groups),
+                layers.frozen?.incomingEdges(id, groups)?.let(layers::withoutTombstones),
+            )
+        }
 
-    override fun getOutgoingEdges(id: Int, groups: Set<String>): Set<Int> = lock.readLock().withLock {
-        if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-        copyAdjacency(id, active.tagAdjacency.outgoing(id, groups),
-            layers.frozen?.outgoingEdges(id, groups)?.let(layers::withoutTombstones))
-    }
+    override fun getOutgoingEdges(
+        id: Int,
+        groups: Set<String>,
+    ): Set<Int> =
+        read {
+            if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
+            copyAdjacency(
+                id,
+                active.tagAdjacency.outgoing(id, groups),
+                layers.frozen?.outgoingEdges(id, groups)?.let(layers::withoutTombstones),
+            )
+        }
 
-    override fun getEdges(src: Int, dst: Int, tag: String?): Set<Int> = lock.readLock().withLock {
-        pairs.snapshot(src, dst, tag)
-    }
+    override fun getEdges(
+        src: Int,
+        dst: Int,
+        tag: String?,
+    ): Set<Int> =
+        read {
+            pairs.snapshot(src, dst, tag)
+        }
 
-    override fun findEdge(src: Int, dst: Int): Int? = lock.readLock().withLock { pairs.find(src, dst) }
+    override fun findEdge(
+        src: Int,
+        dst: Int,
+    ): Int? = read { pairs.find(src, dst) }
 
-    override fun findEdge(src: Int, dst: Int, tag: String): Int? = lock.readLock().withLock {
-        pairs.find(IStorage.EdgeStructure(src, dst, tag))
-    }
+    override fun findEdge(
+        src: Int,
+        dst: Int,
+        tag: String,
+    ): Int? =
+        read {
+            pairs.find(IStorage.EdgeStructure(src, dst, tag))
+        }
 
     // Freeze already visits all edges; build ranks once so scalar reads keep constant expected work.
     private fun rebuildPairs(frozen: FrozenLayer) {
@@ -480,13 +550,13 @@ public class LayeredStorageImpl(
     }
 
     override fun getExactOutgoingEdges(source: Int, kind: IValue, key: IValue): Set<Int> =
-        lock.readLock().withLock {
+        read {
             if (!layers.containsNode(source)) throw EntityNotExistException(source.toString())
             checkNotNull(exact) { "No exact adjacency projection was configured" }.select(source, kind, key)
         }
 
     override fun getExactOutgoingEdges(source: Int, kinds: Set<IValue>, key: IValue): Set<Int> =
-        lock.readLock().withLock {
+        read {
             if (!layers.containsNode(source)) throw EntityNotExistException(source.toString())
             val index = checkNotNull(exact) { "No exact adjacency projection was configured" }
             kinds.flatMapTo(LinkedHashSet()) { index.select(source, it, key) }
@@ -524,9 +594,9 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     override val metaNames: Set<String>
-        get() = lock.readLock().withLock { java.util.Set.copyOf(layers.metaNames()) }
+        get() = read { java.util.Set.copyOf(layers.metaNames()) }
 
-    override fun getMeta(name: String): IValue? = lock.readLock().withLock { layers.meta(name) }
+    override fun getMeta(name: String): IValue? = read { layers.meta(name) }
 
     override fun setMeta(
         name: String,
@@ -575,22 +645,23 @@ public class LayeredStorageImpl(
         val started = System.nanoTime()
         // Copying into the iterated storage mutates it mid-iteration; reject up front.
         require(target !== this) { "Cannot transfer a storage into itself" }
-        val transferred = lock.readLock().withLock {
-            val nodeIdMap = HashMap<Int, Int>()
-            for (nodeId in layers.nodeIds()) {
-                nodeIdMap[nodeId] = target.addNode(layers.nodeProperties(nodeId))
+        val transferred =
+            read {
+                val nodeIdMap = HashMap<Int, Int>()
+                for (nodeId in layers.nodeIds()) {
+                    nodeIdMap[nodeId] = target.addNode(layers.nodeProperties(nodeId))
+                }
+                for (edgeId in layers.edgeIds()) {
+                    val structure = layers.edgeStructure(edgeId)
+                    val newSrc = nodeIdMap.getValue(structure.src)
+                    val newDst = nodeIdMap.getValue(structure.dst)
+                    target.addEdge(newSrc, newDst, structure.tag, layers.edgeProperties(edgeId))
+                }
+                for (name in layers.metaNames()) {
+                    target.setMeta(name, layers.meta(name))
+                }
+                nodeIdMap
             }
-            for (edgeId in layers.edgeIds()) {
-                val structure = layers.edgeStructure(edgeId)
-                val newSrc = nodeIdMap.getValue(structure.src)
-                val newDst = nodeIdMap.getValue(structure.dst)
-                target.addEdge(newSrc, newDst, structure.tag, layers.edgeProperties(edgeId))
-            }
-            for (name in layers.metaNames()) {
-                target.setMeta(name, layers.meta(name))
-            }
-            nodeIdMap
-        }
         logCompletion(operationLogger, "transferTo", target, started)
         return transferred
     }

@@ -53,6 +53,31 @@ public class StorageAccess(
         }
     }
 
+    // A fixed result borrows nothing. Use the same registered selections as a scoped reader.
+    private fun registered(): LayeredStorageImpl = checkNotNull(typed) { "Storage has no registered field capability" }
+
+    /** Returns the admitted node field, or null if the field is absent. */
+    public fun getNodeContent(
+        id: Int,
+        name: String,
+    ): PropertyValue? = guard.read { registered().nodeContent(id, name) }
+
+    /** Returns a fixed row of admitted node fields. */
+    public fun getNodeContents(id: Int): Map<String, PropertyValue> = guard.read { registered().nodeContents(id) }
+
+    /** Returns the admitted field in the selected edge image, or null if absent. */
+    public fun getEdgeContent(
+        id: Int,
+        name: String,
+        layer: StorageLayer,
+    ): PropertyValue? = guard.read { registered().edgeContent(id, name, layer) }
+
+    /** Returns a fixed row of admitted edge fields, or null if the selected layer has no row. */
+    public fun getEdgeContents(
+        id: Int,
+        layer: StorageLayer,
+    ): Map<String, PropertyValue>? = guard.read { registered().edgeContents(id, layer) }
+
     /** Write-only access with compound exclusion and physical-layer lifecycle. */
     public val writer: GraphWriter = object : GraphWriter {
         override fun <R> write(action: (StorageWriteScope) -> R): R = guard.write {

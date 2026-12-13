@@ -38,7 +38,7 @@ internal class StorageAccessGuard(private val lock: Lock) {
     }
 
     // A graph operation already excludes writers. Explicit nested scopes keep their own holds.
-    fun <R> read(action: () -> R): R {
+    inline fun <R> read(action: () -> R): R {
         if (lock.holdsOfCurrentThread() > 0 && readDepth == 0) {
             checkOpen()
             return action()
@@ -49,7 +49,7 @@ internal class StorageAccessGuard(private val lock: Lock) {
         }
     }
 
-    fun <R> readScoped(action: () -> R): R =
+    inline fun <R> readScoped(action: () -> R): R =
         read {
             readDepth++
             try {

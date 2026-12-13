@@ -138,7 +138,7 @@ Native, concurrent and layered capabilities remain available. JGraphT interopera
 
 **Layer snapshots:** Family selection follows [Property families](design-storage-families.md). One private nullable declaration slot supplies a stable accessor to `LayerStack` and `ActiveLayer`; each point or fold captures it once under the storage lock.
 
-- `getEdgeProperties(id, layer: StorageLayer): Map<String, IValue>?` copies one complete selected image under one read lock, so labels and payload reflect one stored image.
+- `getEdgeProperties(id, layer: StorageLayer): Map<String, IValue>?` copies one complete selected image under the storage lock, so labels and payload reflect one stored image.
 - `StorageLayer.VISIBLE` selects the ordinary view, null for an absent or tombstoned Edge. `ACTIVE` selects the composed image of an added or promoted Edge, null when it has no Active layer writes. `FROZEN` selects its frozen row and ignores tombstones.
 - `getEdgeProperty(id, name, layer)` reads one named property without collecting a row. `VISIBLE` uses the model’s family selection; `ACTIVE` returns only explicit edits on a promoted Edge; `FROZEN` ignores tombstones.
 - An ID unknown to every layer returns null for every snapshot operation, rather than throwing.
@@ -147,7 +147,7 @@ Native, concurrent and layered capabilities remain available. JGraphT interopera
 
 See [Layered Storage algorithms](spec-storage.md) for layered query resolution (active-authoritative property reads, adjacency merge, promotion writes) and `model.md` for Layered Storage invariants.
 
-**Thread safety:** every operation holds one `ReentrantReadWriteLock` — reads shared, writes (including `freeze`, `clearActiveLayer`, and `clear`) exclusive. `criticalSectionLock` is the write lock; revert listeners run while it is held. Like `NativeConcurStorageImpl`, every collection it returns (property maps, adjacency sets, `nodeIDs`, `edgeIDs`, `metaNames`) is a copy taken under the read lock: later writes, `freeze`, and `clearActiveLayer` do not change it, and a caller reads it outside the lock.
+**Thread safety:** A `ReentrantReadWriteLock` protects the layers. A read reuses the current thread's exclusive hold or acquires the shared lock. Writes (including `freeze`, `clearActiveLayer`, and `clear`) hold the exclusive lock. `criticalSectionLock` is the write lock; revert listeners run while it is held. Like `NativeConcurStorageImpl`, every collection it returns (property maps, adjacency sets, `nodeIDs`, `edgeIDs`, `metaNames`) is a copy taken under the storage lock. Later writes, `freeze`, and `clearActiveLayer` do not change it, and a caller reads it outside the lock.
 
 ### Backend base classes
 
