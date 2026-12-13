@@ -59,7 +59,7 @@ These are the chosen interfaces and ownership boundaries; missing implementation
 | `EdgeKind`, `PropertyKey<T>` / public | Registered schema identities with stable serialized names, primitive or immutable payload type, cardinality and capture/codec rules. Registration precedes construction; incompatible duplicate names fail. Process-local ordinals are not serialized identities. |
 | `ArrayStorage` / public | Mutable engine containing stable-ID/slot maps, reverse ID arrays, endpoint/kind/tag fields, entity-local properties and directional adjacency. It composes a guard strategy; concurrent use retains compound atomicity. |
 | Frozen storage / public read-only capability, internal representation | Read-only capability over frozen arrays and immutable payloads, produced by an internal builder. No unusable mutation methods or lazy mutable translation cache. |
-| Compatibility adapter / internal | Retains `IStorage`, graph factory entry points, names, tags and codecs. It converts typed fields to `IValue` at explicit boundaries without a second authoritative row store. |
+| `StorageAccess` / public | Implements the guarded layered storage contract. Retains `IStorage`, graph factory entry points, names, tags and codecs. It converts typed fields to `IValue` at explicit boundaries without a second authoritative row store. |
 
 Public Graph identity remains `NodeID` and opaque `(source, destination, tag)` Edge identity. Raw Storage may retain duplicate physical triples; the graph owner enforces its identity contract. Display IDs are not parseable. Kind is independent of the complete tag. Legacy type properties project the central field; import rejects disagreement.
 

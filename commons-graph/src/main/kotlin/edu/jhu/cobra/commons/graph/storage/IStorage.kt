@@ -72,6 +72,12 @@ public interface IStorage : Flushable {
         name: String,
     ): IValue? = getNodeProperties(id)[name]
 
+    /** Whether the visible node holds [name], including a stored NullVal. */
+    public fun hasNodeProperty(
+        id: Int,
+        name: String,
+    ): Boolean = getNodeProperty(id, name) != null
+
     /**
      * Updates properties of a node. Null values delete the corresponding property.
      *
@@ -173,6 +179,12 @@ public interface IStorage : Flushable {
         id: Int,
         name: String,
     ): IValue? = getEdgeProperties(id)[name]
+
+    /** Whether the visible edge holds [name], including a stored NullVal. */
+    public fun hasEdgeProperty(
+        id: Int,
+        name: String,
+    ): Boolean = getEdgeProperty(id, name) != null
 
     /**
      * Updates properties of an edge. Null values delete the corresponding property.

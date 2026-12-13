@@ -1,5 +1,8 @@
 /*
  * Storage guard tests for acquisition and read-scope ownership.
+ * - `reuse the current hold and check closure on every read`: no extra acquisition under a compound operation.
+ * - `wait for a compound write before reading`: the reader cannot see the intermediate value.
+ * - `acquire an uncounted guard for each read`: unknown ownership never grants access.
  * - `reject reentrant mutation after acquisition and restore the hold count`: six mutation entries, including close.
  * - `let a waiting writer proceed after the read scope exits`: another thread sees depth zero after acquiring.
  * - `leave no hold on failed or interrupted acquisition`: both tryLock forms and interruptible acquisition.
@@ -9,6 +12,7 @@ package edu.jhu.cobra.commons.graph.storage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,6 +21,54 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal class StorageAccessGuardTest {
+    @Test
+    fun `reuse the current hold and check closure on every read`() {
+        val lock = ReleaseCountingLock()
+        val guard = StorageAccessGuard(lock)
+        guard.write {
+            assertEquals(1, guard.read { lock.holdCount })
+            assertEquals(1, guard.readScoped { lock.holdCount })
+            assertFailsWith<IllegalArgumentException> { guard.readScoped { require(false) } }
+            assertEquals(0, lock.releases)
+            guard.close {}
+            assertFailsWith<IllegalStateException> { guard.read {} }
+            assertEquals(1, lock.holdCount)
+        }
+        assertFalse(lock.isLocked)
+    }
+
+    @Test
+    fun `wait for a compound write before reading`() {
+        val waiting = CountDownLatch(1)
+        val lock =
+            object : ReentrantLock() {
+                override fun lock() {
+                    if (isLocked && !isHeldByCurrentThread) waiting.countDown()
+                    super.lock()
+                }
+            }
+        val guard = StorageAccessGuard(lock)
+        var value = 0
+        val reader = FutureTask { guard.read { value } }
+        guard.write {
+            value = 1
+            Thread.ofPlatform().daemon().start(reader)
+            assertTrue(waiting.await(5, TimeUnit.SECONDS))
+            assertFalse(reader.isDone)
+            value = 2
+        }
+        assertEquals(2, reader.get(5, TimeUnit.SECONDS))
+        assertFalse(lock.isLocked)
+    }
+
+    @Test
+    fun `acquire an uncounted guard for each read`() {
+        val lock = ReentrantLock()
+        val guard = StorageAccessGuard(object : Lock by lock {})
+        guard.write { assertEquals(2, guard.read { lock.holdCount }) }
+        assertFalse(lock.isLocked)
+    }
+
     @Test
     fun `reject reentrant mutation after acquisition and restore the hold count`() {
         val lock = ReleaseCountingLock()

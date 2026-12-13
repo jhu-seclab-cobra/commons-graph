@@ -136,7 +136,7 @@ public abstract class AbcEdge : AbcEntity() {
         storage.setEdgeProperties(storageId, mapOf(name to value))
     }
 
-    override fun contains(name: String): Boolean = storage.getEdgeProperty(storageId, name) != null
+    override fun contains(name: String): Boolean = storage.hasEdgeProperty(storageId, name)
 
     // Some storages return live views; copying here upholds the IEntity
     // snapshot contract regardless of the backing storage.

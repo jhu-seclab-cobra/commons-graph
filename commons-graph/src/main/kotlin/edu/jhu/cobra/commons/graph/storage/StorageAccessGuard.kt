@@ -37,9 +37,16 @@ internal class StorageAccessGuard(private val lock: Lock) {
         check(readDepth == 0) { "Mutation inside a read scope" }
     }
 
-    fun <R> read(action: () -> R): R = lock.withLock {
-        checkOpen()
-        action()
+    // A graph operation already excludes writers. Explicit nested scopes keep their own holds.
+    fun <R> read(action: () -> R): R {
+        if (lock.holdsOfCurrentThread() > 0 && readDepth == 0) {
+            checkOpen()
+            return action()
+        }
+        return lock.withLock {
+            checkOpen()
+            action()
+        }
     }
 
     fun <R> readScoped(action: () -> R): R =

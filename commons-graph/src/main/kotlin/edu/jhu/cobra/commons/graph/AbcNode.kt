@@ -94,7 +94,7 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
 
     override fun contains(name: String): Boolean {
         if (name in RESERVED_NODE_PROPS) return false
-        return storage.getNodeProperty(storageId, name) != null
+        return storage.hasNodeProperty(storageId, name)
     }
 
     override fun asMap(): Map<String, IValue> = storage.getNodeProperties(storageId) - RESERVED_NODE_PROPS

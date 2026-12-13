@@ -61,7 +61,7 @@ sealed interface IEntity {
 |--------|----------|-------|--------|--------|
 | `get` | Returns a property value by name | `name`: property name | `IValue?` | -- |
 | `set` | Sets a property value (null removes it) | `name`: property name; `value`: IValue or null | -- | -- |
-| `contains` | Checks property existence | `name`: property name | `Boolean` | -- |
+| `contains` | Checks property existence through `hasNodeProperty` or `hasEdgeProperty`. Registered graph views select the field without copying its value. | `name`: property name | `Boolean` | -- |
 | `asMap` | Returns a shallow property-map snapshot; contained Value objects keep their mutability | -- | `Map<String, IValue>` | -- |
 | `update` | Updates multiple properties at once (null values remove) | `props`: map of name->value | -- | -- |
 

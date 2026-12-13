@@ -36,7 +36,7 @@ public open class PropertyKey<T : Any>(
     internal fun decode(value: IValue): CapturedField<T> {
         val captured = codec.decode(value)
         require(type.isInstance(captured)) { "Wrong decoded type for $name" }
-        return CapturedField(this, captured)
+        return admit(captured, value)
     }
 }
 
