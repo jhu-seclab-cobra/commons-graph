@@ -35,30 +35,20 @@ internal class Retirement(
         roots: Collection<Int>,
     ): List<WriteBuffer> {
         val buffers = superseded.distinct()
-        buffers.forEach {
-            check(it.state == WriteBuffer.State.HELD || it.state == WriteBuffer.State.COMMITTED) {
-                "Buffer in state ${it.state} cannot be retired"
-            }
-        }
+        checkBufferStates(buffers)
         stack.work.retirements++
         val index = stack.enableRetirement()
         index.flush()
         val segments = RetiredSegments(stack, buffers, index)
-        val touched = segments.touched
         val ordered = segments.ordered
         val allocations = RetirementImages(index, stack.work)
-        val addedNodes = segments.addedNodes
-        val addedEdges = segments.addedEdges
         val (marked, kept) = mark(allocations, roots, index, segments)
-        val droppedNodes = addedNodes - marked
-        val droppedEdges = addedEdges - kept
-        check(droppedNodes.none { index.references.hasOutsideReference(it, touched) } &&
-            droppedEdges.none { index.references.hasOutsideReference(it, touched, edge = true) }) {
-            "A retained write refers to an allocation the retirement drops"
-        }
+        val droppedNodes = segments.addedNodes - marked
+        val droppedEdges = segments.addedEdges - kept
+        checkOutsideReferences(index.references, segments.touched, droppedNodes, droppedEdges)
         val audit = DiscardAudit(view, ordered)
         val restored = RetiredEdgeImages(audit.touchedEdges, LinkedHashMap())
-        val keptNodes = marked.filterTo(HashSet()) { it in addedNodes }
+        val keptNodes = marked.filterTo(HashSet()) { it in segments.addedNodes }
         ordered.forEach { it.keepOnly(keptNodes, kept) }
         keepMetadata(buffers, droppedNodes)
         index.refresh(ordered)
@@ -66,9 +56,29 @@ internal class Retirement(
         buffers.forEach { release(it, emptied) }
         prune(ordered)
         stack.points.refresh(ordered)
-        stack.held?.refresh(touched, restored)
+        stack.held?.refresh(segments.touched, restored)
         notify(audit.notice(), restored)
         return emptied
+    }
+
+    private fun checkBufferStates(buffers: List<WriteBuffer>) {
+        buffers.forEach {
+            check(it.state == WriteBuffer.State.HELD || it.state == WriteBuffer.State.COMMITTED) {
+                "Buffer in state ${it.state} cannot be retired"
+            }
+        }
+    }
+
+    private fun checkOutsideReferences(
+        references: RetirementReferences,
+        touched: Set<Segment>,
+        droppedNodes: Set<Int>,
+        droppedEdges: Set<Int>,
+    ) {
+        check(droppedNodes.none { references.hasOutsideReference(it, touched) } &&
+            droppedEdges.none { references.hasOutsideReference(it, touched, edge = true) }) {
+            "A retained write refers to an allocation the retirement drops"
+        }
     }
 
     // One fixed point, with selected original images and the same full mathematical selector set.

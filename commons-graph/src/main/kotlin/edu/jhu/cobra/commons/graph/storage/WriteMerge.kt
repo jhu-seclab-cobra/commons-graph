@@ -112,6 +112,15 @@ internal class PublicationPlanner(
         out.nodes.deleted += image.nodeDeletions
         out.edges.deleted += image.edgeDeletions
         val touchedEdges = LinkedHashSet<Int>(image.edgeEdits.keys + image.edgeDeletions)
+        mergeNodeEdits(image, out)
+        mergeEdgeEdits(image, out)
+        coalesceAddedEdges(image, out, touchedEdges)
+        mergeMetadata(image, out)
+        val nodes = LinkedHashSet<Int>(image.nodes.keys + image.nodeEdits.keys + image.nodeDeletions)
+        return PublicationPlan(roots, out, nodes, touchedEdges)
+    }
+
+    private fun mergeNodeEdits(image: GroupImage, out: Segment) {
         for ((id, keys) in image.nodeEdits) {
             val stored = nodeIds.baseOrThrow(id)
             mergedChange(
@@ -124,6 +133,9 @@ internal class PublicationPlanner(
                 .takeIf { it.isNotEmpty() }
                 ?.let { out.nodes.changed[id] = it }
         }
+    }
+
+    private fun mergeEdgeEdits(image: GroupImage, out: Segment) {
         for ((id, keys) in image.edgeEdits) {
             val stored = edgeIds.baseOrThrow(id)
             mergedChange(
@@ -136,14 +148,14 @@ internal class PublicationPlanner(
                 .takeIf { it.isNotEmpty() }
                 ?.let { out.edges.changed[id] = it }
         }
-        coalesceAddedEdges(image, out, touchedEdges)
+    }
+
+    private fun mergeMetadata(image: GroupImage, out: Segment) {
         for ((name, writers) in image.metaEdits) {
             val stored = base.getMeta(name)
             val merged = merge.metaLaw(name).merge(stored, writers.values.changes())
             if (merged != stored) out.meta[name] = merged
         }
-        val nodes = LinkedHashSet<Int>(image.nodes.keys + image.nodeEdits.keys + image.nodeDeletions)
-        return PublicationPlan(roots, out, nodes, touchedEdges)
     }
 
     private fun mergedChange(
@@ -200,16 +212,7 @@ internal class PublicationPlanner(
                 out.structures[first] = structure
                 continue
             }
-            val keys = LinkedHashMap<String, MutableList<ContentChange>>()
-            ids.forEach { id ->
-                image.edges.getValue(id).properties.forEach { (name, write) ->
-                    keys.getOrPut(name, ::ArrayList) += WriterChange(null, write.value)
-                }
-            }
-            val merged =
-                mergedChange(keys, merge.laws::edgePropertyLaw, { name ->
-                    stored?.let { base.writeTargetEdgeContent(it, name) }
-                }) { name, value -> captureEdge(structure.tag, name, value) }
+            val merged = mergeAddedEdgeProperties(image, ids, stored, structure.tag)
             if (stored != null) {
                 val existing = edgeIds.logicalOf(stored)
                 touched += existing
@@ -219,6 +222,25 @@ internal class PublicationPlanner(
                 out.structures[first] = structure
             }
         }
+    }
+
+    private fun mergeAddedEdgeProperties(
+        image: GroupImage,
+        ids: List<Int>,
+        stored: Int?,
+        tag: String,
+    ): MutableMap<String, PropertyValue?> {
+        val keys = LinkedHashMap<String, MutableList<ContentChange>>()
+        ids.forEach { id ->
+            image.edges.getValue(id).properties.forEach { (name, write) ->
+                keys.getOrPut(name, ::ArrayList) += WriterChange(null, write.value)
+            }
+        }
+        return mergedChange(
+            keys = keys,
+            lawOf = merge.laws::edgePropertyLaw,
+            stored = { name -> stored?.let { base.writeTargetEdgeContent(it, name) } },
+        ) { name, value -> captureEdge(tag, name, value) }
     }
 
     // The stored edge of [structure]'s triple, as a storage ID, when both endpoints are stored.

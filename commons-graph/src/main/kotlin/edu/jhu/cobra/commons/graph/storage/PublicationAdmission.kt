@@ -238,7 +238,17 @@ internal class ExactAdmission(
         }
         val target = additions.firstOrNull() ?: return
         check(additions.asIterable().hasOnlyTarget(target) { it }) { "Projected adjacency has conflicting targets at $key" }
-        for (changes in roots.values) {
+        checkStoredTargets(key, target, baseTargets, baseCounts[target] ?: 0, roots.values)
+    }
+
+    private fun checkStoredTargets(
+        key: ExactRelationKey,
+        target: Int,
+        baseTargets: Map<Int, Int>,
+        targetCount: Int,
+        roots: Collection<Map<Int, Int?>>,
+    ) {
+        for (changes in roots) {
             var removed = 0
             var removedTarget = 0
             for ((id, present) in changes) {
@@ -247,7 +257,7 @@ internal class ExactAdmission(
                 removed++
                 if (destination == target) removedTarget++
             }
-            check(baseTargets.size - removed == (baseCounts[target] ?: 0) - removedTarget) {
+            check(baseTargets.size - removed == targetCount - removedTarget) {
                 "Projected adjacency conflicts with a stored target at $key"
             }
         }
