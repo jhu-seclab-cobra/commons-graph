@@ -62,8 +62,13 @@ public class StorageAccess(
         name: String,
     ): PropertyValue? = guard.read { registered().nodeContent(id, name) }
 
-    /** Returns a fixed row of admitted node fields. */
-    override fun getNodeContents(id: Int): Map<String, PropertyValue> = guard.read { registered().nodeContents(id) }
+    /** Ordinary rows use the same fixed map order for admitted fields and their value snapshots. */
+    override fun getNodeContents(id: Int): ContentMap = guard.read { registered().ordinaryNodeRow(id) }
+
+    private fun LayeredStorageImpl.ordinaryNodeRow(id: Int): ContentMap = java.util.Map.copyOf(nodeContents(id))
+
+    private fun LayeredStorageImpl.ordinaryEdgeRow(id: Int): ContentMap =
+        java.util.Map.copyOf(edgeContents(id, StorageLayer.VISIBLE) ?: throw EntityNotExistException(id))
 
     /** Returns the admitted field in the selected edge image, or null if absent. */
     override fun getEdgeContent(
@@ -81,8 +86,7 @@ public class StorageAccess(
     override val interpretation: InterpretationStorage? get() = null
     override val registered: ContentAccess get() = this
 
-    override fun getEdgeContents(id: Int): ContentMap =
-        getEdgeContents(id, StorageLayer.VISIBLE) ?: throw EntityNotExistException(id)
+    override fun getEdgeContents(id: Int): ContentMap = guard.read { registered().ordinaryEdgeRow(id) }
 
     override fun captureNode(properties: Map<String, IValue?>): ContentUpdates =
         guard.write { registered().captureContents(properties, null) }
@@ -162,9 +166,7 @@ public class StorageAccess(
             if (typed == null) {
                 capture(storage.getNodeProperties(id))
             } else {
-                java.util.Map
-                    .copyOf(typed.nodeContents(id))
-                    .mapValues { (_, field) -> field.snapshot() }
+                typed.ordinaryNodeRow(id).mapValues { (_, field) -> field.snapshot() }
             }
         }
 
@@ -195,10 +197,7 @@ public class StorageAccess(
             if (typed == null) {
                 capture(storage.getEdgeProperties(id))
             } else {
-                val row = typed.edgeContents(id, StorageLayer.VISIBLE) ?: throw EntityNotExistException(id)
-                java.util.Map
-                    .copyOf(row)
-                    .mapValues { (_, field) -> field.snapshot() }
+                typed.ordinaryEdgeRow(id).mapValues { (_, field) -> field.snapshot() }
             }
         }
 
