@@ -20,7 +20,9 @@ internal class RetainedRootsTest {
 
     @Test
     fun `retirement selects fixed content at held base and published roots`() {
-        listOf("held", "base", "published").forEach { RetainedRootsTest().verifyRetirementSelectsFixedContentAtHeldBaseAndPublishedRoots(it) }
+        listOf("held", "base", "published").forEach { sourceKind ->
+            RetainedRootsTest().verifyRetirementSelectsFixedContentAtHeldBaseAndPublishedRoots(sourceKind)
+        }
     }
 
     private fun verifyRetirementSelectsFixedContentAtHeldBaseAndPublishedRoots(sourceKind: String) {
