@@ -30,7 +30,6 @@ public interface ExactAdjacencyReads : IStorage {
 
     /** Selects all requested kinds in one operation; physical result iteration order is unspecified. */
     public fun getExactOutgoingEdges(source: Int, kinds: Set<IValue>, key: IValue): Set<Int>
-
 }
 
 /** Exact relation storage supporting both selected reads and first attachment. */

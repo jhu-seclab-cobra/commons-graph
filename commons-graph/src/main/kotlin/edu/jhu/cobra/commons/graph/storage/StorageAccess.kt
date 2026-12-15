@@ -34,7 +34,7 @@ public interface GraphWriter {
 @Suppress("TooManyFunctions") // One storage owner enforces the same guard for the complete LayeredStorage contract.
 public class StorageAccess(
     private val storage: LayeredStorage,
-) : LayeredStorage {
+) : LayeredContentStorage, ContentAccess {
     private val guard = StorageAccessGuard(requireNotNull(storage.criticalSectionLock) { "Storage requires a guard" })
     private val typed = (storage as? LayeredStorageImpl)?.takeIf { it.hasRegisteredSchema }
 
@@ -57,26 +57,73 @@ public class StorageAccess(
     private fun registered(): LayeredStorageImpl = checkNotNull(typed) { "Storage has no registered field capability" }
 
     /** Returns the admitted node field, or null if the field is absent. */
-    public fun getNodeContent(
+    override fun getNodeContent(
         id: Int,
         name: String,
     ): PropertyValue? = guard.read { registered().nodeContent(id, name) }
 
     /** Returns a fixed row of admitted node fields. */
-    public fun getNodeContents(id: Int): Map<String, PropertyValue> = guard.read { registered().nodeContents(id) }
+    override fun getNodeContents(id: Int): Map<String, PropertyValue> = guard.read { registered().nodeContents(id) }
 
     /** Returns the admitted field in the selected edge image, or null if absent. */
-    public fun getEdgeContent(
+    override fun getEdgeContent(
         id: Int,
         name: String,
         layer: StorageLayer,
     ): PropertyValue? = guard.read { registered().edgeContent(id, name, layer) }
 
     /** Returns a fixed row of admitted edge fields, or null if the selected layer has no row. */
-    public fun getEdgeContents(
+    override fun getEdgeContents(
         id: Int,
         layer: StorageLayer,
     ): Map<String, PropertyValue>? = guard.read { registered().edgeContents(id, layer) }
+
+    override val interpretation: InterpretationStorage? get() = null
+    override val registered: ContentAccess get() = this
+
+    override fun getEdgeContents(id: Int): ContentMap =
+        getEdgeContents(id, StorageLayer.VISIBLE) ?: throw EntityNotExistException(id)
+
+    override fun captureNode(properties: Map<String, IValue?>): ContentUpdates =
+        guard.write { registered().captureContents(properties, null) }
+
+    override fun captureEdge(tag: String, properties: Map<String, IValue?>): ContentUpdates =
+        guard.write { registered().captureContents(properties, tag) }
+
+    override fun validateNode(properties: ContentUpdates): Unit =
+        guard.write { registered().validateContents(properties, null) }
+
+    override fun validateEdge(tag: String, properties: ContentUpdates): Unit =
+        guard.write { registered().validateContents(properties, tag) }
+
+    override fun setNodeContents(id: Int, properties: ContentUpdates): Unit =
+        guard.write { registered().setNodeContents(id, properties) }
+
+    override fun setEdgeContents(id: Int, properties: ContentUpdates): Unit =
+        guard.write { registered().setEdgeContents(id, properties) }
+
+    internal fun addCapturedNode(properties: ContentMap): Int =
+        writer.write { write ->
+            if (properties.isEmpty()) return@write write.addNode()
+            write.validateNodeContents(properties)
+            val id = write.addNode()
+            write.setNodeContents(id, properties)
+            id
+        }
+
+    internal fun addCapturedEdge(
+        src: Int,
+        dst: Int,
+        tag: String,
+        properties: ContentMap,
+    ): Int =
+        writer.write { write ->
+            if (properties.isEmpty()) return@write write.addEdge(src, dst, tag)
+            write.validateEdgeContents(tag, properties)
+            val id = write.addEdge(src, dst, tag)
+            write.setEdgeContents(id, properties)
+            id
+        }
 
     /** Write-only access with compound exclusion and physical-layer lifecycle. */
     public val writer: GraphWriter = object : GraphWriter {

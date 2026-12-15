@@ -27,7 +27,7 @@ dependencies {
 }
 ```
 
-Replace `main-SNAPSHOT` with a tagged release version once one is published. Optional storage modules use the same group and version, with artifact names `jhu-seclab-cobra-commons-graph-impl-jgrapht`, `jhu-seclab-cobra-commons-graph-impl-mapdb`, and `jhu-seclab-cobra-commons-graph-impl-neo4j`.
+For a release build, use a tag that publishes the selected artifacts. Optional storage modules use the same group and version, with artifact names `jhu-seclab-cobra-commons-graph-impl-jgrapht`, `jhu-seclab-cobra-commons-graph-impl-mapdb`, and `jhu-seclab-cobra-commons-graph-impl-neo4j`.
 
 ## Usage
 
@@ -67,7 +67,7 @@ Exported signatures, parameters and return types: [Graph API](docs/llms/graph.md
 
 ## Citation
 
-It requests that every project using the library cite the project's associated paper.
+Please cite the following paper in every project that uses this library.
 
 ```bibtex
 @inproceedings{xu2026cobra,

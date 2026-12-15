@@ -118,7 +118,7 @@ public abstract class AbcEdge : AbcEntity() {
     public var storedLabels: Set<Label>
         get() {
             val raw = storage.getEdgeProperty(storageId, LABELS_PROP) as? ListVal ?: return emptySet()
-            return raw.core.mapTo(HashSet(raw.core.size)) { Label(it as StrVal) }
+            return readLabels(raw, HashSet(raw.core.size))
         }
         internal set(values) {
             storage.setEdgeProperties(storageId, mapOf(LABELS_PROP to values.map { it.core }.listVal))
@@ -184,10 +184,13 @@ public abstract class AbcEdge : AbcEntity() {
             }
         }
 
+        internal fun readLabels(value: ListVal, destination: MutableSet<Label>): Set<Label> =
+            value.core.mapTo(destination) { Label(it as StrVal) }
+
         private fun labelsOf(value: IValue?): Set<Label> =
             when (value) {
                 null -> emptySet()
-                is ListVal -> value.core.mapTo(HashSet()) { Label(it as StrVal) }
+                is ListVal -> readLabels(value, HashSet())
                 else -> throw IllegalArgumentException("labels property is not a list: $value")
             }
     }

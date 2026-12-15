@@ -3,7 +3,7 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.value.IValue
 
 /** Combined compatibility access to a layered storage; capability clients use [StorageAccess]. */
-public interface LayeredStorage : IRevertibleStorage, LayeredEdgeReads, ExactAdjacencyStorage, AutoCloseable {
+public interface LayeredStorage : IRevertibleStorage, LayerReads, ExactAdjacencyStorage, AutoCloseable {
     /** Number of physical layers, one before Freeze and two after Freeze. */
     public val layerCount: Int
 
@@ -14,7 +14,7 @@ public interface LayeredStorage : IRevertibleStorage, LayeredEdgeReads, ExactAdj
     public fun clearActiveLayer()
 
     /** Captures the selected layer's property row, or null when that layer holds no row. */
-    public fun getEdgeProperties(id: Int, layer: StorageLayer): Map<String, IValue>?
+    override fun getEdgeProperties(id: Int, layer: StorageLayer): Map<String, IValue>?
 
     /** Releases the owned data; callers release every graph sharing this storage. */
     override fun close(): Unit = clear()

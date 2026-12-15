@@ -35,7 +35,7 @@ internal class ExactAdjacencyIndex(val projection: AdjacencyProjection) {
 
     fun existing(member: Member): Int? {
         val candidates = buckets[member.key].orEmpty()
-        require(candidates.all { members.getValue(it).target == member.target }) {
+        require(candidates.hasOnlyTarget(member.target) { members.getValue(it).target }) {
             "Projected key is already attached to a different target"
         }
         return candidates.firstOrNull()
@@ -65,3 +65,7 @@ internal class ExactAdjacencyIndex(val projection: AdjacencyProjection) {
         targets.clear()
     }
 }
+
+// Attachment and publication both allow repeated membership of one target.
+internal inline fun Iterable<Int>.hasOnlyTarget(target: Int, destination: (Int) -> Int): Boolean =
+    all { destination(it) == target }

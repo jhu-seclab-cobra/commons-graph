@@ -1,0 +1,281 @@
+package edu.jhu.cobra.commons.graph.storage
+
+
+/**
+ * The retirement of superseded evaluations: the writes of the superseded buffers that no longer matter leave the
+ * view, and the allocations a root still reaches stay with the fixed content and payload references they need.
+ *
+ * An allocation is reachable when a root names it, when the property of a reachable allocation or kept edge names it,
+ * or when it is an endpoint of a kept edge. An edge of the superseded buffers is kept when a root names it or the
+ * [ReferenceEnumeration.isRequiredContent] of its writing buffer selects its whole record given the allocations
+ * retained so far, those outside the superseded buffers and those reached. Selection and reference closure repeat
+ * until neither grows, so a record refused early is selected once a later reference retains its source. Every other
+ * write of a superseded buffer is dropped: unreachable allocations, semantic edges, entity deletions, and changes to
+ * entities the superseded buffers did not allocate. A metadata write stays while its buffer keeps some write and
+ * every node it names survives.
+ *
+ * @property stack The buffer stack the superseded buffers belong to.
+ * @property view The reads that classify the retirement; they also show the nodes and edges held buffers added.
+ * @property notify Receives the notice of the retirement.
+ */
+internal class Retirement(
+    private val stack: BufferStack,
+    private val view: ViewReads,
+    private val notify: (RevertNotice, RetiredEdgeImages) -> Unit,
+) {
+    /**
+     * Retires [superseded], keeping what [roots] reach. Returns the buffers it left without any write, which are
+     * released; a buffer with a retained write, or a retained committed child, stays.
+     *
+     * @throws IllegalStateException A superseded buffer is neither held nor committed into its parent, or a write
+     *   that stays refers to an allocation the retirement drops. Nothing changes.
+     */
+    fun retire(
+        superseded: Collection<WriteBuffer>,
+        roots: Collection<Int>,
+    ): List<WriteBuffer> {
+        val buffers = superseded.distinct()
+        buffers.forEach {
+            check(it.state == WriteBuffer.State.HELD || it.state == WriteBuffer.State.COMMITTED) {
+                "Buffer in state ${it.state} cannot be retired"
+            }
+        }
+        stack.work.retirements++
+        val index = stack.enableRetirement()
+        index.flush()
+        val segments = RetiredSegments(stack, buffers, index)
+        val touched = segments.touched
+        val ordered = segments.ordered
+        val allocations = RetirementImages(index, stack.work)
+        val addedNodes = segments.addedNodes
+        val addedEdges = segments.addedEdges
+        val (marked, kept) = mark(allocations, roots, index, segments)
+        val droppedNodes = addedNodes - marked
+        val droppedEdges = addedEdges - kept
+        check(droppedNodes.none { index.references.hasOutsideReference(it, touched) } &&
+            droppedEdges.none { index.references.hasOutsideReference(it, touched, edge = true) }) {
+            "A retained write refers to an allocation the retirement drops"
+        }
+        val audit = DiscardAudit(view, ordered)
+        val restored = RetiredEdgeImages(audit.touchedEdges, LinkedHashMap())
+        val keptNodes = marked.filterTo(HashSet()) { it in addedNodes }
+        ordered.forEach { it.keepOnly(keptNodes, kept) }
+        keepMetadata(buffers, droppedNodes)
+        index.refresh(ordered)
+        val emptied = ArrayList<WriteBuffer>()
+        buffers.forEach { release(it, emptied) }
+        prune(ordered)
+        stack.points.refresh(ordered)
+        stack.held?.refresh(touched, restored)
+        notify(audit.notice(), restored)
+        return emptied
+    }
+
+    // One fixed point, with selected original images and the same full mathematical selector set.
+    private fun mark(
+        allocations: RetirementImages,
+        roots: Collection<Int>,
+        index: RetirementIndex,
+        segments: RetiredSegments,
+    ): Pair<Set<Int>, Set<Int>> {
+        val touched = segments.touched
+        val indexed = roots as? RetirementRoots
+        check(indexed == null || indexed.excluded == touched) { "Indexed roots belong to another superseded subset" }
+        val named = indexed?.let { RetainedAllocations(listOf(it.explicit, it.outside)) } ?: roots.toSet()
+        val inspect = indexed?.let { segments.addedNodes + segments.changedNodes }
+        val closure = Closure(allocations, index.rows.outsideAllocations(touched), named, inspect)
+        if (inspect == null) roots.forEach(closure::reach)
+        else inspect.filter(named::contains).forEach(closure::reach)
+        val pending = creationRecords(allocations, closure, segments, indexed?.edges.orEmpty())
+        closure.drain()
+        do {
+            pending.removeAll { it.record is NodeRecord && it.record.id in closure.marked }
+            val selected =
+                pending.filter { it.owner.enumeration?.isRequiredContent(it.record, closure.retained) == true }
+            pending.removeAll(selected.toSet())
+            selected.forEach { it.keep() }
+            closure.drain()
+        } while (selected.isNotEmpty())
+        return closure.marked to closure.kept
+    }
+
+    private fun creationRecords(
+        allocations: RetirementImages,
+        closure: Closure,
+        segments: RetiredSegments,
+        rootedEdges: Set<Int>,
+    ): MutableList<Candidate> {
+        val pending = ArrayList<Candidate>()
+        for (id in segments.addedEdges) {
+            val edge = allocations.lookupEdge(id) ?: continue
+            if (id in rootedEdges) {
+                closure.keep(id, edge)
+            } else {
+                val (src, dst, tag) = edge.structure
+                val properties = edge.properties.mapValues { it.value.value }
+                val record = EdgeRecord(src, dst, tag, properties)
+                pending += Candidate(record, edge.owner) { closure.keep(id, edge) }
+            }
+        }
+        for (id in segments.addedNodes) {
+            val node = allocations.lookupNode(id) ?: continue
+            val record = NodeRecord(id, node.properties.mapValues { it.value.value })
+            pending += Candidate(record, node.owner) { closure.reach(id) }
+        }
+        return pending
+    }
+
+    // A metadata write of a superseded buffer stays while the buffer keeps a node or an edge and every node the
+    // write names survives; a buffer that keeps nothing keeps no metadata.
+    private fun keepMetadata(
+        buffers: List<WriteBuffer>,
+        droppedNodes: Set<Int>,
+    ) {
+        val retaining = HashSet<Segment>()
+        val all = HashSet<Segment>()
+        for (buffer in buffers) {
+            val segments = stack.subtreeSegments(buffer)
+            all += segments
+            if (segments.any { !it.nodes.isEmpty() || !it.edges.isEmpty() }) retaining += segments
+        }
+        for (segment in all) {
+            if (segment !in retaining) {
+                stack.points.metadata.remove(segment)
+                segment.meta.clear()
+                continue
+            }
+            segment.meta.entries.removeIf { (name, value) ->
+                val removed = value != null && segment.capturedReferences(ReferenceSlot(null, name)).also {
+                    stack.work.payloadReferenceDecodes += it.size
+                }.any { it in droppedNodes }
+                if (removed) stack.points.metadata.removeKey(segment, name)
+                removed
+            }
+        }
+    }
+
+    // Releases a buffer none of whose subtree keeps a write, children first.
+    private fun release(
+        buffer: WriteBuffer,
+        emptied: MutableList<WriteBuffer>,
+    ): Boolean {
+        val childrenEmpty = buffer.committed.toList().map { release(it, emptied) }.all { it }
+        val released = buffer.state == WriteBuffer.State.DISCARDED
+        val empty = !released && childrenEmpty && buffer.segments.all(Segment::isEmpty)
+        if (empty) {
+            if (buffer.state == WriteBuffer.State.HELD) {
+                checkNotNull(stack.held).drop(buffer as HoldableBuffer)
+            } else {
+                buffer.parent?.committed?.remove(buffer)
+            }
+            buffer.state = WriteBuffer.State.DISCARDED
+            emptied += buffer
+        }
+        return released || empty
+    }
+
+    private fun prune(segments: List<Segment>) {
+        val empty = segments.filterTo(HashSet(), Segment::isEmpty)
+        val visible = empty.filterTo(HashSet()) { it.pointOrder >= 0 }
+        if (visible.isNotEmpty()) stack.removeSegments(visible)
+        empty.forEach {
+            stack.retirementIndex?.remove(it)
+            it.owner.segments.remove(it)
+        }
+    }
+
+}
+
+// Only the superseded ownership subtree; no retained all/outside list is built.
+internal class RetiredSegments(stack: BufferStack, buffers: Collection<WriteBuffer>, index: RetirementIndex) {
+    val touched: Set<Segment> = buffers.flatMapTo(HashSet()) { stack.subtreeSegments(it) }
+    val ordered: List<Segment> = touched.onEach { stack.work.retainedSegmentsVisited++ }.sortedBy(index::getOrder)
+    val addedNodes: Set<Int> = ordered.flatMapTo(LinkedHashSet()) { it.nodes.added.keys }
+    val addedEdges: Set<Int> = ordered.flatMapTo(LinkedHashSet()) { it.edges.added.keys }
+    val changedNodes: Set<Int> = ordered.flatMapTo(LinkedHashSet()) { it.nodes.changed.keys }
+}
+
+private fun enumerationOf(buffer: WriteBuffer): ReferenceEnumeration =
+    checkNotNull(buffer.enumeration) { "Only a holdable buffer can be retired" }
+
+// The reference closure of one retirement: the allocations a root or a kept record names, with the typed direct
+// references of each. `retained` is the allocation set the selector sees.
+private class Closure(
+    private val allocations: RetirementImages,
+    outside: Set<Int>,
+    roots: Set<Int>,
+    private val inspect: Set<Int>?,
+) {
+    val marked = HashSet<Int>()
+    val kept = HashSet<Int>()
+    private val reached = HashSet<Int>()
+    val retained: Set<Int> = RetainedAllocations(listOf(outside, roots, reached))
+    private val queue = ArrayDeque<Int>()
+
+    fun reach(id: Int) {
+        reached += id
+        if (inspect != null && id !in inspect) return
+        if (allocations.lookupNode(id) != null) queue += id
+    }
+
+    fun drain() {
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (!marked.add(node)) continue
+            checkNotNull(allocations.lookupNode(node)).properties.forEach { (name, write) ->
+                reachProperty(name, write)
+            }
+        }
+    }
+
+    fun keep(
+        id: Int,
+        edge: AliveEdge<WrittenValue<PropertyValue>>,
+    ) {
+        kept += id
+        val references = enumerationOf(edge.owner)
+        edge.properties.forEach { (name, write) ->
+            reachProperty(name, write)
+        }
+        reachReferences(edge.owner, references.inTag(edge.structure.tag))
+        reach(edge.structure.src)
+        reach(edge.structure.dst)
+    }
+
+    private fun reachProperty(
+        name: String,
+        write: WrittenValue<PropertyValue>,
+    ) {
+        write.owner.enumeration
+            ?.inContent(name, write.value)
+            ?.let { reachReferences(write.owner, it) }
+    }
+
+    private fun reachReferences(
+        owner: WriteBuffer,
+        references: Collection<Int>,
+    ) {
+        owner.stack.work.payloadReferenceDecodes += references.size
+        owner.stack.work.retirementPayloadReferenceDecodes += references.size
+        references.forEach(::reach)
+    }
+}
+
+// A creation record of the superseded segments with its final image, the buffer whose codec reads it and what
+// keeping it retains.
+private class Candidate(val record: ContentRecord, val owner: WriteBuffer, val keep: () -> Unit)
+
+// Keeps the marked allocations and the kept edges, with the changes to them, and drops every deletion.
+private fun Segment.keepOnly(
+    marked: Set<Int>,
+    kept: Set<Int>,
+) {
+    nodes.added.keys.retainAll(marked)
+    nodes.changed.keys.retainAll(marked)
+    nodes.deleted.clear()
+    edges.added.keys.retainAll(kept)
+    edges.changed.keys.retainAll(kept)
+    edges.deleted.clear()
+    structures.keys.retainAll(kept)
+    relationMembership.keys.retainAll(edges.added.keys + edges.deleted)
+}
