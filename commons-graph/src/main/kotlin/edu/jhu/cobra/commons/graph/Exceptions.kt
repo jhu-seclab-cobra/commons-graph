@@ -1,10 +1,10 @@
 package edu.jhu.cobra.commons.graph
 
 /**
- * Base type for all graph-layer failures.
+ * Base type for storage, entity and merge failures.
  *
- * Callers that treat any graph failure uniformly catch [GraphException];
- * callers reacting to one condition catch the concrete subtype.
+ * Callers handling these failures together catch [GraphException].
+ * Callers reacting to one condition catch the concrete subtype.
  *
  * @param message Human-readable failure description.
  * @param cause The underlying cause, or null when the failure originates in the graph layer.
@@ -68,3 +68,13 @@ public class FrozenLayerModificationException(
 ) : GraphException("Cannot modify frozen-layer entity: $entityId") {
     public constructor(id: Int) : this(id.toString())
 }
+
+/**
+ * An invariant of [graph] failed, optionally at the Node identified by [forNode].
+ * [msg] is the diagnostic supplied by the operation that checked the invariant.
+ */
+public class GraphStructureException(
+    public val graph: String,
+    public val forNode: NodeID? = null,
+    public val msg: String = "",
+) : IllegalStateException("Graph $graph shows an unexpected structure about the node $forNode (message: $msg)")

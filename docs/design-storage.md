@@ -5,7 +5,7 @@
 - **Classes**: `IStorage`, `IStorage.EdgeStructure`, `IRevertibleStorage`, `RevertListener`, `RevertNotice`, `StorageEntityIds`, `NativeStorageImpl`, `NativeConcurStorageImpl`, `LayeredStorageImpl`
 - **Relationships**: `NativeStorageImpl` implements `IStorage`; `NativeConcurStorageImpl` implements `IStorage`; `IRevertibleStorage` extends `IStorage`; `LayeredStorageImpl` implements `IRevertibleStorage` (composes an internal `ActiveLayer` + at most one `FrozenLayer` wrapping a frozen `IStorage`) and notifies registered `RevertListener`s
 - **Abstract**: `IStorage` (implemented by all storage types); `IRevertibleStorage` (implemented by `LayeredStorageImpl`); `RevertListener` (implemented by graph and poset caches); per-backend bases `AbcJgraphtStorage`, `AbcMapDBStorage`, `AbcNeo4jStorage` (each extended by a plain and a concurrent subclass)
-- **Exceptions**: `GraphException` (abstract base for all graph-layer failures); `EntityNotExistException` raised on missing entity access; `FrozenLayerModificationException` raised when deleting a frozen-layer node
+- **Exceptions**: `GraphException` (base for storage and merge failures); `EntityNotExistException` raised on missing entity access; `FrozenLayerModificationException` raised when deleting a frozen-layer node
 - **Dependency roles**: Data holders: `EdgeStructure`. Orchestrator: `IStorage` implementations. Composer: `LayeredStorageImpl` (composes internal `ActiveLayer` + at most one `FrozenLayer`). Helpers: `RowProperties` (internal — the property store of one entity kind: each entity with properties holds one exactly sized row of its own names and values in first-set order, and an entity without properties holds no row; every read and write of an entity looks up that entity's row once and never visits another row, so a row read and a row removal cost O(properties of the row) and a named read scans the row's names; the store keeps one instance per property name in a name pool; the owning storage guards every call, the name pool included).
 
 The storage layer is the **backend-agnostic directed property graph engine**. It manages nodes and edges identified by auto-generated `Int` IDs, per-node and per-edge properties, adjacency indices (incoming/outgoing edge sets per node), edge structural metadata (source, destination, tag), and graph-level metadata. It does not know about domain types (`Label`).
@@ -170,7 +170,7 @@ A Storage export with an entity filter writes the nodes accepted by the filter. 
 
 ## Exception / Error Types
 
-All graph-layer exceptions extend the abstract base `GraphException` (extends `Exception`, carries optional `cause`). Callers catch `GraphException` for uniform handling or a concrete subtype for one condition. Third-party backend exceptions are mapped to these domain types at the module boundary.
+Storage and merge exceptions extend `GraphException`, an abstract `Exception` with an optional cause. A [structural error](design-graph.md#exception--error-types) extends `IllegalStateException`. Third-party backend exceptions are mapped to these domain types at the module boundary.
 
 | Exception | When raised |
 |-----------|------------|

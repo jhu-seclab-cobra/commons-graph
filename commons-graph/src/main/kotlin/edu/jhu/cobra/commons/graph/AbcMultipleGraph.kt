@@ -8,6 +8,7 @@ import edu.jhu.cobra.commons.graph.storage.criticalSection
 import edu.jhu.cobra.commons.graph.storage.textPropertyKey
 import edu.jhu.cobra.commons.value.strVal
 import java.util.Collections
+import kotlin.reflect.KMutableProperty1
 
 /**
  * Abstract directed multi-graph allowing multiple edges between the same pair of
@@ -125,6 +126,33 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
             owners.mark(from.storageId)
             cache.node(cache.register(id, from.storageId))
         }
+
+    /**
+     * Claims [from] and sets [typeProperty] to [type] on first registration.
+     * A matching repeat returns the registered Node without writing to it.
+     * The check and claim share the Storage lock on thread-safe Storage.
+     *
+     * @throws EntityNotExistException if the source row is missing on first registration.
+     * @throws GraphStructureException if the registered Node carries a different type.
+     */
+    public fun <T : Any> claimTyped(
+        from: NodeIdentity,
+        type: T,
+        typeProperty: KMutableProperty1<N, T>,
+    ): N = storage.criticalSection {
+        val entry = cache.entryOf(from.id)
+        if (entry == null) {
+            claimNode(from).also { typeProperty.set(it, type) }
+        } else {
+            val node = cache.node(entry)
+            val claimed = typeProperty.get(node)
+            if (claimed != type) {
+                val message = "$graphId node ${node.id} has type $claimed, expected $type"
+                throw GraphStructureException(graphId, node.id, message)
+            }
+            node
+        }
+    }
 
     override fun getNode(whoseID: NodeID): N? =
         storage.criticalSection {

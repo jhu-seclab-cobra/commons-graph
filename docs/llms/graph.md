@@ -45,6 +45,8 @@ fun connect(graph: IGraph<*, *>): String {
 
 ### `AbcMultipleGraph<N, E>` (implements `IGraph` and `GraphMergeLaws`)
 
+- `claimTyped(from, type, typeProperty)` atomically claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
+- `edgeTagsOf(types, unset)` in the Graph package collects the enum names except the supplied default.
 - **`abstract val storage: IStorage`** -- Graph data storage backend.
 - **`protected abstract fun newNodeObj(): N`** -- Factory for an unbound node instance.
 - **`protected abstract fun newEdgeObj(): E`** -- Factory for an unbound edge instance.

@@ -95,7 +95,7 @@ AbcMultipleGraph
 
 Multiple graph instances may share a single `IStorage`. See `model.md` for shared-storage semantics and ownership invariants.
 
-**Concurrency:**
+**Typed claims.** `AbcMultipleGraph.claimTyped(from, type, typeProperty)` returns the Node for the supplied identity. It registers a first claim and sets the supplied mutable property in one Storage critical section. A repeat reads the property under the same lock. An equal type succeeds without a write. A different type raises `GraphStructureException` and leaves the original type intact. The missing-row rule of `claimNode` applies.
 
 Node/edge CRUD and structural queries run inside `storage.criticalSection` (`design-storage.md`), so each is atomic against other callers sharing a thread-safe storage. Sequence-returning structural queries materialize their result inside the critical section. Pure merge-law declarations read no storage and require no storage lock.
 
@@ -107,7 +107,7 @@ The listener reconciles the cache: it evicts the removed node IDs from the `Node
 
 After registry reconciliation it calls `onRestoredEdges(ids)` once with the restored edges and the edges incident to the newly registered nodes (`spec-storage.md` Revert). The default does nothing; a graph that derives state from edge properties overrides it, and `edgeByStorageId` resolves an ID only when both endpoints are registered and the edge passes the visibility declaration. A graph with `PosetTrait` overrides it as `restoreLabelIndex(ids, ::edgeByStorageId)`.
 
-**Edge Isolation:**
+**Edge isolation.** `edgeTagsOf(types, unset)` returns the names of the supplied enum entries except `unset`. A Graph whose Edge types use those tags can test membership in `isEdgeVisible`.
 
 Full incoming/outgoing adjacency, their single/fixed-set group overloads, `getAllEdges` and restored-edge resolution apply the protected `isEdgeVisible(edge: E): Boolean` declaration after checking both endpoints in this graph's registry, inside the existing storage critical section. The default accepts every edge. The declaration is side-effect-free, reads only the edge's fixed fields and must not traverse adjacency; it introduces no index or write. Filtering retains the selected storage encounter order, and a caller predicate is applied only to visible edges. Exact-tag CRUD retains structural triple identity; label queries further filter the visible adjacency.
 
@@ -159,6 +159,7 @@ A variant declares its own property law by overriding `nodePropertyLaw` or `edge
 |-----------|------------|
 | `EntityAlreadyExistException` | Duplicate Node ID or Edge triple, or a visible Edge already on the directed pair in `AbcSimpleGraph` |
 | `EntityNotExistException` | Adding an edge whose src/dst node is missing; claiming a node whose storage row is absent |
+| `GraphStructureException` | An inconsistent Graph, including a claim under a different type. This `IllegalStateException` carries the graph ID, optional Node ID and diagnostic. |
 | `MergeConflictException` | A merge law meets opposing changes, or `coalesceEdges` meets two edges sharing a declared unique key |
 
 Deletion of a non-existent entity is a no-op at the graph level.
