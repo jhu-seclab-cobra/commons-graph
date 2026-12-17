@@ -63,7 +63,7 @@ A property promotion records its existing structure in the active buckets; tombs
 
 `ArrayStorage` selects `(node, kind, direction)` before decoding properties. Both directions refer to one central edge record. Empty nodes allocate no adjacency container; schema dictionaries and nonempty bucket directories are store-owned. Existing directional Tag group and pair/triple indexes are reused where semantics fit, without another authoritative structural map.
 
-Primitive edge-slot vectors are a measured candidate for mutable buckets. An order-preserving vector removal may scan/shift the selected bucket. Swap removal is allowed only on an internal order-independent path; required ranks or an ordered path must preserve public native insertion order and layered frozen-before-active order. Promotion never moves a frozen edge. Measure maintenance and ordered-merge costs before choosing vectors or lists. Raw parallel/self edges and opaque complete tags remain supported. Selection never bypasses caller acquisition observations, including empty results.
+Choosing primitive edge-slot vectors or lists for mutable buckets requires a [comparison of maintenance and ordered merge costs](impl.md#storage-performance-measurements). An order-preserving vector removal may scan/shift the selected bucket. Swap removal is allowed only on an internal order-independent path; required ranks or an ordered path must preserve public native insertion order and layered frozen-before-active order. Promotion never moves a frozen edge. Raw parallel/self edges and opaque complete tags remain supported. Selection never bypasses caller acquisition observations, including empty results.
 
 Frozen storage uses two compressed sparse row (CSR) directions, sparse per-node kind directories, central edge fields and stable-ID mappings [@graphflow2021]. Small sorted directories, packed property offsets and capacity/slack choices require measurements. Scoped reads borrow immutable ranges without set copies or a mutable translated-edge cache. Compatibility snapshots allocate explicitly and preserve promised encounter order. Exact projections retain immutable keys and existing indexes; no unconditional extra triple table is introduced. Index coverage follows actual query patterns [@index2018]; no optimality or workload speedup transfers from the paper.
 
@@ -93,4 +93,4 @@ For the planned typed adjacency implementation, construct schema storage with a 
 
 ## Open Gaps
 
-[Selection and layout measurements](design-gaps-storage.md#pending-acceptance-measurements) decide mutable buckets and directory choices. Existing selected Tag group and pair/triple reads already avoid a full-adjacency scan; replacing them is not an unmeasured benefit.
+[Open layout questions](design-gaps-storage.md#pending-acceptance-measurements) cover mutable buckets and frozen directories.

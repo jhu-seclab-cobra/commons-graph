@@ -2,6 +2,9 @@
 
 ## Design Overview
 
+- **Abstract types:** `IStorage` identifies the affected Storage. `KLogger` submits the event to the application's logging backend.
+- **Errors:** Storage and import failures propagate to the caller without a success event.
+
 The Storage implementations and file importers submit completion records through kotlin-logging.
 The core module's internal `logCompletion` function in `StorageOperationLog.kt` constructs every
 completion record. Each operation passes its file-level logger, operation, affected Storage and
@@ -12,6 +15,8 @@ The owner changes no Storage state or return value. The existing `RevertListener
 callback mechanism; it does not depend on a separate observer library.
 
 ## Function Specifications
+
+Internal `logCompletion(logger: KLogger, operation: String, storage: IStorage, started: Long): Unit` reports a successful operation to `logger`. Supply the operation name, affected Storage and entry time from `System.nanoTime()`. Logger failures propagate.
 
 The storage implementations use kotlin-logging with an SLF4J backend selected by the consuming
 application. The library installs no backend, output destination, or log-level setting.

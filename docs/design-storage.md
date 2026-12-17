@@ -40,7 +40,8 @@ Implemented compatibility signatures: [Storage API](llms/storage.md#istorage-ext
 | `deleteNode` | Removes node and cascades deletion of all incident edges | `id` | -- | `EntityNotExistException` if missing |
 | `deleteEdge` | Removes an edge | `id` | -- | `EntityNotExistException` if missing |
 | `getIncomingEdges` / `getOutgoingEdges` | Returns all incoming/outgoing edge IDs | `id`: node ID | `Set<Int>` | `EntityNotExistException` if missing |
-| `getMeta` / `setMeta` | Reads/writes metadata as named key-value pairs | `name`; `value` | `IValue?` | -- |
+| `getMeta` | Reads a metadata value or returns null for absence | `name: String` | `IValue?` | -- |
+| `setMeta` | Sets metadata or deletes the name on null | `name: String`, `value: IValue?` | `Unit` | -- |
 | `clear` | Removes all nodes, edges, and metadata | -- | -- | -- |
 | `transferTo` | Copies all data into `target`; returns node ID mapping. `target` must be a different storage instance. | `target` | `Map<Int, Int>` | `IllegalArgumentException` if `target` is the receiver |
 | `flush` | Persists buffered data. No-op for in-memory implementations. | -- | -- | -- |
@@ -173,12 +174,10 @@ All graph-layer exceptions extend the abstract base `GraphException` (extends `E
 
 | Exception | When raised |
 |-----------|------------|
-| `EntityNotExistException` | Accessing/modifying a non-existent node or edge through an `IStorage` accessor (the `StorageLayer` snapshot returns null instead); adding an edge with missing src/dst |
+| `EntityNotExistException` | A required Node or Edge is missing, including an endpoint on insertion. See [directional and pair reads](design-storage-access.md#istorage) and [layer snapshots](#layeredstorageimpl) for absence rules. [Graph deletion](design-graph.md#exception--error-types) has its own contract. |
 | `EntityAlreadyExistException` | Graph layer: adding a node/edge whose `NodeID` or `(src, dst, tag)` triple already exists; never raised by `IStorage`, whose IDs are auto-generated |
 | `InvalidPropNameException` | Property name collides with a backend reserved name (Neo4j `__sid__`, `__tag__`, `__meta_id__`) or a MapDB exporter structural attribute (`_nid`/`_esrc`/`_edst`/`_etag`) |
 | `FrozenLayerModificationException` | Deleting a frozen-layer node in `LayeredStorageImpl` |
-
-Deletion of a non-existent entity is a no-op at the graph level.
 
 ## Caller Examples
 
@@ -197,4 +196,4 @@ For the planned array and typed adjacency implementation, register keys/kinds be
 
 ## Open Gaps
 
-[Storage mechanism questions](design-gaps-storage.md) identify costs and unsupported capabilities. When the platform identifies a `.gml` file as `application/gml+xml`, `JgraphtGmlIOImpl.isValidFile` rejects files the exporter wrote. This Storage file API case has no PHP Finding and is reproduced by `isValidFile returns true for exported gml file` in [JgraphtGmlIOImplTest](../commons-graph-impl-jgrapht/src/test/kotlin/edu/jhu/cobra/commons/graph/nio/JgraphtGmlIOImplTest.kt).
+[Storage mechanism questions](design-gaps-storage.md) cover costs and unsupported capabilities. The [GML export and import contract](#storage-exportimport) requires an exported file to be readable. When the platform reports `application/gml+xml` for a `.gml` file, `JgraphtGmlIOImpl.isValidFile` rejects the exported file, contrary to the [export validation case](../commons-graph-impl-jgrapht/src/test/kotlin/edu/jhu/cobra/commons/graph/nio/JgraphtGmlIOImplTest.kt).

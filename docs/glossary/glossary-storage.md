@@ -10,25 +10,21 @@ Layered Storage: the composition of an immutable Frozen layer and a mutable Acti
 - **Definition:** A Storage that combines read-only saved data with writable changes in one view for phase-based analysis.
 - **Example:** A `LayeredStorageImpl` after one `freeze` → one Frozen layer holding every entity added so far and an empty Active layer.
 - **Source:** `storage/LayeredStorageImpl.kt` `LayeredStorageImpl`; `docs/design-storage.md` LayeredStorageImpl
-- **Reference:** none
 
 ### Frozen layer
-- **Definition:** The immutable layer of a Layered Storage, holding the entities and properties merged at the last Freeze, independent of the physical identifier layout.
+- **Definition:** The immutable layer of a Layered Storage that holds saved entities and their properties independently of the physical identifier layout.
 - **Example:** A Layered Storage that added nodes `a` and `b` and then froze → the layer holding `a` and `b`.
 - **Source:** `docs/design-storage-access.md` Typed adjacency and frozen arrays; `storage/FrozenLayer.kt` `FrozenLayer`
-- **Reference:** none
 
 ### Active layer
 - **Definition:** The mutable layer of a Layered Storage that receives every write, records edits and deletions of frozen entities, and lets a read fall through to the Frozen layer for what it does not hold.
 - **Example:** A frozen node `a` whose property `p` is set after the freeze → the Active layer holds the edit of `p`; a read of another property of `a` falls through to the Frozen layer.
 - **Source:** `storage/ActiveLayer.kt` `ActiveLayer`; `storage/LayeredStorageImpl.kt` `clearActiveLayer`
-- **Reference:** none
 
 ### Freeze
 - **Definition:** The operation of a Layered Storage that merges the Frozen layer and the Active layer into a new Frozen layer and resets the Active layer, so that exactly one Frozen layer remains.
 - **Example:** An Active layer holding node `c` over a Frozen layer holding `a` → a new Frozen layer holding `a` and `c`, and an empty Active layer.
 - **Source:** `storage/LayeredStorageImpl.kt` `freeze`
-- **Reference:** none
 
 ## Structural Access
 

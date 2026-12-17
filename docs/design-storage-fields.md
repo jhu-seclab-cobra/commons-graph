@@ -4,7 +4,7 @@
 
 - **Classes:** public `StorageSchema`, `PropertyKey<T>`, `PropertyCodec<T>`, `IndexedPropertyKey<T>` and `CellReader<T>`; internal captured fields and cell directories.
 - **Relationships:** schema registration precedes storage construction; the existing guarded read and write scopes select registered fields in entity-local rows.
-- **Exceptions:** `IllegalArgumentException` rejects schema/type/capture errors before mutation; `IllegalStateException` rejects expired borrowing or a key from another schema.
+- **Exceptions:** [Field errors](#exception--error-types) distinguish invalid arguments, invalid state and missing entities.
 - **Dependency roles:** the schema owns key identities and codecs; storage owns rows, directories and physical layers; the caller owns payload meaning and reference enumeration.
 
 The [capability contract](design-storage-capabilities.md) owns scope and owner lifetime. The [family contract](design-storage-families.md#typed-indexed-families) owns physical family selection. This design does not add an adjacency representation or evaluation buffer.
@@ -44,6 +44,13 @@ The public read scope provides typed node/edge property selection and `edgeCells
 The public write scope provides typed node/edge field updates and selected edge-cell updates. Validation and new-payload capture precede publication. The existing callback exclusion contract applies; this API adds no rollback of earlier successful callback calls.
 
 Freeze and node promotion transfer captured registered values without a legacy encode/decode cycle. An immutable payload may be shared between captured rows. A frozen cell directory is never mutated: the active family receives its own empty directory on its first write. Freeze may enumerate a complete family once; a selected cell read or update may not enumerate the complete family.
+
+## Exception / Error Types
+
+- `IllegalArgumentException` rejects conflicting registrations, overlapping family prefixes, a payload of the wrong runtime type or an indexed key supplied to a scalar writer.
+- `IllegalStateException` reports a missing registered schema, a key that disagrees with its registration, incompatible `PropertyValue` access, or an absent required primitive. Optional field reads return `null` for absence.
+- `IllegalStateException` also reports expired or cross-thread scope use and access after closure. See [cell errors](design-storage-families.md#exception--error-types) for family access.
+- `EntityNotExistException` reports a missing Node on a field read or write and a missing Edge on a field write. A selected Edge image can be absent.
 
 ## Caller Examples
 

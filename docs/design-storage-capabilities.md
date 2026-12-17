@@ -6,7 +6,7 @@
 - **Relationships:** `StorageAccess` owns one `LayeredStorage`; it implements the graph storage operations under the same guard as its reader and writer. `LayeredStorageImpl` implements `LayeredStorage`.
 - **Abstract:** `GraphReader` exposes only guarded reads; `GraphWriter` exposes guarded writes and layer lifecycle. `LayeredStorage` is the existing combined compatibility contract.
 - **Exceptions:** `IllegalStateException` rejects expired access, cross-thread scope use and mutation within a read scope. Existing entity and frozen-node errors propagate.
-- **Dependency roles:** the caller selects and owns an implementation; the adapter owns access lifetime; the existing storage owns data, identity, ordering, indexes and notifications.
+- **Dependency roles:** The caller selects the implementation before [construction](#storageaccess). The adapter then owns it exclusively and controls access lifetime. Storage manages data, identity, ordering, indexes and notifications.
 
 ## Class / Type Specifications
 

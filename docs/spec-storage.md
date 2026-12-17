@@ -2,6 +2,10 @@
 
 State rules: [model](model.md#property-families-in-layered-storage). Types: [Storage design](design-storage.md). Terms: [Layered Storage](glossary/glossary-storage.md#layered-storage).
 
+## Lock release
+
+Every guarded Storage operation must release every read and write hold it acquires on each normal or exceptional exit, including stack overflow. Preserve the calling thread's pre-existing holds. This applies inside and outside a [critical section](design-storage-concurrency.md#storage-critical-section).
+
 ## Layered Query Resolution
 
 ### Problem
@@ -17,9 +21,9 @@ Given a Layered Storage with one Active layer and at most one Frozen layer, reso
 
 ### Steps — Adjacency query
 
-1. Retrieve edge IDs from Active layer for the node.
-2. Retrieve edge IDs from Frozen layer (translating to global IDs), minus tombstoned edges.
-3. Return the union of both sets.
+1. Reject a missing Node. Select the requested direction and Tag groups in each layer.
+2. Emit Frozen layer IDs in encounter order after translation to global IDs, skipping tombstones.
+3. Append Active layer IDs in encounter order, skipping IDs already emitted. A promoted Edge keeps its Frozen layer position.
 
 ### Steps — Edge delete
 
@@ -53,14 +57,14 @@ Given a Layered Storage with one Active layer and at most one Frozen layer, reso
 
 ### Termination
 
-Property read and adjacency query check at most two layers. Property write updates one layer. Freeze transfers all data — bounded by total entity count.
+Property and adjacency reads examine at most two layers. A write updates only the Active layer. Freeze makes finitely many passes over the Node and Edge rows of both layers, including deleted and promoted rows. Each pass examines at most the finite set of property names and edits in each visited row and the finite metadata and deletion sets. Payload conversion and backend operations must terminate.
 
 ### Complexity
 
 - A named read of an in-memory row with P properties costs O(P), since the row scans its own names; sparse promoted-edge edits add expected O(1) map access and at most one family-anchor lookup, whose string work depends on the property and declaration lengths.
 - Adjacency resolution costs O(A + F) time and result space for A Active layer and F Frozen layer incident edge IDs.
-- Freeze visits every visible entity and copied property; its cost includes value serialization or copying and the destination backend’s insert costs, which need not be constant.
-- Revert visits active nodes, active edges and tombstones, then invokes each listener; graph listeners read owner sets and labels of restored rows, and hierarchy listeners may invalidate their closure. The cost includes these reads, incident-edge enumeration and listener-specific work.
+- For Freeze, N counts physical Node and Edge rows across both layers, P counts property entries, edits, metadata and deletion markers examined, and T covers payload conversion, backend operations, index construction and clearing allocated tables. Expected time is O(1 + N + P + T). Auxiliary space is O(1 + N + P + B) for ID maps and temporary rows, with B the peak additional workspace for conversion, backend and index operations. Peak live space also includes the old and replacement Storage.
+- For revert, A counts active Nodes, active Edges and Edge tombstones, and L counts listeners. Expected time is O(1 + A + L + U), where U includes clearing allocated tables, repairing pair and exact indexes and all listener work, including incident Edge enumeration, owner and label reads and closure invalidation. Auxiliary space is O(1 + A + H) for the notice plus peak repair and listener workspace H.
 
 ### Example
 
@@ -99,7 +103,7 @@ Reads process finite selected neighborhoods. Freeze performs finite count/fill/v
 
 For `r` selected edges, `b` nonempty kinds and `p` extension properties, candidate mutable selection is expected O(1+r), frozen selection O(log b+r), and untyped enumeration O(b+degree). Required ordering may add rank merging/sorting; measure its cost. Ordered vector removal costs O(selected degree) plus property/index work. Sorted extension lookup costs O(log p), insertion/removal O(p); small linear rows remain O(p).
 
-Freeze costs O(V+E+P) counting/filling plus directory sorting, payload conversion, ordered-index construction and resource work; V/E/P count visible nodes/edges/properties. Peak space includes old+new+workspace, payloads and auxiliary indexes. Revert costs touched state plus notification/cache repair. Hash bounds are expected/amortized; collision and resize worst cases remain linear.
+For typed Freeze let N count physical Nodes and Edges, P count properties, edits, metadata, tombstones and memberships examined, and T cover sorting directories, converting payloads, building ordered indexes, validation and resource management. Expected time is O(1 + N + P + T). With W bytes of additional sorting, conversion and backend workspace, auxiliary space is O(1 + N + P + W) for counts, temporary directories and mappings. For old and replacement sizes S and R including payloads and indexes, peak space is O(1 + S + R + N + P + W). Revert follows the [layered bounds](#complexity). Hash costs are expected amortized costs.
 
 ### Edge Cases
 

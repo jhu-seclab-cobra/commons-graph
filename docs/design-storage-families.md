@@ -4,7 +4,7 @@
 
 - **Classes:** public `EdgePropertyFamilies` and `LayeredEdgeReads`; internal `ActiveLayer` and `LayerStack` consume the declaration.
 - **Relationships:** `LayeredStorageImpl` owns one nullable declaration and supplies a stable accessor to both internal layers.
-- **Exceptions:** `IllegalStateException` for an unequal rebinding.
+- **Exceptions:** [Binding and cell errors](#exception--error-types) distinguish invalid arguments, invalid access state and missing Edges.
 - **Dependency roles:** The caller declares the family; Storage owns its binding and layer selection.
 
 ## Class / Type Specifications
@@ -29,7 +29,7 @@ The [model](model.md#property-families-in-layered-storage) owns family visibilit
 
 A registered indexed `PropertyKey<T>` owns a private primitive pair-key directory of immutable cells. `CellReader<T>` borrows access within the [read scope](design-storage.md#typed-storage-capabilities), selects one cell without cloning the directory, and rejects use after scope exit. Only immutable selected `T` may escape. The writer captures each changed payload once and updates cells and labels atomically under the storage guard. Legacy names project this one family, without an independent decoded cache.
 
-The first active write to a frozen call family starts with an empty label set and empty input collection, never seeded from the frozen payload. Frozen label `L` with input `n7` and active label `L2` with input `n9` expose only the active family: `L2` cannot inherit frozen input `L`. Later active writes retain earlier active cells; revert restores the complete frozen family. Layer selection applies to labels and inputs together in named/cell reads, whole-row reads and Freeze. Caller schemas own call-specific policy; storage provides atomic family mechanics.
+The first active write to a frozen call family starts with an empty label set and empty input collection, never seeded from the frozen payload. Frozen label `L` with input `n7` and active label `L2` with input `n9` expose only the active family: `L2` cannot inherit frozen input `n7`. Later active writes retain earlier active cells; revert restores the complete frozen family. Layer selection applies to labels and inputs together in named/cell reads, whole-row reads and Freeze. Caller schemas own call-specific policy; storage provides atomic family mechanics.
 
 Typed labels use one immutable sorted distinct primitive-ID set; membership uses binary search and union visits both sets. Inserting one member copies existing identifiers around the insertion position found by binary search.
 
@@ -37,11 +37,15 @@ A separate immutable primitive-ID array retains the caller's membership encounte
 
 Cells do not become thousands of property names or a copied directory per write. Full compatibility snapshots enumerate requested cells and payloads. A cell update includes new-payload capture and any label union; the whole family update is not constant-time.
 
-`StorageReadScope.edgeCells(entity,key,layer): CellReader<T>` returns a scoped reader; the family writer validates schema, presence and capture before publishing labels and cells together. Wrong type, expired reader and unsupported family semantics fail distinctly. Registered fields and scoped cells are constructed with `LayeredStorageImpl(StorageSchema(keys))`; the fixed compatibility declaration remains available to legacy callers.
+`StorageReadScope.edgeCells(id, key, layer)` borrows a `CellReader<T>` for the selected image. An absent family yields empty membership and `null` on lookup. [Registered fields](design-storage-fields.md#storageschema-and-propertykey) define schema registration and capture.
 
 ## Exception / Error Types
 
 `bindPropertyFamilies` throws `IllegalStateException` for an unequal rebind and preserves the declaration and data. `getEdgeProperty` returns null for an absent selected property; `hasActiveEdgeProperty` remains true for an explicit null edit.
+
+- `IllegalArgumentException` rejects a cell write with a mismatched Edge tag or payload type and a scalar write with an indexed key. Codec validation failures propagate before publication.
+- `IllegalStateException` reports an unavailable schema, an incompatible key or stored family, or use of a reader outside its [read scope](design-storage-capabilities.md#read-scope), on another thread or after closure.
+- `EntityNotExistException` reports a cell write to a missing or tombstoned Edge.
 
 ## Caller Examples
 
