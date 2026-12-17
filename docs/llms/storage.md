@@ -119,7 +119,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 
 - **`StorageSchema(keys: List<PropertyKey<*>>)`** — Fixes registrations at construction. Conflicting keys raise `IllegalArgumentException`.
 - **`LayeredStorageImpl(schema: StorageSchema, projection: AdjacencyProjection? = null, tagGroup: (String) -> String = { it })`** — Enables registered access.
-- **`PropertyKey<T>(name: String, type: KClass<T>, codec: PropertyCodec<T>)`** — Binds a name to a payload type and codec.
+- **`PropertyKey<T>(name: String, type: KClass<T>, codec: PropertyCodec<T>)`** — Binds a name to a payload type and codec. `textPropertyKey(name)` registers text. Use `AbcMultipleGraph.nodeIdKey` and `nodeOwnersKey` for Graph identity and ownership. `OwnerNames.capture(names)` copies a set of strings into an immutable payload.
 - **`IndexedPropertyKey<T>(name: String, memberPrefix: String, type: KClass<T>, indexedCodec: IndexedPropertyCodec<T>, edgeTag: String? = null)`** — Registers a family anchor and cell prefix with an optional tag restriction.
 - **`CellReader<T>.lookup(first: String, second: String): T?`** — Returns the selected immutable payload or `null`.
 - **`CellReader<T>.members(): List<String>`** — Returns fixed membership in encounter order.

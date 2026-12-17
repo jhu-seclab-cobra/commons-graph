@@ -2,9 +2,12 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.storage.IRevertibleStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
+import edu.jhu.cobra.commons.graph.storage.PropertyKey
 import edu.jhu.cobra.commons.graph.storage.RevertNotice
 import edu.jhu.cobra.commons.graph.storage.criticalSection
+import edu.jhu.cobra.commons.graph.storage.textPropertyKey
 import edu.jhu.cobra.commons.value.strVal
+import java.util.Collections
 
 /**
  * Abstract directed multi-graph allowing multiple edges between the same pair of
@@ -34,8 +37,11 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
         internal const val PROP_NODE_ID = "__nid__"
         internal const val PROP_OWNERS = "__owners__"
 
-        // Graph-layer bookkeeping names, filtered from all user-facing node property APIs.
-        internal val RESERVED_NODE_PROPS = setOf(PROP_NODE_ID, PROP_OWNERS)
+        /** Schema key for a Node ID shared by all Graphs on the same Storage. */
+        public val nodeIdKey: PropertyKey<NodeID> = textPropertyKey(PROP_NODE_ID)
+
+        /** Names omitted from the user properties of a Node. */
+        public val RESERVED_NODE_PROPS: Set<String> = Collections.unmodifiableSet(setOf(PROP_NODE_ID, PROP_OWNERS))
     }
 
     public abstract val storage: IStorage
@@ -134,7 +140,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
                 require(entry.storageId == row) { "Node $id is not registered at row $row" }
                 return@criticalSection cache.node(entry)
             }
-            require(storage.containsNode(row) && storage.getNodeProperty(row, PROP_NODE_ID)?.core == id) {
+            require(storage.containsNode(row) && storage.lookupNodeId(row) == id) {
                 "Node $id does not exist at row $row"
             }
             newNodeObj().also { it.bind(storage, row, id) }

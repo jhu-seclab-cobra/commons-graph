@@ -8,7 +8,7 @@ import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 
 // Poset-store node property holding the label core; fixed by the label design (design-label.md).
-private const val LABEL_PROP = "label"
+internal const val LABEL_PROP = "label"
 
 /**
  * Default [IPoset] implementation backed by an [IStorage] for label DAG persistence.

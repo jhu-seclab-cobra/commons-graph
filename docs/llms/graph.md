@@ -51,6 +51,12 @@ fun connect(graph: IGraph<*, *>): String {
 - **`protected open fun isEdgeVisible(edge: E): Boolean`** -- Declare enumerated edge visibility here; do not hide edges in whole-adjacency overrides.
 - **`protected fun rebuild()`** -- Restore graph caches from storage: registers the nodes whose owner set holds this graph's ID.
 
+### Stored rows
+
+- `IStorage.getNodeRowKind(id)` and `IStorage.getEdgeRowKind(id)` return `RowKind.GRAPH_NODE`, `GRAPH_EDGE` or `OTHER` for a Label or its parent link. An unrecognized row or mixed endpoints raise `IllegalStateException`.
+- `IStorage.getNodeId(id)` reads the stored Node ID without a Graph registration. For a row without a text ID it raises `IllegalStateException`, while `IStorage.lookupNodeId(id)` returns null.
+- `AbcMultipleGraph.RESERVED_NODE_PROPS` holds the property names for identity and ownership.
+
 ### `GraphMergeLaws` (implemented by `AbcMultipleGraph`)
 
 - Merge declarations accept prospective writer changes as `WriterChange(before, after)`; null denotes an absent property, and invoking a declaration writes no Storage.

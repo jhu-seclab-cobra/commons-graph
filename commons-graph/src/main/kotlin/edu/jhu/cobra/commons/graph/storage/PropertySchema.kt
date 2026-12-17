@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
+import edu.jhu.cobra.commons.value.StrVal
 import kotlin.reflect.KClass
 
 /** Captures one immutable payload and converts its independent compatibility representation. */
@@ -105,4 +106,18 @@ public class StorageSchema(keys: List<PropertyKey<*>>) {
     internal fun requireKey(key: PropertyKey<*>) {
         check(keys[key.name]?.agrees(key) == true) { "Field ${key.name} does not belong to this schema" }
     }
+}
+
+/** Creates a key for nonempty field name [name] whose compatibility value must be a [StrVal]. */
+public fun textPropertyKey(name: String): PropertyKey<String> = PropertyKey(name, String::class, TextField)
+
+private object TextField : PropertyCodec<String> {
+    override fun capture(value: String): String = value
+
+    override fun decode(value: IValue): String {
+        require(value is StrVal) { "Expected text field" }
+        return value.core
+    }
+
+    override fun encode(value: String): StrVal = StrVal(value)
 }

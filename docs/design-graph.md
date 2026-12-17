@@ -113,7 +113,9 @@ Full incoming/outgoing adjacency, their single/fixed-set group overloads, `getAl
 
 A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`; overriding whole adjacency or `getAllEdges` is not a supported way to hide edges. A selected-query override may route compatible tag groups, but delegates visibility to the base declaration. The same declaration decides whether an indexed pair candidate prevents a simple-graph insertion. See `model.md` for edge isolation and `spec-graph.md` for the pair check.
 
-**Ownership Persistence:**
+**Stored rows and ownership.** The Graph package provides two `IStorage` extensions because node and edge IDs occupy separate spaces. `getNodeRowKind(id)` returns `RowKind.GRAPH_NODE` for a text node ID, including a Node with a label property, and `OTHER` for a Label row. `getEdgeRowKind(id)` returns `GRAPH_EDGE` between graph nodes and `OTHER` between labels. An unrecognized node row or an edge joining the two kinds raises `IllegalStateException`. A missing row raises `EntityNotExistException`.
+
+`lookupNodeId(id)` returns the stored text ID or null when the row has no text ID. `getNodeId(id)` requires that ID and raises `IllegalStateException` otherwise. Neither read requires registration in a particular Graph. Callers filtering stored properties use `AbcMultipleGraph.RESERVED_NODE_PROPS` to exclude identity and ownership.
 
 `addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. `rebuild()` restores the nodes whose owner set holds this graph's ID. A row with no owner set belongs to no graph. A graph reading a CSV import can call `rebuildInNodeOrder` with the imported storage IDs to expose the owned nodes in that order, followed by any other owned nodes already in storage. See `spec-graph.md` for the mark/rebuild algorithm.
 

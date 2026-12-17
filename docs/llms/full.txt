@@ -147,6 +147,12 @@ fun connect(graph: IGraph<*, *>): String {
 - **`protected open fun isEdgeVisible(edge: E): Boolean`** -- Declare enumerated edge visibility here; do not hide edges in whole-adjacency overrides.
 - **`protected fun rebuild()`** -- Restore graph caches from storage: registers the nodes whose owner set holds this graph's ID.
 
+### Stored rows
+
+- `IStorage.getNodeRowKind(id)` and `IStorage.getEdgeRowKind(id)` return `RowKind.GRAPH_NODE`, `GRAPH_EDGE` or `OTHER` for a Label or its parent link. An unrecognized row or mixed endpoints raise `IllegalStateException`.
+- `IStorage.getNodeId(id)` reads the stored Node ID without a Graph registration. For a row without a text ID it raises `IllegalStateException`, while `IStorage.lookupNodeId(id)` returns null.
+- `AbcMultipleGraph.RESERVED_NODE_PROPS` holds the property names for identity and ownership.
+
 ### `GraphMergeLaws` (implemented by `AbcMultipleGraph`)
 
 - Merge declarations accept prospective writer changes as `WriterChange(before, after)`; null denotes an absent property, and invoking a declaration writes no Storage.
@@ -387,7 +393,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 
 - **`StorageSchema(keys: List<PropertyKey<*>>)`** — Fixes registrations at construction. Conflicting keys raise `IllegalArgumentException`.
 - **`LayeredStorageImpl(schema: StorageSchema, projection: AdjacencyProjection? = null, tagGroup: (String) -> String = { it })`** — Enables registered access.
-- **`PropertyKey<T>(name: String, type: KClass<T>, codec: PropertyCodec<T>)`** — Binds a name to a payload type and codec.
+- **`PropertyKey<T>(name: String, type: KClass<T>, codec: PropertyCodec<T>)`** — Binds a name to a payload type and codec. `textPropertyKey(name)` registers text. Use `AbcMultipleGraph.nodeIdKey` and `nodeOwnersKey` for Graph identity and ownership. `OwnerNames.capture(names)` copies a set of strings into an immutable payload.
 - **`IndexedPropertyKey<T>(name: String, memberPrefix: String, type: KClass<T>, indexedCodec: IndexedPropertyCodec<T>, edgeTag: String? = null)`** — Registers a family anchor and cell prefix with an optional tag restriction.
 - **`CellReader<T>.lookup(first: String, second: String): T?`** — Returns the selected immutable payload or `null`.
 - **`CellReader<T>.members(): List<String>`** — Returns fixed membership in encounter order.
