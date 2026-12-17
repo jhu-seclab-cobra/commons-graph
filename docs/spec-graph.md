@@ -1,5 +1,7 @@
 # Algorithm Specifications
 
+[Graph](glossary/glossary-graph.md#graph), [Node](glossary/glossary-graph.md#node) and [Edge](glossary/glossary-graph.md#edge) operations follow the [lifecycle](model.md#graph-lifecycle) and [shared Storage rules](model.md#graph--storage). [`Label`](glossary/glossary-labels.md#label) filtering follows the [visibility rule](model.md#edge-visibility-rule).
+
 ## Edge Lookup by Triple
 
 ### Problem
@@ -10,7 +12,7 @@ Given `(src, dst, tag)`, find the storage edge ID or determine it is absent. Cor
 
 1. Look up `src` in node registry to get `srcStorageId`. If absent, return absent.
 2. Look up `dst` to get `dstStorageId`. If absent, return absent.
-3. For a simple-graph insertion, read the indexed pair's first row. Reject it if the graph's per-edge visibility declaration accepts it; if hidden, inspect only the remaining indexed pair rows and reject on a visible row. Keep this check and insertion in the existing critical section.
+3. For a simple-graph insertion, read the first row of the directed pair. Reject it if the graph's per-edge visibility declaration accepts it; if hidden, inspect only the remaining pair rows and reject on a visible row. Keep this check and insertion in the existing critical section.
 4. Ask storage for the exact complete triple and return its first stored edge ID, or absent. Insertion creates a row only when that triple is absent; the visibility declaration does not alter structural triple identity.
 
 ### Invariants
@@ -24,13 +26,13 @@ One finite hash lookup in core storage; backend defaults scan the finite outgoin
 
 ### Complexity
 
-Exact triple lookup and its duplicate check cost expected O(1) in core storage. The simple-graph pair check also costs expected O(1) when absent or its first row is visible; with a hidden first row it visits only P matching pair rows, O(1 + P). Across n distinct successful same-source targets and H such foreign pair rows, total work is O(n + H), hence expected O(n) for bounded pair multiplicity; unrelated source degree is never scanned.
-Backend defaults retain O(out-degree) lookup. Hashing includes the bytes of the complete tag.
-Pair/triple snapshots cost expected O(1 + matching rows); first-row lookup reads one indexed ID.
-Group adjacency returns only IDs whose immutable tag maps to the requested group, in the order of the full directional adjacency. It costs expected O(1 + matches) and O(matches) result space;
-no unrelated group is enumerated. For G requested groups, merging selected heads costs O(G + G * matches),
-which is O(1 + matches) for a fixed set. Retained structural entries are O(V + E), independent of queries.
-Layered reads merge only the matching frozen and active incidences and hide frozen tombstones.
+Assume expected constant-time hashing and membership for bounded keys. Add the cost of processing identifier and tag text, computing Tag groups, backend access and evaluating visibility when those costs vary.
+
+- Indexed pair and triple lookups take expected O(1) time and auxiliary space for the first ID. A snapshot of P matching rows takes expected O(1 + P) time and space. A simple Graph checks the first pair row and needs the snapshot only if that row is hidden. Across n insertions with H rows in such snapshots the expected pair-check time is O(n + H).
+- Indexed directional selection preserves full adjacency order. For M matching physical incidences, one Tag group costs expected O(1 + M) time and space. M counts both layers before removing tombstones and duplicate promotions. Merging G requested groups scans their heads for each match, taking O(1 + G + G × M) expected time and O(1 + G + M) space. Neither indexed selection scans unrelated groups.
+- The [Storage defaults](design-storage-access.md#istorage) scan directional adjacency for groups and outgoing adjacency for pairs and triples. For degree D they take O(1 + D) time and up to O(1 + D) space including the adjacency snapshot. A first-ID scan needs O(1) additional space.
+- Core indexes retain O(V + E) structural entries for V Nodes and E physical Edges.
+
 All mutable operations update membership under their existing lock; properties never change it.
 Directional buckets retain primitive singleton IDs inline and grow arrays geometrically from the second ID.
 Pair rows keep complete tags separate; deleting the first duplicate exposes the next visible row.
@@ -53,7 +55,7 @@ Given a start node, a direction (outgoing for descendants, incoming for ancestor
    b. Read the graph's visible outgoing (or incoming) adjacency, which applies its per-edge visibility declaration after endpoint registration; the walk never includes a hidden shared-storage edge.
    c. For each edge, check the edge condition predicate. Skip if false.
    d. Resolve the opposite endpoint. Skip if not registered in this graph.
-   e. If the endpoint storage ID is not in visited, add to visited and enqueue. Yield the node.
+   e. Only on the first visit to the endpoint storage ID, mark it visited, enqueue the endpoint and yield it.
 4. Terminate when queue is empty.
 
 ### Invariants
@@ -75,11 +77,11 @@ Each node enqueued at most once (visited set guard). Terminates in at most `|V|`
 
 ### Problem
 
-Given edges and a query label `by`, return edges visible under `by`. An edge is visible if at least one of its labels `l` satisfies `by == l` or `by > l` (pure covering). Correct when exactly the edges carrying at least one covered label are returned; covered labels never shadow one another.
+Given input Edges and a query label `by`, return all input Edges for `SUPREMUM`, including unlabeled ones. Otherwise return exactly those with a label `l` such that `by == l` or `by > l`.
 
 ### Steps
 
-1. `SUPREMUM` as `by`: every edge passes unfiltered, labeled or not.
+1. If `by` is `SUPREMUM`, return the input sequence immediately.
 2. For each edge in the input sequence:
    a. Retrieve the edge's label set.
    b. Include the edge iff at least one label `l` satisfies `by == l` or `by > l` in the poset.
@@ -87,7 +89,7 @@ Given edges and a query label `by`, return edges visible under `by`. An edge is 
 
 ### Invariants
 
-- An edge is included iff it carries at least one label covered by `by`. No maximality selection among covered labels.
+- An input Edge passes exactly when `by` is `SUPREMUM` or covers at least one of its labels. Covered labels never shadow one another.
 
 ### Termination
 
@@ -95,7 +97,7 @@ Input edge sequence is finite. Per edge, label set is finite. Ancestor lookup te
 
 ### Complexity
 
-- Time: O(E * L * A) where E = edges, L = labels per edge, A = ancestor lookup cost (cached). Space: O(1) beyond the streamed sequence.
+- For E input Edges, at most L labels per Edge and comparison cost A, filtering takes O(1 + E × (1 + L × A)) time plus label reads. The bypass takes O(1 + E) time. Streaming needs O(1) extra space beyond the input, current label set and [hierarchy queries](spec-poset.md#complexity).
 
 ---
 
@@ -121,10 +123,10 @@ Claim a node:
 
 ### Steps — Rebuild
 
-1. Clear all in-memory node registries.
+1. Clear the Node registries and cached Edge wrappers.
 2. For each node in storage:
-   a. Read the node ID property. Skip if absent.
-   b. Read the owners property. Skip unless it holds this graph's ID.
+   a. Read the owners property. Skip unless it holds this Graph's ID.
+   b. Read the Node ID property. Skip if absent.
    c. Register the node in this graph's registry.
 
 ### Invariants
@@ -139,4 +141,5 @@ Mark takes a constant number of storage calls. Rebuild iterates once over nodes 
 
 ### Complexity
 
-- Add writes one extra owner property in the row-creation call. Claim reads one owner property and writes it at most once, with O(G) owner-set copying for G existing owners plus the selected backend’s property-access cost. Rebuild visits S storage nodes and reads each row’s identifier and owner property; its cost includes those property reads.
+- Add writes one extra owner property in the row-creation call. Claim reads one owner property and writes it at most once, with O(G) owner-set copying for G existing owners plus the selected backend’s property-access cost.
+- Rebuild clears C allocated slots in the registries and wrapper cache, examines S Storage Nodes and registers R owned Nodes. Let T include ID enumeration, property reads, owner tests and text processing, and B their peak temporary space. Expected time is O(1 + C + S + R + T) with amortized hash insertion. Auxiliary space is O(1 + B) excluding the rebuilt registry, which uses O(R) entries and can retain O(C + R) slots.

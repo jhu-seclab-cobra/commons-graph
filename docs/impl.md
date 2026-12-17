@@ -63,7 +63,7 @@
 - File-based DB: always enable `fileMmapEnableIfSupported()`.
 - MapDB storage persists entity properties, edge structure, and meta in MapDB maps; adjacency indices are on-heap, rebuilt from the persisted edge structure on open.
 - MapDB meta round-trips through `MapDbGraphIOImpl`: export writes an `indexTreeList("meta")` into the export file; import restores it via `setMeta`.
-- Neo4j 5.x: all operations wrapped in `readTx {}` / `writeTx {}`; `writeTx` calls `tx.commit()` on success.
+- For Neo4j 2026.08.0, use `readTx` for queries and `writeTx` for updates. Both close the transaction on exit. `writeTx` commits only after the action succeeds.
 - Neo4j `deleteNode` must first delete all incident relationships; otherwise `ConstraintViolationException`.
 - Neo4j `clear()` must delete relationships before nodes.
 - Neo4j property values serialized to `ByteArray` via `DftByteArraySerializerImpl`.

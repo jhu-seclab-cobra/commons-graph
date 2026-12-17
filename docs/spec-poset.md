@@ -1,9 +1,6 @@
 # Algorithm Specification — Poset Queries
 
-Ancestor queries in the Label hierarchy resolve through a memoized ancestor
-closure, correct on arbitrary DAGs. Label-carrier queries (which edges carry a
-label) resolve through a per-graph inverted index, specified in
-`spec-poset-label-index.md`.
+The [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) follows the [parent relation](model.md#relations) and [acyclicity invariant](model.md#invariants). Ancestor queries use a memoized closure. [Carrier queries](spec-poset-label-index.md) use a separate index.
 
 ## Ancestor Closure (DAG reachability)
 
@@ -38,8 +35,7 @@ raises an error naming a label on the cycle.
 
 ### Steps — Maintain closure
 
-Applies while a table exists; with no table, a mutation does nothing and the next
-query prepares one.
+Mutations update parent links whether or not a closure table exists. With no table, skip only the maintenance steps below. The next query that needs the closure builds it from the updated links.
 
 1. `setParents(l, parents)` with the parents `l` already holds (same names, same
    labels) changes nothing, and the table stays.

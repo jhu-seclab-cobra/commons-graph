@@ -8,6 +8,5 @@
   ([spec-poset.md](spec-poset.md) Steps — Maintain closure). When the label has
   a child label, the whole closure is discarded and the next query rebuilds it
   in O(V · (V + E)). A workload that alternates such reparenting with queries
-  rebuilds the closure once per reparenting; the spec's estimate of tens of
-  labels is an assumption, not a bound the library enforces. Open question:
-  whether to update the rows of the label's descendants in place.
+  rebuilds the closure once per reparenting that changes the links.
+  Should `PosetDftImpl` update the descendants' rows in place?

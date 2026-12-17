@@ -1,6 +1,6 @@
 # Merge Law Specifications
 
-Rules: `model.md` Merge Laws. Declarations: `design-graph.md` GraphMergeLaws, `design-label.md` Label merge. Every algorithm here is pure and takes the base value, each writer's before-image and after-image, and nothing else.
+The [merge laws](model.md#merge-laws) govern four pure operations. Label merge, [Owner union](glossary/glossary-merge.md#owner-union) and [Property merge](glossary/glossary-merge.md#property-merge) take a base value and each writer's before-image and after-image. Edge coalescing takes additions and present Edges under the [Graph's unique keys](design-graph.md#graphmergelaws).
 
 ## Label Merge
 
@@ -26,7 +26,7 @@ One finite pass over W writers and their finite label sets.
 
 ### Complexity
 
-Expected O((W + 1) * L) time and space for at most L labels per image, the base included, assuming constant-time label hashing and set operations.
+Expected O((W + 1) * (1 + L)) time and space for at most L labels per image, the base included, assuming constant-time label hashing and set operations.
 
 ## Owner Union
 
@@ -51,7 +51,7 @@ One finite pass over W writers and their finite owner sets.
 
 ### Complexity
 
-Expected O((W + 1) * S) time and space for at most S owners per image, the base included, assuming constant-time owner hashing and set operations.
+Expected O((W + 1) * (1 + S)) time and space for at most S owners per image, the base included, assuming constant-time owner hashing and set operations.
 
 ## Property Merge
 

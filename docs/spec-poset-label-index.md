@@ -1,16 +1,10 @@
 # Algorithm Specification — Label Carrier Index (label → edges)
 
-The per-graph inverted index from a label to the edges that carry it. Label
-hierarchy queries: `spec-poset.md`.
+The index maps each [`Label`](glossary/glossary-labels.md#label) to candidate [Edges](glossary/glossary-graph.md#edge) under the [registration rules](model.md#graph--storage) and [revert invariants](model.md#invariants).
 
 ## Problem
 
-Given a label `L`, return the edges that carry `L` directly (`L ∈ labels(e)`,
-no covering; `labels(e)` is the set `AbcEdge.indexedLabels` throughout this spec: the stored
-label set `AbcEdge.storedLabels` unless the edge type overrides it), and move `L` to another label on those edges or add another
-label beside it. Callers copy a label once per control-flow merge, and a
-merge can repeat for the same label; a full edge scan per call costs O(|E|)
-and makes a whole analysis quadratic. After the initial build, lookup costs O(candidates(L)), including retained edges that lost `L`; a repeated copy reads only candidates recorded under `L` since the previous cursor.
+Find direct carriers of `L`, then optionally replace it or copy it to another label on selected Edges. Test membership in `indexed(e)`, the carrier view. Assign only to `stored(e)`, the writable set. The [label views](design-label.md#abcedgelabels-abcedgestoredlabels-and-abcedgeindexedlabels) can differ. A label present only in `indexed(e)` can select an Edge without becoming part of a stored assignment. A cursor limits repeated copies to candidates recorded since the previous copy.
 
 ## State
 
@@ -28,37 +22,33 @@ on the graph's storage.
 
 ## Steps — Build (before the first label operation on the graph)
 
-1. For each edge `e` of the graph, for each `l ∈ labels(e)`: record `e`
-   under `l` (Record step 2).
+1. For every enumerated Edge `e`, record it under each label in `indexed(e)` without writing the Edge.
 2. Set `built`.
 
-## Steps — Record (every label assignment through the trait)
+## Steps — Record
 
-1. Build when not `built`.
-2. Assign the label on the edge, then increment `count` and place the edge
-   last in `candidates(label)` under its storage ID with number `count`,
-   replacing an entry under the same storage ID.
+1. Increment `count`.
+2. Replace any entry for this storage ID in the label's candidate set and place the new entry last with number `count`.
 
-A label removal leaves `candidates` unchanged.
+Before assigning labels, build if needed. After writing `stored(e)`, record each assigned label. Removing a label leaves its candidate set unchanged.
 
 ## Steps — Query `carriers(L)`
 
 1. Build when not `built`.
 2. For each `e ∈ candidates(L)`: when `e`'s storage ID no longer exists in
    storage, drop it from `candidates(L)`; otherwise return `e` when both
-   endpoints belong to the graph and `L ∈ labels(e)`. A candidate whose
+   endpoints belong to the graph and `L ∈ indexed(e)`. A candidate whose
    endpoints the graph does not own stays, so a later claim makes it eligible.
 
 ## Steps — Restore (storage revert)
 
 1. When not `built`, do nothing: the first build reads the final storage.
-2. For each restored edge `e` that exists and has both endpoints in the
-   graph, for each `l ∈ labels(e)`: record `e` under `l` (Record step 2).
+2. For each Edge `e` resolved by the Graph after [registry repair](design-graph.md#abcmultiplegraph), record it under every label in `indexed(e)` without writing the Edge.
 
 ## Steps — Relabel `from → to` on edges satisfying `cond`
 
 1. `from == to` is a no-op.
-2. For each `e ∈ carriers(from)` with `cond(e)`: `labels(e) := labels(e) − {from} ∪ {to}`;
+2. For each `e ∈ carriers(from)` with `cond(e)`: `stored(e) := stored(e) − {from} ∪ {to}`;
    record `e` under `to`.
 
 ## Steps — Copy `from → to` after cursor `s` on edges satisfying `cond`
@@ -67,8 +57,8 @@ A label removal leaves `candidates` unchanged.
 2. For each entry of `candidates(from)` from the last back to the first,
    stop at the first entry numbered `s` or less; check each edge `e` visited
    as Query step 2 does with `L = from`.
-3. For each `e` the check returns with `to ∉ labels(e)` and `cond(e)`:
-   `labels(e) := labels(e) ∪ {to}`; record `e` under `to`.
+3. For each `e` the check returns with `to ∉ stored(e)` and `cond(e)`:
+   `stored(e) := stored(e) ∪ {to}`; record `e` under `to`.
 4. Return `count`. A caller passes it as `s` to its next copy of `from`.
 
 No label is removed and no edge is created. An edge that a copy visited is
@@ -93,8 +83,7 @@ not bring it back by itself; a caller that needs those cases copies from
   that ran while it was hidden. The notice names every restored edge and
   Restore re-records its labels, so completeness holds across a revert.
 - Dropping a nonexistent edge is safe: storage IDs are not reused between clear calls, and the graph is discarded after clear.
-- `carriers(L)` equals `{e ∈ E | L ∈ labels(e)}`: the query verifies every
-  candidate against storage.
+- `carriers(L)` contains exactly the stored candidates whose endpoints are registered and whose `indexed(e)` contains `L`.
 - Every edge that still exists and was recorded under `L` after record `s`
   is an entry of `candidates(L)` numbered above `s`, and those entries are
   the last ones: a record moves its entry last with the highest number.
@@ -116,14 +105,9 @@ extend the iteration.
 
 ## Complexity
 
-- Build: O(|E| + Σ|labels(e)|), once per graph instance.
-- Record: O(1) expected. Restore: O(Σ|labels(e)|) over the restored edges.
-- Query and relabel: O(|candidates(L)|). Candidates exceed carriers only by
-  edges that lost `L` (a relabel or a labeled delete); a label relabeled `k`
-  times keeps up to `k` generations of such edges.
-- Copy after cursor `s`: O(1 + entries of `candidates(from)` numbered above
-  `s`). A series of copies of one label that each pass the previous result as
-  `s` visits each record of `from` once in total; the first copy, with `s = 0`,
-  visits every candidate. Each entry adds one record number to memory.
+- Build once per Graph on first use. For E physical Edges examined and I indexed label occurrences on enumerated Edges, expected index work is O(1 + E + I) with O(1 + E) temporary snapshot space. Restoring R supplied IDs with J indexed occurrences takes O(1 + R + J) expected work and O(1 + R) temporary space.
+- Recording takes expected amortized O(1) time. Each distinct (label, Edge storage ID) pair has at most one entry. For D distinct pairs recorded since construction, retained index space is O(1 + D), including empty buckets and capacity after deletions.
+- After build, query and relabel examine C candidates, including Edges that lost the label, Edges with unregistered endpoints and deleted Edges awaiting removal. Copy examines only the C entries whose latest record exceeds the cursor. Passing the returned cursor to the next copy visits each record at most once.
+- Expected time is O(1 + C + T) and peak temporary space is O(1 + C + B) for the candidate and carrier snapshots. T and B are the total time and peak workspace for Storage access, label sets, endpoint checks and predicates. Add those variable costs to build and restore as well.
 
 Rationale: [concept](concept.md#label-carrier-queries).

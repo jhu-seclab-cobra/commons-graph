@@ -8,7 +8,7 @@
 - **Exceptions**: `EntityAlreadyExistException` raised on duplicate node/edge add; `EntityNotExistException` raised on edge add with missing src/dst; `MergeConflictException` raised by a merge law; all extend `GraphException`
 - **Dependency roles**: Data holders: `NodeID`. Orchestrator: `AbcMultipleGraph` (coordinates entity factories and graph storage). Helpers: `IStorage` (injected via abstract property); `GraphEntityCache` (internal — NodeID↔Int index and soft-referenced entity wrappers).
 
-The graph layer translates domain-level graph operations into coordinated calls on `IStorage`. It does **not** own property storage, serialization, or backend lifecycle.
+The Graph coordinates calls to `IStorage` for [property access](design-entity.md#design-overview) and [backend operations](design-storage.md#design-overview).
 
 `AbcMultipleGraph` maintains bidirectional `NodeID`-to-`Int` mapping, delegating to `IStorage` via auto-generated `Int` IDs. See `spec-graph.md` for edge lookup and traversal algorithms.
 
@@ -44,6 +44,10 @@ interface IGraph<N : AbcNode, E : AbcEdge> {
     fun delEdge(src: NodeID, dst: NodeID, tag: String)
     fun getAllEdges(doSatisfy: (E) -> Boolean = { true }): Sequence<E>
     fun getIncomingEdges(of: NodeID): Sequence<E>
+    fun getIncomingEdges(of: NodeID, group: String): Sequence<E>
+    fun getOutgoingEdges(of: NodeID, group: String): Sequence<E>
+    fun getIncomingEdges(of: NodeID, groups: Set<String>): Sequence<E>
+    fun getOutgoingEdges(of: NodeID, groups: Set<String>): Sequence<E>
     fun getOutgoingEdges(of: NodeID): Sequence<E>
     fun getChildren(of: NodeID, edgeCond: (E) -> Boolean = { true }): Sequence<N>
     fun getParents(of: NodeID, edgeCond: (E) -> Boolean = { true }): Sequence<N>
@@ -59,14 +63,16 @@ interface IGraph<N : AbcNode, E : AbcEdge> {
 | `getNode` | Retrieves a node by ID | `whoseID`: NodeID | `N?` | -- |
 | `readNode` | Reuses the registered wrapper, or reads the given existing row through the node factory without claiming it; no owner write, registry insertion or scan | existing ID and logical row | `N` | `IllegalArgumentException` if the row is absent or its identity differs |
 | `resolveNodeId` | Reads the existing row-to-node entry in this graph's registry; no content read, allocation, scan or second mapping | logical row | `NodeID?`, null for a row this graph has not registered | -- |
+| `containNode` | True exactly when this Graph has registered the ID | `whoseID: NodeID` | `Boolean` | -- |
 | `delNode` | Removes all associated edges then the node | `whoseID`: NodeID | -- | -- |
-| `addEdge` | Creates an edge with variant-specific pre-checks | `src`, `dst`: NodeID; `tag` | `E` | `EntityNotExistException` if src/dst missing |
+| `addEdge` | Creates an Edge between registered Nodes | `src`, `dst`: NodeID, `tag`: String | `E` | `EntityNotExistException` for a missing endpoint, `EntityAlreadyExistException` for an existing triple or, in `AbcSimpleGraph`, a visible Edge on the directed pair |
 | `getEdge` | Retrieves an edge by `(src, dst, tag)` | `src`, `dst`: NodeID; `tag` | `E?` | -- |
 | `containEdge` | Checks if edge exists | `src`, `dst`: NodeID; `tag` | `Boolean` | -- |
 | `delEdge` | Removes edge from storage | `src`, `dst`: NodeID; `tag` | -- | -- |
 | `getAllNodes` / `getAllEdges` | Returns filtered sequence of entities | predicate | `Sequence<N>` / `Sequence<E>` | -- |
 | `getChildren` / `getParents` | Adjacent nodes via outgoing/incoming edges | `of`: NodeID; `edgeCond` | `Sequence<N>` | -- |
 | `getOutgoingEdges` / `getIncomingEdges` | Edges from/to a node | `of`: NodeID | `Sequence<E>` | -- |
+| `getIncomingEdges` / `getOutgoingEdges` with `group` or `groups` | Select visible Edges in the given Tag group or any group in the set, in full directional order. An unregistered Node or empty selection yields no Edges. | `of: NodeID`, `group: String` or `groups: Set<String>` | `Sequence<E>` | -- |
 | `getDescendants` / `getAncestors` | BFS traversal of all reachable nodes (typed edge queries: [spec-graph.md](spec-graph.md#bfs-traversal-descendants--ancestors)) | `of`: NodeID; `edgeCond` | `Sequence<N>` | -- |
 
 ### AbcMultipleGraph
@@ -88,13 +94,6 @@ AbcMultipleGraph
 **Shared Storage:**
 
 Multiple graph instances may share a single `IStorage`. See `model.md` for shared-storage semantics and ownership invariants.
-
-**Node Operations:**
-
-| Method | Behavior |
-|--------|----------|
-| `addNode(withID)` | Creates a new storage row via `storage.addNode()` with this graph's ownership mark. Registers in this graph. |
-| `claimNode(from)` | Registers an existing storage row (via `from.storageId`) in this graph and adds this graph to its owner set. No new storage row created. Returns existing node if already claimed. |
 
 **Concurrency:**
 
@@ -120,13 +119,13 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 
 ### AbcSimpleGraph
 
-**Responsibility:** Graph variant enforcing at most one edge per directed `(src, dst)` pair. Extends `AbcMultipleGraph`. Node CRUD and traversal operations are inherited; label operations require `PosetTrait`.
+**Responsibility:** Graph variant enforcing at most one visible edge per directed `(src, dst)` pair. Extends `AbcMultipleGraph`. Node CRUD and traversal operations are inherited; label operations require `PosetTrait`.
 
 **Overridden Methods:**
 
 | Method | Behavior | Input | Output | Errors |
 |--------|----------|-------|--------|--------|
-| `addEdge(src, dst, tag)` | Rejects if a visible edge from `src` to `dst` already exists, then delegates to super; check and insert run in one critical section | `src`, `dst`: NodeID; `tag`: String | `E` | `EntityAlreadyExistException` if a visible edge from src to dst exists |
+| `addEdge(src, dst, tag)` | Rejects if a visible edge from `src` to `dst` already exists, then delegates to super; check and insert run in one critical section | `src`, `dst`: NodeID; `tag`: String | `E` | [Insertion errors](#igraph) |
 | `edgeUniqueKeys(edge)` | Declares the `(src, dst)` pair as a unique key, so `coalesceEdges` rejects two distinct edges on one pair (`model.md` Merge Laws) | `edge`: EdgeKey | `Map<String, List<String>>` | -- |
 
 ### GraphMergeLaws
@@ -156,7 +155,7 @@ A variant declares its own property law by overriding `nodePropertyLaw` or `edge
 
 | Exception | When raised |
 |-----------|------------|
-| `EntityAlreadyExistException` | Adding a node/edge that already exists; adding a second edge between the same `(src, dst)` pair in `AbcSimpleGraph` |
+| `EntityAlreadyExistException` | Duplicate Node ID or Edge triple, or a visible Edge already on the directed pair in `AbcSimpleGraph` |
 | `EntityNotExistException` | Adding an edge whose src/dst node is missing; claiming a node whose storage row is absent |
 | `MergeConflictException` | A merge law meets opposing changes, or `coalesceEdges` meets two edges sharing a declared unique key |
 

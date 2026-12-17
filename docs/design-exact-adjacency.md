@@ -34,15 +34,8 @@ Other properties remain writable. This fixed-field contract applies only to a st
 
 `attachmentProjection` reports attachment support independently of exact reads. Its default is `adjacencyProjection`; forwarding adapters return the underlying attachment capability or null while preserving supported reads. Implementers supply every required query overload; binary compatibility with precompiled implementations lacking those members is not guaranteed.
 
-`getExactOutgoingEdges(source, kind, key)` returns a snapshot of matching existing edge IDs. It creates nothing and
-retains no miss history. Raw `addEdge` retains storage's allocation semantics and can create several physical rows
-with one key; exact selection returns every such row.
-
-`attachExact(source, target, properties)` checks the relevant bucket under the owning storage's normal mutation
-guard. It reuses a matching edge to that target, without changing its properties. If the bucket contains an edge
-to another target, it fails before mutation. Otherwise it adds one edge with the projection's tag, initialized by
-`properties`. It never allocates a target node: that node is caller-owned even when attachment fails. It performs no
-source-adjacency duplicate scan or general triple-index lookup.
+The [selection and attachment contracts](#function-specifications) apply to Native and Layered Storage.
+Reads retain no miss history. Attachment checks only the projected bucket under the mutation guard. Raw `addEdge` can create several physical rows with one projected key.
 
 Domain and missing-field failures precede relation mutation. This is a prevalidation and concurrent-exclusion
 contract, not a transaction across arbitrary backend or VM failures. No storage failure rollback is promised.
@@ -74,7 +67,13 @@ write overlays are not provided by these operations.
 
 ## Function Specifications
 
-For key size B and R selected rows, selection uses expected O(B + R) time and O(R) result space. Attachment checks R
+- `getExactOutgoingEdges(source: Int, kind: IValue, key: IValue): Set<Int>` returns a snapshot of all matching physical Edge IDs, empty on a miss.
+- `getExactOutgoingEdges(source: Int, kinds: Set<IValue>, key: IValue): Set<Int>` returns the union for the requested kinds in unspecified order. An empty set of kinds selects nothing.
+- `attachExact(source: Int, target: Int, properties: Map<String, IValue> = emptyMap()): Int` returns the first matching Edge ID if the bucket is nonempty and every match targets `target`. With no match it creates one Edge with the projected tag and supplied properties and returns its ID. Reuse leaves properties unchanged. The caller owns the target Node even on failure.
+
+Both reads require an existing source. Attachment requires both endpoints. Native and Layered Storage raise `EntityNotExistException` for missing Nodes before checking the projection. Without a configured projection they raise `IllegalStateException`, even for empty `kinds`. Attachment raises `IllegalArgumentException` if either projected target field is absent or any match targets another Node.
+
+For key size B and R selected rows, single-kind selection uses expected O(B + R) time and O(R) result space. Attachment checks R
 relevant rows, reads/snapshots two fixed fields, then adds at most one row. Ordinary insertion/deletion adds expected
 key work per affected projected edge, without unrelated source or destination adjacency enumeration. Hashing retains
 its ordinary collision-dependent worst case. The index retains O(E + K) entries for E indexed edges and K distinct
@@ -87,7 +86,7 @@ passes retain their existing scopes, with bounded added index work per row they 
 A null declaration means the access has not configured exact reads. Native and Layered return the declaration of
 their existing index; there is no independent registration or first-query rebuild. `ExactAdjacencyStorage` extends
 this read capability with `attachExact`. A read-only interpretation access need not claim attachment support.
-The multi-kind `getExactOutgoingEdges(source, kinds, key)` overload unions only the requested buckets in one Storage operation, with unspecified result order. Delegating wrappers forward both overloads and the projection declaration; unavailable capability and a supported empty result are distinct.
+Delegating wrappers forward both overloads and the projection declaration; unavailable capability and a supported empty result are distinct.
 
 ## Exception / Error Types
 

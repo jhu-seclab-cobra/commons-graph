@@ -5,14 +5,12 @@
 - **Classes**: `Label`, `LabelID`, `IPoset`, `PosetDftImpl`, `LabelEdgeIndex`, `PosetTrait`
 - **Relationships**: `IPoset` defines the pure Label hierarchy contract; `PosetDftImpl` implements `IPoset` with private caches; `PosetTrait` extends `IGraph` and provides label-filtered graph operations as default methods via a pluggable `IPoset`; `LabelEdgeIndex` is the per-graph label → edges index `PosetTrait` maintains; `AbcEdge.storedLabels` stores label assignments and `AbcEdge.labels` returns the visibility labels (see `design-entity.md`)
 - **Abstract**: `IPoset` (implemented by `PosetDftImpl`); `PosetTrait` (mixed in by concrete graph classes)
-- **Exceptions**: `EntityNotExistException` raised by `addEdge` on missing src/dst node
+- **Exceptions**: `EntityNotExistException` raised by `addEdge` on missing src/dst node and `MergeConflictException` raised by `mergeLabels` for opposing changes to one label
 - **Dependency roles**: Data holders: `Label`. Orchestrator: `PosetTrait` (bridges poset to graph). Helpers: `IStorage` (poset store for label DAG persistence), `PosetDftImpl` (default `IPoset` implementation), `LabelEdgeIndex` (label carrier index).
 
 The label system provides label-based edge visibility as an optional trait. Concrete graph classes opt in by mixing in `PosetTrait` and providing `override val poset: IPoset` and `override val labelIndex: LabelEdgeIndex<E>`; `AbcMultipleGraph.storage` supplies the trait's `storage`.
 
 See `model.md` for label ordering semantics, edge visibility rules, and invariants. See `spec-graph.md` for the visibility filtering algorithm and `spec-poset-label-index.md` for the label carrier index.
-
----
 
 ## Class / Type Specifications
 
@@ -97,7 +95,7 @@ open val indexedLabels: Set<Label> // default: storedLabels
 var storedLabels: Set<Label>     // setter internal
 ```
 
-`storedLabels` is backed by a `ListVal` storage property. Its setter is `internal`: label assignments go through `PosetTrait` (`addEdge`/`delEdge` with a label, `relabel`, `copyLabel`, `setLabels`), which keeps `LabelEdgeIndex` complete. `labels` returns `storedLabels` unless an edge type overrides it to add the labels its graph implies from its own records; the visibility filter reads `labels`, the label assignments read `storedLabels`, and `LabelEdgeIndex`, `getLabeledEdges`, `visitLabeledEdgesSince` and `copyLabel` list an edge under and verify a carrier by `indexedLabels`, so a label an edge only implies has no carrier in the index and a write never stores it. `indexedLabels` is `storedLabels` unless an edge type overrides it to add labels its storage keeps for the edge beyond the ones `storedLabels` reads, such as those of a lower storage layer; the index records them when it is built or restored, and a carrier that holds one of them only in `indexedLabels` is listed and returned.
+`storedLabels` is backed by a `ListVal` storage property. Its setter is `internal`: label assignments go through `PosetTrait` (`addEdge`/`delEdge` with a label, `relabel`, `copyLabel`, `visitLabeledEdgesSince`, `setLabels`), which keeps `LabelEdgeIndex` complete. `labels` returns `storedLabels` unless an edge type overrides it to add the labels its graph implies from its own records; the visibility filter reads `labels`, the label assignments read `storedLabels`, and `LabelEdgeIndex`, `getLabeledEdges`, `visitLabeledEdgesSince` and `copyLabel` list an edge under and verify a carrier by `indexedLabels`, so a label an edge only implies has no carrier in the index and a write never stores it. `indexedLabels` is `storedLabels` unless an edge type overrides it to add labels its storage keeps for the edge beyond the ones `storedLabels` reads, such as those of a lower storage layer; the index records them when it is built or restored, and a carrier that holds one of them only in `indexedLabels` is listed and returned.
 
 ---
 
@@ -144,9 +142,9 @@ A callback returns the label whose contribution it added, or null when it added 
 |--------|----------|-------|--------|--------|
 | `addEdge(src, dst, tag, label)` | Creates or reuses edge, assigns label, records it in `labelIndex` | `src`, `dst`: NodeID; `tag`; `label` | `E` | `EntityNotExistException` if src/dst missing |
 | `delEdge(src, dst, tag, label)` | Removes label; if the edge carried the label and none remain, deletes edge | `src`, `dst`: NodeID; `tag`; `label` | -- | -- |
-| `getLabeledEdges(label)` | Edges carrying `label` directly (no covering), in O(candidates); materialized inside the critical section | `label` | `Sequence<E>` | -- |
+| `getLabeledEdges(label)` | Edges carrying `label` directly (no covering), with [post-build query cost](spec-poset-label-index.md#complexity); materialized inside the critical section | `label` | `Sequence<E>` | -- |
 | `relabel(from, to, cond)` | On every edge carrying `from` with `cond`, replaces `from` by `to`; `from == to` is a no-op | `from`; `to`; `cond` | -- | -- |
-| `copyLabel(from, to, since, cond)` | Adds `to` beside `from` on every edge carrying `from` with `cond` that was recorded under `from` after record `since`; removes no label; `from == to` changes nothing. Returns the record count, the `since` of the caller's next copy of `from`; cost O(1 + records of `from` after `since`) | `from`; `to`; `since`: Long (default 0, every carrier); `cond` | `Long` | -- |
+| `copyLabel(from, to, since, cond)` | Adds `to` beside `from` on every edge carrying `from` with `cond` that was recorded under `from` after record `since`; removes no label; `from == to` changes nothing. Returns the record count, the `since` of the caller's next copy of `from`; see [initial build and post-build copy costs](spec-poset-label-index.md#complexity) | `from`; `to`; `since`: Long (default 0, every carrier); `cond` | `Long` | -- |
 | `setLabels(edge, labels)` | Replaces the edge's whole label set and records the edge under each new label; an empty set keeps the edge with no label | `edge`: E; `labels`: Set<Label> | -- | -- |
 | `getOutgoingEdges(of, label, cond)` | Label-filtered outgoing edges | `of`; `label`; `cond` | `Sequence<E>` | -- |
 | `getIncomingEdges(of, label, cond)` | Label-filtered incoming edges | `of`; `label`; `cond` | `Sequence<E>` | -- |
@@ -178,18 +176,24 @@ The `labels` property of an edge takes this law through `edgePropertyLaw("labels
 
 ## Caller Examples
 
+Use `ExampleNode` and `ExampleEdge` from the [Graph example](design-graph.md#caller-examples) and its imports. Import `Label`, `LabelEdgeIndex`, `PosetDftImpl` and `PosetTrait` from `edu.jhu.cobra.commons.graph.poset`.
+
 ```kotlin
-import edu.jhu.cobra.commons.graph.poset.Label
-import edu.jhu.cobra.commons.graph.poset.PosetDftImpl
-import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
-
-val hierarchy = PosetDftImpl(NativeStorageImpl())
-val child = Label("child")
-val parent = Label("parent")
-hierarchy.setParents(child, mapOf("context" to parent))
-check(hierarchy.compare(parent, child) == 1)
+class LabeledGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>(), PosetTrait<ExampleNode, ExampleEdge> {
+    override val storage = NativeStorageImpl()
+    override val graphId = "labeled"
+    override val poset = PosetDftImpl(NativeStorageImpl())
+    override val labelIndex = LabelEdgeIndex<ExampleEdge>()
+    override fun newNodeObj() = ExampleNode()
+    override fun newEdgeObj() = ExampleEdge()
+}
+val graph = LabeledGraph()
+graph.addNode("a")
+graph.addNode("b")
+graph.poset.setParents(Label("child"), mapOf("context" to Label("parent")))
+graph.addEdge("a", "b", "calls", Label("child"))
+check(graph.getOutgoingEdges("a", Label("parent")).single().dstNid == "b")
 ```
-
 
 ## Open Gaps
 

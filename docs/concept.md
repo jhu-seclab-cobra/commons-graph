@@ -125,8 +125,9 @@ The Graph coordinates application identity and delegates data access to Storage;
 - **Full candidate scan per copy**: O(|candidates(from)|) per merge; a label
   copied once per arrival of each nested branch rescans its earlier carriers
   each time.
-- **Cursor kept by the index per `(from, to)` pair**: the index would hold
-  caller state that the caller's `cond` and its own run boundaries decide.
+- **Cursor kept by the index per label pair**: only the caller knows which
+  edges its predicate selects and when a new run or a changed predicate
+  requires reconsidering earlier candidates.
 - **Append-only record log per label**: every repeated record of one edge
   stays in the log, so a first copy visits each edge once per record instead
   of once.

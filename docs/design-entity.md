@@ -8,7 +8,7 @@
 - **Exceptions**: `EntityNotExistException` raised by storage layer on missing entity
 - **Dependency roles**: Data holders: `InternalID` (typealias for `Int`), `NodeID` (typealias for `String`). Orchestrator: `AbcNode` / `AbcEdge` (bridge identity to storage-backed property access). Helpers: `AbcEntity` (property delegate utilities).
 
-The entity layer delegates all property reads and writes to the injected `IStorage`. It does **not** store data itself.
+The bound [Storage](design-storage.md#istorage) owns Entity properties. Each Entity reads and writes them through `IStorage`.
 
 See `model.md` for entity identity rules, edge identity semantics, and existence conditions.
 
