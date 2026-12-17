@@ -45,7 +45,6 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 
 - **`getIncomingEdges(id: Int): Set<Int>`** -- Incoming edge IDs to a node.
 - **`getOutgoingEdges(id: Int): Set<Int>`** -- Outgoing edge IDs from a node.
-
 - **`val tagGroup: (String) -> String`** -- Constructor-fixed pure mapping of a complete immutable tag to its Tag group; default identity.
 - **`getIncomingEdges(id: Int, group: String): Set<Int>`** -- Copies selected IDs in full directional encounter order; raises `EntityNotExistException` for a missing node.
 - **`getOutgoingEdges(id: Int, group: String): Set<Int>`** -- Copies selected IDs in full directional encounter order; raises `EntityNotExistException` for a missing node.
@@ -70,7 +69,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 **Concurrency**
 
 - **`val criticalSectionLock: Lock?`** -- The lock `criticalSection` holds. Non-null on a thread-safe implementation, `null` on a single-threaded one.
-- **`IStorage.criticalSection { ... }: T`** -- Runs the block atomically against every other operation on the same thread-safe storage and returns its result. Runs unguarded on a single-threaded one. Reentrant: a nested `criticalSection` on the same storage and thread proceeds.
+- **`IStorage.criticalSection(action: () -> T): T`** -- Runs the block atomically against every other operation on the same thread-safe storage and returns its result. Runs unguarded on a single-threaded one. Reentrant: a nested `criticalSection` on the same storage and thread proceeds.
 
 ### Implementations
 
@@ -103,63 +102,99 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - **`Neo4jStorageImpl`** -- Neo4j backend (module: `commons-graph-impl-neo4j`).
 - **`Neo4jConcurStorageImpl`** -- Concurrent Neo4j backend.
 
+### Capability adapters
+
+- **`StorageAccess(storage: LayeredStorage)`** — Takes exclusive ownership. Raises `IllegalArgumentException` without a compound guard.
+- **`val reader: GraphReader`** — Supplies guarded reads.
+- **`val writer: GraphWriter`** — Supplies guarded writes and layer operations.
+- **`val compatibility: LayeredStorage`** — Returns the owner through the layered interface.
+- **`StorageAccess.close(): Unit`** — Closes the owned Storage once and invalidates access.
+- **`GraphReader.read(action: (StorageReadScope) -> R): R`** — Returns the result of a read-only callback.
+- **`GraphWriter.write(action: (StorageWriteScope) -> R): R`** — Returns the result of an exclusive write callback. Failure leaves earlier successful writes in place.
+- **`GraphWriter.freeze(): Unit`** — Merges visible data into the Frozen layer.
+- **`GraphWriter.clearActiveLayer(): Unit`** — Discards active changes.
+- **`GraphWriter.clear(): Unit`** — Clears both layers.
+
+### Registered fields and cells
+
+- **`StorageSchema(keys: List<PropertyKey<*>>)`** — Fixes registrations at construction. Conflicting keys raise `IllegalArgumentException`.
+- **`LayeredStorageImpl(schema: StorageSchema, projection: AdjacencyProjection? = null, tagGroup: (String) -> String = { it })`** — Enables registered access.
+- **`PropertyKey<T>(name: String, type: KClass<T>, codec: PropertyCodec<T>)`** — Binds a name to a payload type and codec.
+- **`IndexedPropertyKey<T>(name: String, memberPrefix: String, type: KClass<T>, indexedCodec: IndexedPropertyCodec<T>, edgeTag: String? = null)`** — Registers a family anchor and cell prefix with an optional tag restriction.
+- **`CellReader<T>.lookup(first: String, second: String): T?`** — Returns the selected immutable payload or `null`.
+- **`CellReader<T>.members(): List<String>`** — Returns fixed membership in encounter order.
+- **`CellReader<T>.hasEdit(first: String, second: String): Boolean`** — Tests for an explicit entry, including deletion.
+- **`PropertyValue.capture(key: PropertyKey<T>, value: T): PropertyValue`** — Captures a typed payload.
+- **`PropertyValue.membership(key: IndexedPropertyKey<*>, members: List<String>): PropertyValue`** — Captures fixed family membership.
+- **`PropertyValue.legacy(value: IValue): PropertyValue`** — Captures an extension value.
+- **`PropertyValue.get(key: PropertyKey<T>): T`** — Reads a captured payload.
+- **`PropertyValue.members(key: IndexedPropertyKey<*>): List<String>`** — Reads family identifiers.
+- **`PropertyValue.snapshot(): IValue`** — Returns independent compatibility content.
+
+### `StorageReadScope`
+
+- **`getNodeInt(id: Int, key: PropertyKey<Int>): Int`** — Raises `IllegalStateException` for an absent required value.
+- **`getNodeLong(id: Int, key: PropertyKey<Long>): Long`** — Raises `IllegalStateException` for an absent required value.
+- **`getEdgeInt(id: Int, key: PropertyKey<Int>, layer: StorageLayer = StorageLayer.VISIBLE): Int`** — Raises `IllegalStateException` for an absent required value.
+- **`getEdgeLong(id: Int, key: PropertyKey<Long>, layer: StorageLayer = StorageLayer.VISIBLE): Long`** — Raises `IllegalStateException` for an absent required value.
+- **`getNodeContents(id: Int): Map<String, PropertyValue>`** — Returns a fixed content map.
+- **`getNodeContent(id: Int, name: String): PropertyValue?`** — Returns the selected immutable value or `null`.
+- **`getEdgeContents(id: Int, layer: StorageLayer = StorageLayer.VISIBLE): Map<String, PropertyValue>?`** — Returns a fixed content map or `null` for an absent image.
+- **`getEdgeContent(id: Int, name: String, layer: StorageLayer = StorageLayer.VISIBLE): PropertyValue?`** — Returns one admitted value or `null`.
+- **`getNodeProperty(id: Int, key: PropertyKey<T>): T?`** — Returns the selected immutable value or `null`.
+- **`getEdgeProperty(id: Int, key: PropertyKey<T>, layer: StorageLayer = StorageLayer.VISIBLE): T?`** — Returns the selected immutable value or `null`.
+- **`edgeCells(id: Int, key: IndexedPropertyKey<T>, layer: StorageLayer = StorageLayer.VISIBLE): CellReader<T>`** — Borrows a reader for the selected family.
+- **`getNodeIDs(): Set<Int>`** — Returns a fixed ID snapshot.
+- **`getEdgeIDs(): Set<Int>`** — Returns a fixed ID snapshot.
+- **`getNodeProperties(id: Int): Map<String, IValue>`** — Returns a detached property map.
+- **`getEdgeProperties(id: Int): Map<String, IValue>`** — Returns a detached property map.
+- **`getEdgeProperties(id: Int, layer: StorageLayer): Map<String, IValue>?`** — Returns a detached map or `null` for an absent image.
+- **`getIncomingEdges(id: Int, group: String? = null): Iterator<Int>`** — Returns an ordered iterator valid during the callback.
+- **`getOutgoingEdges(id: Int, group: String? = null): Iterator<Int>`** — Returns an ordered iterator valid during the callback.
+
+### `StorageWriteScope`
+
+- **`validateNodeContents(properties: Map<String, PropertyValue?>): Unit`** — Validates without publishing.
+- **`validateEdgeContents(tag: String, properties: Map<String, PropertyValue?>): Unit`** — Validates without publishing.
+- **`captureNodeContents(properties: Map<String, IValue?>): Map<String, PropertyValue?>`** — Captures updates without publishing.
+- **`captureEdgeContents(tag: String, properties: Map<String, IValue?>): Map<String, PropertyValue?>`** — Captures updates without publishing.
+- **`setNodeContents(id: Int, properties: Map<String, PropertyValue?>): Unit`** — Validates the whole update and reuses admitted payloads.
+- **`setEdgeContents(id: Int, properties: Map<String, PropertyValue?>): Unit`** — Validates the whole update and reuses admitted payloads.
+- **`setNodeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit`** — Captures before writing. Pass `null` to delete.
+- **`setEdgeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit`** — Captures before writing. Pass `null` to delete.
+- **`setEdgeCell(id: Int, key: IndexedPropertyKey<T>, first: String, second: String, value: T?): Unit`** — Captures the cell and updates membership atomically. Pass `null` to delete.
+- **`addNode(properties: Map<String, IValue> = emptyMap()): Int`** — Captures properties and returns the new ID.
+- **`addEdge(src: Int, dst: Int, tag: String, properties: Map<String, IValue> = emptyMap()): Int`** — Captures properties and returns the new ID.
+
 ## Configuration
 
-- `NativeStorageImpl` accepts `projection: AdjacencyProjection? = null`; null selects ordinary Storage. `NativeStorageImpl` and `NativeConcurStorageImpl` accept `tagGroup: (String) -> String = { it }`.
-- `LayeredStorageImpl` accepts `frozenLayerFactory: () -> IStorage = { NativeStorageImpl() }`, with an overload accepting `projection: AdjacencyProjection?`; its Frozen layer is read-only.
-- Select the `LayeredStorageImpl` overload with `projection` and `tagGroup` for custom grouping; keep the function pure and fixed for the Storage lifetime.
+- For registered fields and cells, construct `StorageAccess(LayeredStorageImpl(StorageSchema(keys)))`. Supply codecs that validate inputs, capture immutable payloads and encode independent compatibility values. The caller defines schema and reference semantics.
+- Release direct access to the supplied Storage and close the owner after releasing its Graphs.
+- Choose [constructor settings](#implementations) before creating rows. Keep `tagGroup` pure and fixed for the Storage lifetime.
 - Configure projected destination fields before creating projected Edges and keep them unchanged while such an Edge exists.
 - Bind an optional `EdgePropertyFamilies` declaration once, before or after import; unequal rebinding fails.
 
 ## Gotchas
 
-- The typed reader/writer, `ArrayStorage`, schema keys and scoped cell readers in [Storage design](../design-storage.md#typed-storage-capabilities) are not available APIs; missing implementation is listed in [Storage Open Gaps](../design-gaps-storage.md#typed-storage-implementation).
-- Compatibility outer-map copies do not freeze nested mutable `IValue` content; preserve ownership until the captured-snapshot boundary is implemented.
-
+- `StorageAccess` provides guarded readers and writers and captures mutable compatibility values on admission and snapshot reads. A raw `IStorage` map copy alone gives no such guarantee. [`ArrayStorage`](../design-storage.md#typed-storage-capabilities) is unavailable.
+- Exit the read scope before writing, freezing, reverting, clearing, closing or entering a compatibility critical section. These attempts raise `IllegalStateException`.
+- Use scopes, iterators and cell readers only on the entering thread during the callback. Expired or cross-thread use raises `IllegalStateException`. Immutable payloads, fixed maps and ID snapshots can escape.
+- Reacquire IDs after `clear`. Use registered keys only with a matching schema. See [field errors](../design-storage-fields.md#exception--error-types) and [cell errors](../design-storage-families.md#exception--error-types).
 - Share one storage instance across threads only when `storage.criticalSectionLock != null`. `criticalSection` does not guard a single-threaded storage; two threads on one corrupt it.
 - Each single `IStorage` call on a thread-safe storage is atomic. A sequence of calls is not. Wrap every check-then-add, read-modify-write, or read that decides a write in one `storage.criticalSection { }`.
 - Graph operations and Label hierarchy operations are atomic on their thread-safe Storage. Labeled traversal sequences are lazy: each step is atomic, but the whole iteration is not. Wrap a group of operations or an iteration that must be atomic together (see [Graph API](graph.md)).
-- A copy returned by a thread-safe storage is fixed at the call. Later writes, `freeze()`, and `clearActiveLayer()` do not change it.
 - Never call a `suspend` function inside `criticalSection`. The coroutine can resume on another thread, which does not own the lock.
 - Never wait inside `criticalSection` for another thread that uses the same storage (`Future.get()`, `CountDownLatch.await()`, `Thread.join()`, `runBlocking`, `awaitAll`). Both threads block forever.
 - Take the locks of two storages in one fixed order on every thread. Nesting `a.criticalSection { b.criticalSection { } }` on one thread and the reverse on another deadlocks. So do `a.transferTo(b)` and `b.transferTo(a)` running at the same time.
 - Revert listeners on `LayeredStorageImpl` run while the lock is held. A listener never blocks, may read the storage, and never writes it.
 - A `RevertListener` gets one `RevertNotice(removed, restored, edgeStructuresBefore)` per revert (`clearActiveLayer()` and `clear()`), empty ones included. `removed` and `restored` are `StorageEntityIds(nodes, edges)`. A restored edge missing from `edgeStructuresBefore` has reappeared.
 - Stop every thread that uses a persistent concurrent backend before calling `close()`.
-
 - All graph-layer exceptions (`EntityNotExistException`, `EntityAlreadyExistException`, `InvalidPropNameException`, `FrozenLayerModificationException`) extend `GraphException`. Catch `GraphException` to handle any graph failure uniformly.
 - `IStorage` IDs are auto-generated `Int` values. Never hard-code or predict them.
 - `transferTo` remaps IDs. The returned `Map<Int, Int>` maps source IDs to new target IDs. `target` must be a different storage instance.
 - A Tag group never changes complete-tag identity: grouping `write@1` as `write` does not make an exact lookup of `write` match it.
-- Native directional reads preserve insertion order; layered reads place frozen rows before active-only rows, and property promotion retains frozen order.
+- Native directional reads preserve insertion order. Layered reads place frozen rows before active-only rows, and promotion retains frozen order.
+- Collection snapshots from thread-safe Storage retain their membership across later writes, Freeze and revert.
 - `deleteNode` cascades to all incident edges in the same storage.
 - `setNodeProperties`/`setEdgeProperties` with `null` values delete those properties, not set them to null.
-- `LayeredStorageImpl.freeze()` merges active + frozen into a new Frozen layer. Active layer properties overlay Frozen layer properties for the same entity.
 - `LayeredStorageImpl` raises `FrozenLayerModificationException` when deleting a frozen node. Deleting a frozen edge masks it until a revert or freeze.
-
-## Capability adapters
-
-- **`StorageAccess(storage: LayeredStorage)`** — Implements `LayeredStorage` and owns the guarded `reader`, `writer` and idempotent `close()`. The existing `compatibility` property returns the owner.
-- **`GraphReader.read(action: (StorageReadScope) -> R): R`** — Supplies a read-only scope; saved scopes and iterators expire at exit.
-- **`GraphWriter.write(action: (StorageWriteScope) -> R): R`** — Supplies a write-only scope with compound exclusion, without callback rollback.
-- **`GraphWriter.freeze()` / `clearActiveLayer()` / `clear()`** — Applies the existing layered lifecycle.
-- **`StorageReadScope.getNodeIDs()` / `getEdgeIDs()`** — Returns fixed selected ID snapshots.
-- **`StorageReadScope.getNodeProperties(id)` / `getEdgeProperties(id)`** — Returns detached fixed property maps.
-- **`StorageReadScope.getIncomingEdges(id, group?)` / `getOutgoingEdges(id, group?)`** — Returns ordered iterators valid inside the callback.
-- **`StorageWriteScope.addNode(properties)` / `addEdge(src, dst, tag, properties)`** — Captures values and returns storage IDs.
-- Keep no direct access to the storage supplied to `StorageAccess`; close its owner after releasing every graph.
-- Exit the read scope before writing, freezing, reverting, clearing, closing or acquiring a compatibility critical section; each attempt throws `IllegalStateException`.
-- Use borrowed scopes on their entering thread only; copied property content and selected ID snapshots may escape.
-- Reacquire integer entity IDs after `clear`; integers do not carry a stored-entity lifetime.
-
-## Registered fields and cells
-
-Construct `LayeredStorageImpl(StorageSchema(keys))` before `StorageAccess`. A `PropertyKey<T>` binds one compatibility name, runtime type and `PropertyCodec<T>`; the codec validates/captures immutable payloads and converts independent compatibility values. Registration is fixed at construction.
-
-- `read.getNodeProperty(id,key)` and `read.getEdgeProperty(id,key,layer)` return optional immutable payloads without a codec cycle. Required `getNodeInt`, `getNodeLong`, `getEdgeInt` and `getEdgeLong` reject absence rather than returning zero.
-- `write.setNodeProperty(id,key,value)` and `write.setEdgeProperty(id,key,value)` capture before publication.
-- `IndexedPropertyKey<T>` registers one anchor, cell prefix and opaque pair-address codec. `read.edgeCells(id,key,layer).lookup(first,second)` selects one payload without enumerating the directory; `members()` returns fixed membership. `write.setEdgeCell` captures the changed payload and publishes membership/cell together.
-- `PropertyValue.capture(key,value)` admits a typed payload. `membership(key,values)` admits fixed family membership; `legacy(value)` captures an extension value. A retained value supports typed `get(key)`, `members(key)` and independent compatibility `snapshot()`.
-- `getNodeContents`/`getEdgeContents` return fixed maps of admitted values; named `getNodeContent`/`getEdgeContent` select one property. `setNodeContents`/`setEdgeContents` validate the complete update before mutation and retain already admitted payloads without recapture. `captureNodeContents`/`captureEdgeContents` and `validateNodeContents`/`validateEdgeContents` prepare caller-owned buffered writes without publishing them.
-
-An escaped payload or property-content map retains no mutable row, directory or borrowing scope. A borrowed cell reader expires at callback exit. Family selection and explicit deletion retain the layered contracts; full compatibility snapshots pay for their requested values. Schema meaning and reference interpretation belong to the caller.

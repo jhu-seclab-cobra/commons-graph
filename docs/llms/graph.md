@@ -19,7 +19,7 @@ fun connect(graph: IGraph<*, *>): String {
 ### `IGraph<N : AbcNode, E : AbcEdge>`
 
 - **`val nodeIDs: Set<NodeID>`** -- All node IDs in the graph.
-- **`addNode(withID: NodeID): N`** -- Create a node under the canonical text of `withID` (the `core` of `StrVal(withID)`); two texts that stand for the same bytes are one node ID, and a lookup by either finds the node. Raises `EntityAlreadyExistException` if ID exists.
+- **`addNode(withID: NodeID): N`** — Registers a Node under `StrVal(withID).core`. Raises `EntityAlreadyExistException` for a duplicate [identifier](#gotchas).
 - **`claimNode(from: NodeIdentity): N`** — Registers an existing storage row without allocating a row; raises `EntityNotExistException` for a missing row.
 - **`readNode(from: NodeIdentity): N`** — Reads an existing row without claiming it; raises `IllegalArgumentException` for absent or mismatched identity.
 - **`resolveNodeId(storageId: Int): NodeID?`** — Returns a registered application identifier or null.
@@ -75,6 +75,7 @@ fun connect(graph: IGraph<*, *>): String {
 
 ## Gotchas
 
+- Different strings representing the same bytes identify one Node only with a `StrVal` that canonicalizes text. The [standalone build](../design-gaps-graph.md) pins commons-value 0.2.0, which preserves distinct input strings.
 - Enumerated edges have both endpoints registered and pass `isEdgeVisible`; caller predicates see only those edges. Exact-tag CRUD retains complete-triple identity even for a hidden edge. Selected queries preserve full directional encounter order.
 - `NodeID` is a `String` typealias. Callers provide node IDs; the graph manages internal `Int` storage IDs.
 - `delNode` cascades to all incident edges. No orphan edges remain.

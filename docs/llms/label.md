@@ -17,7 +17,7 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 
 ### `Label` (inline value class)
 
-- **`Label(core: LabelID)`** -- Create from string; the label keeps the canonical text of `core`, so two texts that stand for the same bytes are one label. `LabelID` is a `String` typealias.
+- **`Label(core: LabelID)`** — Creates a label from a `String` (`LabelID`). Equality for different spellings of the same bytes requires [canonical text conversion](graph.md#gotchas). The standalone commons-value 0.2.0 dependency keeps them distinct.
 - **`Label(strVal: StrVal)`** -- Create from `StrVal`.
 - **`val core: LabelID`** -- The underlying string identifier.
 - **`Label.INFIMUM: Label`** -- Greatest lower bound. Below all labels in the Label hierarchy.
@@ -26,6 +26,7 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 ### `IPoset` (interface)
 
 - **`val allLabels: Set<Label>`** -- All registered labels, including `Label.INFIMUM` and `Label.SUPREMUM`.
+- **`fun resolveLabelId(label: Label): Int?`** — Returns the stored ID without registering a label. Returns `null` for an unstored label, including either unstored bound.
 - **`fun getParents(label: Label): Map<String, Label>`** -- Named parent labels.
 - **`fun setParents(label: Label, parents: Map<String, Label>): Unit`** -- Replace all parents for a label.
 - **`fun getAncestors(label: Label): Sequence<Label>`** -- All transitive ancestors through the parent hierarchy.
@@ -49,7 +50,7 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 - **`PosetTrait.mergeLabels(base: Set<Label>, changes: Collection<WriterChange<Set<Label>>>): Set<Label>`** -- Pure merge under the label merge law (`model.md` Merge Laws); `MergeConflictException` under that law's conflict rule.
 
 - **`fun setLabels(edge: E, labels: Set<Label>): Unit`** — Replaces stored labels; an empty set keeps the Edge without a label.
-- **`fun visitLabeledEdgesSince(label: Label, since: Long = 0L, visit: (E) -> Label?): Long`** — Visits current carriers recorded after the cursor and records each callback’s contributed label; returns the resulting cursor.
+- **`fun visitLabeledEdgesSince(label: Label, since: Long = 0L, visit: (E) -> Label?): Long`** — Visits current carriers recorded after the cursor. A non-null result adds the label if absent and records it even when present. Returns the final cursor.
 
 ### Edge Visibility Rules
 
@@ -69,6 +70,6 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 - Never assign `Label.SUPREMUM` to edges. It is a structural bound for the Label hierarchy.
 - `setParents` replaces all parents. Merge with existing parents if appending: `poset.setParents(label, poset.getParents(label) + mapOf("new" to parentLabel))`.
 - `compare` returns `null` for incomparable labels. Always handle the `null` case.
-- Edge labels change only through `addEdge`/`delEdge`/`relabel`/`copyLabel`/`setLabels` (the `storedLabels` setter is internal; `labels` is read-only). Label writes through generic property `set`, direct Storage writes or another Graph instance are not observed by the owning Graph’s label operations.
+- Use the owning Graph’s `addEdge`, `delEdge`, `relabel`, `copyLabel`, `visitLabeledEdgesSince` or `setLabels` for label assignments. Generic property writes, direct Storage writes and writes through another Graph bypass the owning index.
 - Never reuse a graph instance after `storage.clear()`: storage IDs restart and the index is not reset.
 - Label-filtered `getOutgoingEdges`, `getIncomingEdges`, `getChildren`, `getParents`, `getDescendants`, and `getAncestors` are lazy. The underlying storage calls are individually atomic on thread-safe storage; label filtering and the whole iteration are not one atomic operation. Collect a list before modifying the graph mid-iteration. While other threads write, collect it inside the critical section: `graph.storage.criticalSection { graph.getDescendants(id, label).toList() }`. Keep the Label hierarchy unchanged during traversal, or synchronize its writers with the same enclosing critical section.

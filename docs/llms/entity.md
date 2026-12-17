@@ -21,7 +21,7 @@ fun setColor(entity: IEntity): StrVal? {
 - **`val id: String`** -- For nodes: user-provided `NodeID`. For edges: display string `"$src-$tag-$dst"`; use the `(srcNid, dstNid, eTag)` triple for identity because delimiters can occur in components.
 - **`val type: IEntity.Type`** -- Entity type information. `IEntity.Type` has `val name: String`.
 - **`operator get(name: String): IValue?`** -- Retrieve property. Returns `null` if absent.
-- **`operator set(name: String, value: IValue?)`** -- Set property. Pass `null` to remove.
+- **`operator set(name: String, value: IValue?): Unit`** -- Set property. Pass `null` to remove.
 - **`operator contains(name: String): Boolean`** -- Check property existence.
 - **`fun asMap(): Map<String, IValue>`** -- Snapshot of all properties.
 - **`fun update(props: Map<String, IValue?>): Unit`** -- Bulk update. `null` values remove properties.
@@ -46,6 +46,7 @@ fun setColor(entity: IEntity): StrVal? {
 - **`val dstNid: NodeID`** -- Destination node ID.
 - **`val eTag: String`** -- Edge tag.
 - **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
+- **`var storedLabels: Set<Label>`** — Read the assigned labels. The setter is internal.
 - **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Use `graph.setLabels(edge, edge.storedLabels + label)` to update stored labels.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
 - **`abstract val type: AbcEdge.Type`** -- Edge type. Subclasses implement `AbcEdge.Type` as an enum.
