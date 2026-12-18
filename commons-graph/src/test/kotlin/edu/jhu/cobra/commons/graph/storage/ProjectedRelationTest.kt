@@ -4,6 +4,9 @@
  * - `two kinds select two blocks and release their records` checks append work, ordering and retirement.
  * - `retiring a cancellation keeps surviving ordinals` checks the original order across three writers.
  * - `publication releases projected records` checks cleanup after nested discard.
+ * - `refused groups preserve both held writes` checks both publication orders.
+ * - `restoring an edge prevents a second attachment` checks refusal after a layer change.
+ * - `missing projected fields leave storage unchanged` checks refusal before attachment.
  * - `admission visits only the conflicting records` excludes unrelated sources, keys and edits.
  * - `admission visits each replacement once` counts repeated changes to one target.
  * - `admission skips retired records` checks that only the surviving target is visited.
@@ -20,7 +23,8 @@ internal class ProjectedRelationTest {
 
     private class Fixture {
         private val projection = AdjacencyProjection("link", "kind", "key")
-        val base = StorageAccess(LayeredStorageImpl(StorageSchema(emptyList()), projection))
+        val physical = LayeredStorageImpl(StorageSchema(emptyList()), projection)
+        val base = StorageAccess(physical)
         val view = InterpretationStorage(base, ::graphWriteMerge)
         val source = view.addNode()
         val other = view.addNode()
@@ -153,6 +157,45 @@ internal class ProjectedRelationTest {
         fixture.view.publish(listOf(root))
         assertEquals(emptyMap(), relationSnapshot(fixture.stack))
         assertEquals(listOf(edge), fixture.read())
+    }
+
+    @Test
+    fun `refused groups preserve both held writes`() {
+        for (reverse in listOf(false, true)) {
+            val fixture = Fixture()
+            val held = List(2) {
+                val buffer = fixture.view.openBuffer(fixture.refs)
+                fixture.append()
+                buffer.hold()
+                buffer
+            }
+            val group = if (reverse) held.reversed() else held
+            fixture.probe.assertRefused("reverse=$reverse", Refusal(group)) { fixture.view.publish(group) }
+        }
+    }
+
+    @Test
+    fun `restoring an edge prevents a second attachment`() {
+        val fixture = Fixture()
+        val edge = fixture.append()
+        fixture.physical.freeze()
+        fixture.view.deleteEdge(edge)
+        val held = fixture.view.openBuffer(fixture.refs)
+        fixture.append()
+        held.hold()
+        fixture.physical.clearActiveLayer()
+        fixture.probe.assertRefused("restored edge", Refusal(listOf(held))) {
+            fixture.view.publish(listOf(held))
+        }
+    }
+
+    @Test
+    fun `missing projected fields leave storage unchanged`() {
+        val fixture = Fixture()
+        val target = fixture.view.addNode()
+        fixture.probe.assertRejected<IllegalArgumentException>("missing kind and key") {
+            fixture.view.attachExact(fixture.source, target)
+        }
     }
 
     @Test
