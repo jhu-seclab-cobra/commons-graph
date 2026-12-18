@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-internal class StoredRowsTest {
+internal class RowKindTest {
     @Test
     fun `distinguish graph rows from labels and parent links`() {
         val storage = NativeStorageImpl()
