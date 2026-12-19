@@ -167,6 +167,12 @@
 | [spec-wrapped-graph-reads.md](spec-wrapped-graph-reads.md) | Reads whose returned entities and predicate inputs are wrappers, never entities of the graph |
 | [design-exact-attachment.md](design-exact-attachment.md) | `supportsExactAttachment` and `attachExactOrNull`: extensions of `IStorage` |
 | [spec-exact-attachment.md](spec-exact-attachment.md) | Attachment of a child under an exact key when the storage supports it |
+| [design-algorithm-reverse-search.md](design-algorithm-reverse-search.md) | `boundedBackwardSearch` and `BoundedReach`: the types of the backward search |
+| [spec-algorithm-reverse-search.md](spec-algorithm-reverse-search.md) | Backward search with stop and admit predicates over caller adjacency |
+| [design-algorithm-tree-fold.md](design-algorithm-tree-fold.md) | `foldTree` and `TreeFrame`: the types of the tree fold |
+| [spec-algorithm-tree-fold.md](spec-algorithm-tree-fold.md) | Iterative fold of a tree of caller frames |
+| [design-algorithm-level-reads.md](design-algorithm-level-reads.md) | `readLevels`: the types of the level reads |
+| [spec-algorithm-level-reads.md](spec-algorithm-level-reads.md) | Level-by-level reads of one candidate per group |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
