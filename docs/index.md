@@ -90,6 +90,10 @@
 | [spec-algorithm-state-interning.md](spec-algorithm-state-interning.md) | State indexing steps and bounds |
 | [design-algorithm-slot-path-continuation.md](design-algorithm-slot-path-continuation.md) | Remaining slot paths after consuming owed steps |
 | [spec-algorithm-slot-path-continuation.md](spec-algorithm-slot-path-continuation.md) | Slot path continuation steps and bounds |
+| [design-buffer-ownership.md](design-buffer-ownership.md) | Buffer runs of an owner and the publication guard |
+| [spec-buffer-ownership.md](spec-buffer-ownership.md) | Buffer run and publication guard steps and invariants |
+| [design-observed-images.md](design-observed-images.md) | Reads that report each observed node and edge image |
+| [spec-observed-images.md](spec-observed-images.md) | Observed read and image capture steps and invariants |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
