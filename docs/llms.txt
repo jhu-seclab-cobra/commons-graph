@@ -18,6 +18,8 @@
 - [Entities](llms/entity.md): Bound entity properties and delegates.
 - [Labels](llms/label.md): Label hierarchy and label-selected queries.
 - [Algorithms](design-algorithm.md): Graph algorithm function contracts and caller examples.
+- [Object walk](design-algorithm-object-walk.md): Collect the identifiers of linked objects, each object once by identity.
+- [Reverse incidence index](design-reverse-incidence.md): Record the dependencies of a dependent and mark the dependents of a changed dependency.
 
 ## Storage API
 

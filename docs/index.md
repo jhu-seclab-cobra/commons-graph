@@ -5,6 +5,8 @@
 | [concept.md](concept.md) | Scope, concept roles, scenarios and rationale |
 | [model.md](model.md) | Identity, lifecycle, visibility and merge laws |
 | [design-algorithm.md](design-algorithm.md) | Graph algorithm functions and callers |
+| [design-algorithm-object-walk.md](design-algorithm-object-walk.md) | Identity walk that collects identifiers |
+| [design-reverse-incidence.md](design-reverse-incidence.md) | Reverse incidence index types and operations |
 | [design-entity.md](design-entity.md) | Bound entities and property delegates |
 | [design-exact-adjacency.md](design-exact-adjacency.md) | Exact adjacency projection and attachment |
 | [design-graph.md](design-graph.md) | Graph interfaces and pure merge declarations |
@@ -20,6 +22,8 @@
 | [design-gaps-label.md](design-gaps-label.md) | Label Open Gaps |
 | [design-gaps-storage.md](design-gaps-storage.md) | Storage Open Gaps |
 | [spec-algorithm.md](spec-algorithm.md) | Components and immediate dominators |
+| [spec-algorithm-object-walk.md](spec-algorithm-object-walk.md) | Object walk steps and bounds |
+| [spec-reverse-incidence.md](spec-reverse-incidence.md) | Record, drop and mark steps and bounds |
 | [spec-graph.md](spec-graph.md) | Edge lookup, traversal, visibility and graph ownership |
 | [spec-graph-merge.md](spec-graph-merge.md) | Label, owner, property and identity merge algorithms |
 | [spec-poset.md](spec-poset.md) | Label hierarchy ancestor queries |
