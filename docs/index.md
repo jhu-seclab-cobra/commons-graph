@@ -153,6 +153,14 @@
 | [spec-parent-claim.md](spec-parent-claim.md) | Parent claim write rule, equal repeat and failure |
 | [design-label-chain-index.md](design-label-chain-index.md) | Values keyed by key and label, read from the nearest label on one named parent chain |
 | [spec-label-chain-index.md](spec-label-chain-index.md) | Label chain index operations, walk steps and bounds |
+| [design-algorithm-adjacency-by-sites.md](design-algorithm-adjacency-by-sites.md) | `adjacencyBySites`: the types of the projection from vertices through sites to targets |
+| [spec-algorithm-adjacency-by-sites.md](spec-algorithm-adjacency-by-sites.md) | The two-step projection of a vertex-to-site-to-target relation to an adjacency map |
+| [design-storage-cell-grouping.md](design-storage-cell-grouping.md) | `ContentMap.groupCells`: the types of the grouping over one indexed property family |
+| [spec-storage-cell-grouping.md](spec-storage-cell-grouping.md) | One scan of a row that groups the accepted cells of a family by derived keys in encounter order |
+| [design-source-key-index.md](design-source-key-index.md) | `indexSourcesByKey`: the types of the index from record keys to sources |
+| [spec-source-key-index.md](spec-source-key-index.md) | The build of the map from each eligible record key to the insertion-ordered set of its sources |
+| [design-last-pair-cache.md](design-last-pair-cache.md) | `LastPairCache`: a cache of values by key pair |
+| [spec-last-pair-cache.md](spec-last-pair-cache.md) | The last-pair fast path in front of the shared nested map |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
