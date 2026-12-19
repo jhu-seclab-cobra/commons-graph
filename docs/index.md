@@ -27,6 +27,7 @@
 | [design-algorithm-slot-path.md](design-algorithm-slot-path.md) | Finite path through caller-chosen slots |
 | [design-loop-record.md](design-loop-record.md) | Loop record data, node mapping and positional codec |
 | [design-export-records.md](design-export-records.md) | Export records: edge, label order and property records, surrogate escape |
+| [design-algorithm-component-order.md](design-algorithm-component-order.md) | Component placement, dependent closure and node ranking |
 | [design-gaps-graph.md](design-gaps-graph.md) | Graph Open Gaps |
 | [design-gaps-label.md](design-gaps-label.md) | Label Open Gaps |
 | [design-gaps-storage.md](design-gaps-storage.md) | Storage Open Gaps |
@@ -45,6 +46,7 @@
 | [spec-poset-label-index.md](spec-poset-label-index.md) | Label carrier candidates and cursor queries |
 | [spec-storage.md](spec-storage.md) | Layered reads, writes, deletion, Freeze and revert |
 | [spec-algorithm-slot-path.md](spec-algorithm-slot-path.md) | Slot path steps and bounds |
+| [spec-algorithm-component-order.md](spec-algorithm-component-order.md) | Component order steps and bounds |
 | [spec-loop-record.md](spec-loop-record.md) | Encode, decode and node mapping steps and bounds |
 | [spec-export-records.md](spec-export-records.md) | Edge, label order, property and escape steps and bounds |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
