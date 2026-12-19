@@ -118,6 +118,10 @@
 | [spec-cell-address.md](spec-cell-address.md) | Cell name encode and decode steps and invariants |
 | [design-cell-selection.md](design-cell-selection.md) | Cell selection over one indexed family |
 | [spec-cell-selection.md](spec-cell-selection.md) | Cell select, row, collect and complete steps |
+| [design-typed-edge-check.md](design-typed-edge-check.md) | Existing typed edge and endpoint validation against a kind |
+| [spec-typed-edge-check.md](spec-typed-edge-check.md) | Existing typed edge validation steps and invariants |
+| [design-ordered-children.md](design-ordered-children.md) | Ordered child endpoint reads by caller ordinal, with and without ordinals |
+| [spec-ordered-children.md](spec-ordered-children.md) | Ordered child selection, stable sort and resolution steps and bounds |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
