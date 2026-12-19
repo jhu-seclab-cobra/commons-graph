@@ -27,7 +27,8 @@ public abstract class SingleLabelHistory<L : Any, E>(
     public fun entries(): List<E> = Collections.unmodifiableList(trees.newestFirst().apply { reverse() })
 
     override fun equals(other: Any?): Boolean =
-        this === other || other is SingleLabelHistory<*, *> && label == other.label && entries() == other.entries()
+        this === other ||
+            (other is SingleLabelHistory<*, *> && label == other.label && entries() == other.entries())
 
     override fun hashCode(): Int = 31 * label.hashCode() + entries().hashCode()
 }
