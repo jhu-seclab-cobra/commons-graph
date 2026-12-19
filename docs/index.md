@@ -78,6 +78,18 @@
 | [spec-storage-buffer-scope.md](spec-storage-buffer-scope.md) | Scoped write buffer and supplier observation steps and invariants |
 | [design-indexed-roots.md](design-indexed-roots.md) | Root numbers, root IDs and paths kept in storage metadata |
 | [spec-indexed-roots.md](spec-indexed-roots.md) | Indexed roots add and lookup steps and invariants |
+| [design-label-records.md](design-label-records.md) | Label entry and collapse log codecs and implied edge labels |
+| [spec-label-records.md](spec-label-records.md) | Label record encode, decode and implied label steps |
+| [design-label-claim.md](design-label-claim.md) | Derived label names and the claim of a child label |
+| [spec-label-claim.md](spec-label-claim.md) | Derived label and child claim steps and invariants |
+| [design-inheritance-order.md](design-inheritance-order.md) | Inheritance order of a label over its ancestors |
+| [spec-inheritance-order.md](spec-inheritance-order.md) | Inheritance order steps and bounds |
+| [design-algorithm-reader-paths.md](design-algorithm-reader-paths.md) | Trail search over caller incoming edges |
+| [spec-algorithm-reader-paths.md](spec-algorithm-reader-paths.md) | Trail search steps and bounds |
+| [design-algorithm-state-interning.md](design-algorithm-state-interning.md) | Indexed state graph built from keyed states |
+| [spec-algorithm-state-interning.md](spec-algorithm-state-interning.md) | State indexing steps and bounds |
+| [design-algorithm-slot-path-continuation.md](design-algorithm-slot-path-continuation.md) | Remaining slot paths after consuming owed steps |
+| [spec-algorithm-slot-path-continuation.md](spec-algorithm-slot-path-continuation.md) | Slot path continuation steps and bounds |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
