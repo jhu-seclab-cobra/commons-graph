@@ -104,6 +104,12 @@
 | [spec-typed-edge-payloads.md](spec-typed-edge-payloads.md) | Typed edge insertion steps and invariants |
 | [design-edge-type-property.md](design-edge-type-property.md) | Assignment of the type property of an edge |
 | [spec-edge-type-property.md](spec-edge-type-property.md) | Edge type assignment steps and invariants |
+| [design-label-path-index.md](design-label-path-index.md) | Bidirectional many-to-one index between entered labels and path labels |
+| [spec-label-path-index.md](spec-label-path-index.md) | Label path index add, lookup, clear steps and invariants |
+| [design-parent-chain.md](design-parent-chain.md) | Memoized parent search and walks over a parent chain |
+| [spec-parent-chain.md](spec-parent-chain.md) | Parent search and parent walk steps and bounds |
+| [design-ranked-selection.md](design-ranked-selection.md) | Selection of the least-ranked record and ranked rows |
+| [spec-ranked-selection.md](spec-ranked-selection.md) | Ranked selection steps and invariants |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
