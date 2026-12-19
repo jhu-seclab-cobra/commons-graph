@@ -135,6 +135,24 @@
 | [spec-anchored-id-list.md](spec-anchored-id-list.md) | Anchored ID list encoding, decoding and malformed input |
 | [design-algorithm-keyed-lookup.md](design-algorithm-keyed-lookup.md) | A per-key lookup served by a direct read or by one scan indexed by key |
 | [spec-algorithm-keyed-lookup.md](spec-algorithm-keyed-lookup.md) | Keyed lookup steps, scan count and bounds |
+| [design-algorithm-reachability.md](design-algorithm-reachability.md) | A cached reachability search that answers recursive requests |
+| [spec-algorithm-reachability.md](spec-algorithm-reachability.md) | Recursive reachability steps, cache rule and bounds |
+| [design-algorithm-nearest-targets.md](design-algorithm-nearest-targets.md) | Distances and next steps from every node to its nearest target |
+| [spec-algorithm-nearest-targets.md](spec-algorithm-nearest-targets.md) | Nearest targets search steps, tie rule and bounds |
+| [design-algorithm-tagged-stops.md](design-algorithm-tagged-stops.md) | Stop positions traced over reader links, with the readers that reached them |
+| [spec-algorithm-tagged-stops.md](spec-algorithm-tagged-stops.md) | Tagged stops trace steps, result fields and bounds |
+| [design-transparent-joins.md](design-transparent-joins.md) | Members expanded through the members a caller marks transparent |
+| [spec-transparent-joins.md](spec-transparent-joins.md) | Transparent member expansion steps, test count and bounds |
+| [design-positive-search.md](design-positive-search.md) | A breadth-first search for a match at least one step from the start |
+| [spec-positive-search.md](spec-positive-search.md) | Positive-length search steps, call order and bounds |
+| [design-algorithm-canonical-vertices.md](design-algorithm-canonical-vertices.md) | One vertex kept per identity, in a stable key order |
+| [spec-algorithm-canonical-vertices.md](spec-algorithm-canonical-vertices.md) | Canonical vertices selection steps, call counts and order |
+| [design-algorithm-pair-visits.md](design-algorithm-pair-visits.md) | Visits of each eligible item with the later eligible items and every other item |
+| [spec-algorithm-pair-visits.md](spec-algorithm-pair-visits.md) | Pair visit order, early stop and bounds |
+| [design-parent-claim.md](design-parent-claim.md) | A poset view whose parents are written once and never replaced |
+| [spec-parent-claim.md](spec-parent-claim.md) | Parent claim write rule, equal repeat and failure |
+| [design-label-chain-index.md](design-label-chain-index.md) | Values keyed by key and label, read from the nearest label on one named parent chain |
+| [spec-label-chain-index.md](spec-label-chain-index.md) | Label chain index operations, walk steps and bounds |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
