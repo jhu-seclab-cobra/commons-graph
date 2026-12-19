@@ -29,6 +29,32 @@ One pass over the open regions; the test makes one pass over the visible regions
 
 Time O(R + A) for R open regions and A ancestors of the read label, then O(V × M) per key for V visible regions and M members; space O(V) for the test.
 
+## Keeping the nearest context of each declaration
+
+### Problem
+
+Labels carry a rank, and each label has a context that belongs to a declaration. Keep the labels of the nearest context of each declaration, and find the rank at which an owner's declaration first occurs. Start rule: the rank map lists the labels in the order the read inherits them.
+
+### Steps
+
+1. For each label in the order of the rank map, take its context and the declaration of that context.
+2. Keep the label when the context has no declaration. Otherwise record the context for its declaration when none is recorded, and keep the label only when the recorded context is its context.
+3. For the boundary, return `Int.MAX_VALUE` when there is no declaration function. Otherwise ask the owner once; with no owner return `Int.MAX_VALUE`.
+4. Return the position of the first label of the ordered list whose declaration is the owner's, else `Int.MAX_VALUE`.
+
+### Invariants
+
+- Each declaration keeps exactly one context, the one of its first label in rank-map order, and a label of another context of that declaration is dropped.
+- The owner is asked at most once and never when there is no declaration function.
+
+### Termination
+
+One pass over the rank map and one over the ordered list.
+
+### Complexity
+
+Time O(L) for L labels, space O(D) for D declarations plus the result map.
+
 ## Choosing the edges of a key by layer
 
 ### Problem

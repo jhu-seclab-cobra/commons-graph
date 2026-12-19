@@ -2,13 +2,13 @@
 
 ## Design Overview
 
-- **Classes:** `OpenRegions<H, N>` holds the open regions of one traversal. `selectByLayer` is a function.
+- **Classes:** `OpenRegions<H, N>` holds the open regions of one traversal. `selectByLayer`, `nearestContextRanks` and `boundaryRank` are functions.
 - **Relationships:** `OpenRegions.coverageFor` reads the regions it holds and the ancestors a caller function gives. `selectByLayer` reads the labels of each edge in the active layer and, when it needs them, in the frozen layer; it reuses `writtenContexts` of [Ranked selection](design-ranked-selection.md) for the contexts the active layer wrote.
 - **Abstract:** None.
 - **Exceptions:** None.
 - **Dependency roles:** `Label` names the label of a region, of a read and of an edge; `StorageLayer` names the layer of a selection; the caller supplies the ancestors of a label, the members of a key, the labels of an edge in each layer and the context of a label.
 
-The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `commons-graph` module, in the files `OpenRegions.kt` and `LayerPrecedence.kt`. They name no record, key, edge or member type: those are type parameters. Steps and bounds: [Layer precedence](spec-layer-precedence.md).
+The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `commons-graph` module, in the files `OpenRegions.kt`, `LayerPrecedence.kt` and `ContextRanks.kt`. They name no record, key, edge or member type: those are type parameters. Steps and bounds: [Layer precedence](spec-layer-precedence.md).
 
 ## Class Specifications
 
@@ -40,6 +40,22 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `common
 - **Output:** The result of `selected`; the function decodes nothing and builds no result of its own.
 - **Cost:** `active` runs once per edge. `contextOf` runs once per active label, at the first label that reaches the frozen test, and once per label that reaches it. `frozen` runs once per edge, at the first label that passes that test. A search answered in the active layer reads neither. One list per layer holds the labels of the edges, and a selection allocates its list of edges only when it is not empty.
 - **Verification:** `LayerPrecedenceTest` covers an active label over a nearer frozen label with no frozen read, a skipped frozen label of a written context, a frozen label of an unwritten context with one frozen read per edge, and no selection.
+
+### `nearestContextRanks(ranks, declarationOf, contextOf): Map<Label, Int>`
+
+- **Visibility:** Public `inline`; the declaration type `D` is a type parameter.
+- **Responsibility:** Keep, of a rank map of labels, the labels whose context is the first one seen for its declaration.
+- **Behavior:** The labels are visited in the order of `ranks`. A label whose context has no declaration stays. The first label of a declaration fixes the context that declaration keeps, and a later label of that declaration stays only when its context is that one. The result keeps the order and the ranks of the labels that stay.
+- **Cost:** One `contextOf` and one `declarationOf` call per label, one hash map from declaration to context, and the result map.
+- **Verification:** `ContextRanksTest` covers a dropped later context, a kept context without a declaration and the order.
+
+### `boundaryRank(ordered, declarationOf, owner): Int`
+
+- **Visibility:** Public.
+- **Responsibility:** Give the rank of the first label of an ordered list whose declaration is the owner's.
+- **Behavior:** The rank is the position in `ordered`. The result is `Int.MAX_VALUE` when `declarationOf` is null, when `owner` gives null or when no label has the owner's declaration.
+- **Cost:** `owner` runs at most once, and not when `declarationOf` is null; `declarationOf` runs once per label up to the first match. No allocation.
+- **Verification:** `ContextRanksTest` covers the first match, no match, one owner call, no declaration function and no owner.
 
 ## Exception / Error Types
 
