@@ -94,6 +94,8 @@
 | [spec-buffer-ownership.md](spec-buffer-ownership.md) | Buffer run and publication guard steps and invariants |
 | [design-observed-images.md](design-observed-images.md) | Reads that report each observed node and edge image |
 | [spec-observed-images.md](spec-observed-images.md) | Observed read and image capture steps and invariants |
+| [design-node-interning.md](design-node-interning.md) | Lookup or creation of a node under a stable key |
+| [spec-node-interning.md](spec-node-interning.md) | Node interning steps and invariants |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
