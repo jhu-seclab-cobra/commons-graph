@@ -33,24 +33,25 @@ internal class NodeOwners(
     private fun ownersOf(storageId: Int): SetVal = storage.getNodeProperty(storageId, PROP_OWNERS) as? SetVal ?: SetVal()
 
     companion object {
-        /** The owner law: the base owners plus every owner a writer added to its own before-image. */
-        val LAW: PropertyMergeLaw = PropertyMergeLaw(::unionOwners)
+        /**
+         * The owner law: the base owners plus every owner a writer added to its own before-image, by
+         * [memberMergeLaw] without removals; a created key with no owner stays present as the empty set.
+         */
+        val LAW: PropertyMergeLaw =
+            memberMergeLaw(
+                options =
+                    MemberMergeOptions(
+                        applyRemovals = false,
+                        failOnCreateAndDelete = false,
+                        deleteDropsEmptyKey = false,
+                        createdEmptyKeyStays = true,
+                    ),
+                read = ::ownersIn,
+                write = { SetVal(it) },
+            )
 
-        private fun unionOwners(
-            base: IValue?,
-            changes: Collection<PropertyChange>,
-        ): IValue? {
-            val added = changes.flatMapTo(HashSet()) { membersOf(it.after) - membersOf(it.before) }
-            val created = base == null && changes.any { it.before == null && it.after != null }
-            return if (added.isEmpty() && !created) base else SetVal(membersOf(base) + added)
-        }
-
-        private fun membersOf(value: IValue?): Set<IValue> =
-            when (value) {
-                null -> emptySet()
-                is SetVal -> value.core
-                else -> throw IllegalArgumentException("owners property is not a set: $value")
-            }
+        private fun ownersIn(value: IValue): Set<IValue> =
+            (value as? SetVal)?.core ?: throw IllegalArgumentException("owners property is not a set: $value")
     }
 }
 

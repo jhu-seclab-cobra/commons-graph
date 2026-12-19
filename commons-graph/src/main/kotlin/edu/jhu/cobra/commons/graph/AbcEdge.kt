@@ -156,40 +156,29 @@ public abstract class AbcEdge : AbcEntity() {
         // Storage property holding an edge's visibility labels; fixed by the entity design (design-entity.md).
         const val LABELS_PROP = "labels"
 
-        /** The law of [LABELS_PROP]: [PosetTrait.mergeLabels] over the stored label lists. */
-        val LABELS_LAW: PropertyMergeLaw = PropertyMergeLaw(::mergeStoredLabels)
-
         /**
-         * Merges stored label lists. Membership follows [PosetTrait.mergeLabels]; key presence is resolved
-         * apart from it: a writer creating the key against a writer deleting it fails, a created key stays
-         * present even when empty, and a deleted key is absent unless the merged labels are not empty.
+         * The law of [LABELS_PROP]: the member merge of the stored label lists, with the membership rule of
+         * [PosetTrait.mergeLabels]. A writer creating the key against a writer deleting it fails, a created key
+         * stays present even when empty, and a deleted key is absent unless labels remain.
          */
-        private fun mergeStoredLabels(
-            base: IValue?,
-            changes: Collection<PropertyChange>,
-        ): IValue? {
-            val creates = changes.any { it.before == null && it.after != null }
-            val deletes = changes.any { it.before != null && it.after == null }
-            if (creates && deletes) throw MergeConflictException("labels key is created and deleted")
-            val baseLabels = labelsOf(base)
-            val merged =
-                PosetTrait.mergeLabels(
-                    baseLabels,
-                    changes.map { WriterChange(labelsOf(it.before), labelsOf(it.after)) },
-                )
-            return when {
-                deletes && merged.isEmpty() -> null
-                merged == baseLabels && (base != null || !creates) -> base
-                else -> merged.map { it.core }.sorted().listVal
-            }
-        }
+        val LABELS_LAW: PropertyMergeLaw =
+            memberMergeLaw(
+                options =
+                    MemberMergeOptions(
+                        applyRemovals = true,
+                        failOnCreateAndDelete = true,
+                        deleteDropsEmptyKey = true,
+                        createdEmptyKeyStays = true,
+                    ),
+                read = ::labelsOf,
+                write = { labels -> labels.map { it.core }.sorted().listVal },
+            )
 
         internal fun readLabels(value: ListVal, destination: MutableSet<Label>): Set<Label> =
             value.core.mapTo(destination) { Label(it as StrVal) }
 
-        private fun labelsOf(value: IValue?): Set<Label> =
+        private fun labelsOf(value: IValue): Set<Label> =
             when (value) {
-                null -> emptySet()
                 is ListVal -> readLabels(value, HashSet())
                 else -> throw IllegalArgumentException("labels property is not a list: $value")
             }

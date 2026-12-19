@@ -6,6 +6,7 @@ import edu.jhu.cobra.commons.graph.IGraph
 import edu.jhu.cobra.commons.graph.MergeConflictException
 import edu.jhu.cobra.commons.graph.NodeID
 import edu.jhu.cobra.commons.graph.WriterChange
+import edu.jhu.cobra.commons.graph.mergeMemberSets
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 
@@ -274,12 +275,6 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
         public fun mergeLabels(
             base: Set<Label>,
             changes: Collection<WriterChange<Set<Label>>>,
-        ): Set<Label> {
-            val added = changes.flatMapTo(HashSet()) { it.after - it.before }
-            val removed = changes.flatMapTo(HashSet()) { it.before - it.after }
-            val opposed = added intersect removed
-            if (opposed.isNotEmpty()) throw MergeConflictException("labels $opposed are added and removed")
-            return (base + added) - removed
-        }
+        ): Set<Label> = mergeMemberSets(base, changes, applyRemovals = true)
     }
 }
