@@ -24,7 +24,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 internal class FramedDigestTest {
-
     private fun bytes(text: String) = text.toByteArray(Charsets.UTF_8)
 
     private fun hex(raw: ByteArray) = raw.joinToString("") { "%02x".format(it) }
@@ -38,7 +37,10 @@ internal class FramedDigestTest {
         }
     }
 
-    private fun File.write(relative: String, text: String) {
+    private fun File.write(
+        relative: String,
+        text: String,
+    ) {
         resolve(relative).apply { parentFile.mkdirs() }.writeText(text)
     }
 
@@ -76,38 +78,42 @@ internal class FramedDigestTest {
     }
 
     @Test
-    fun `file parts follow the sorted relative paths`() = withDirectory { directory ->
-        directory.write("b.txt", "second")
-        directory.write("a/z.txt", "nested")
-        directory.write("a.txt", "first")
-        val parts = directory.framedFileParts().toList()
-        val expected = listOf("a.txt" to "first", "a${File.separator}z.txt" to "nested", "b.txt" to "second")
-        assertEquals(expected.size * 2, parts.size)
-        expected.forEachIndexed { index, (path, content) ->
-            assertContentEquals(bytes(path), parts[2 * index])
-            assertContentEquals(bytes(content), parts[2 * index + 1])
+    fun `file parts follow the sorted relative paths`() =
+        withDirectory { directory ->
+            directory.write("b.txt", "second")
+            directory.write("a/z.txt", "nested")
+            directory.write("a.txt", "first")
+            val parts = directory.framedFileParts().toList()
+            val expected = listOf("a.txt" to "first", "a${File.separator}z.txt" to "nested", "b.txt" to "second")
+            assertEquals(expected.size * 2, parts.size)
+            expected.forEachIndexed { index, (path, content) ->
+                assertContentEquals(bytes(path), parts[2 * index])
+                assertContentEquals(bytes(content), parts[2 * index + 1])
+            }
         }
-    }
 
     @Test
-    fun `a regular file gives the empty relative path whatever the filter says`() = withDirectory { directory ->
-        directory.write("only.txt", "content")
-        val parts = directory.resolve("only.txt").framedFileParts { false }.toList()
-        assertEquals(2, parts.size)
-        assertEquals(0, parts[0].size)
-        assertContentEquals(bytes("content"), parts[1])
-    }
+    fun `a regular file gives the empty relative path whatever the filter says`() =
+        withDirectory { directory ->
+            directory.write("only.txt", "content")
+            val parts = directory.resolve("only.txt").framedFileParts { false }.toList()
+            assertEquals(2, parts.size)
+            assertEquals(0, parts[0].size)
+            assertContentEquals(bytes("content"), parts[1])
+        }
 
     @Test
-    fun `the filter selects the files of a directory`() = withDirectory { directory ->
-        directory.write("keep.php", "k")
-        directory.write("skip.txt", "s")
-        val parts = directory.framedFileParts { it.extension == "php" }.toList()
-        assertEquals(listOf("keep.php", "k"), parts.map { String(it, Charsets.UTF_8) })
-    }
+    fun `the filter selects the files of a directory`() =
+        withDirectory { directory ->
+            directory.write("keep.php", "k")
+            directory.write("skip.txt", "s")
+            val parts = directory.framedFileParts { it.extension == "php" }.toList()
+            assertEquals(listOf("keep.php", "k"), parts.map { String(it, Charsets.UTF_8) })
+        }
 
     @Test
-    fun `a path that is neither a directory nor a file fails`() = withDirectory { directory ->
-        assertFailsWith<IllegalArgumentException> { directory.resolve("missing").framedFileParts() }
-    }
+    fun `a path that is neither a directory nor a file fails`() =
+        withDirectory { directory ->
+            assertFailsWith<IllegalArgumentException> { directory.resolve("missing").framedFileParts() }
+        }
 }

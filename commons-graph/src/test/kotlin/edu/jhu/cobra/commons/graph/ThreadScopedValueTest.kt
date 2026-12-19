@@ -14,7 +14,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 internal class ThreadScopedValueTest {
-
     private val scope = ThreadScopedValue("outside")
 
     @Test
@@ -30,11 +29,12 @@ internal class ThreadScopedValueTest {
     @Test
     fun `a nested action restores the enclosing value`() {
         val seen = mutableListOf<String>()
-        val result = scope.within("outer") {
-            scope.within("inner") { seen += scope.current }
-            seen += scope.current
-            42
-        }
+        val result =
+            scope.within("outer") {
+                scope.within("inner") { seen += scope.current }
+                seen += scope.current
+                42
+            }
         seen += scope.current
         assertEquals(listOf("inner", "outer", "outside"), seen)
         assertEquals(42, result)

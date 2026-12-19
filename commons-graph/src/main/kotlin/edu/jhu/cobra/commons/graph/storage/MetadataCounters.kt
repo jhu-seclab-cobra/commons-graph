@@ -24,7 +24,10 @@ public class MetadataCounters(
     rootName: String,
     private val scopeName: (root: String, scope: String) -> String,
 ) {
-    private class Counter(val metaKey: String, var count: Long)
+    private class Counter(
+        val metaKey: String,
+        var count: Long,
+    )
 
     private val root = openCounter(rootName)
     private val scopes = HashMap<String, Counter>()
@@ -39,11 +42,12 @@ public class MetadataCounters(
      */
     public fun next(scope: String? = null): Long =
         storage.criticalSection {
-            val counter = if (scope == null) {
-                root
-            } else {
-                scopes.getOrPut(scope) { openCounter(scopeName(root.metaKey, scope)) }
-            }
+            val counter =
+                if (scope == null) {
+                    root
+                } else {
+                    scopes.getOrPut(scope) { openCounter(scopeName(root.metaKey, scope)) }
+                }
             savedCounts?.putIfAbsent(counter, counter.count)
             counter.count = Math.incrementExact(counter.count)
             storage.setMeta(counter.metaKey, counter.count.intVal)
@@ -70,8 +74,7 @@ public class MetadataCounters(
             }
         }
 
-    private fun openCounter(metaKey: String) =
-        Counter(metaKey, storage.getMeta(metaKey)?.let(::countOf) ?: 0L)
+    private fun openCounter(metaKey: String) = Counter(metaKey, storage.getMeta(metaKey)?.let(::countOf) ?: 0L)
 
     public companion object {
         /**
@@ -100,7 +103,9 @@ public class MetadataCounters(
             return if (storedCount != null && (largestCount == null || storedCount > largestCount)) base else largest
         }
 
-        private fun countOf(value: IValue): Long =
-            requireNotNull((value as? IntVal)?.core) { "count is not an integer: $value" }
+        private fun countOf(value: IValue): Long {
+            val count = (value as? IntVal)?.core
+            return requireNotNull(count) { "count is not an integer: $value" }
+        }
     }
 }

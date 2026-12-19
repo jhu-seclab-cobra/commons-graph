@@ -22,13 +22,14 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 internal class MetadataCountersTest {
-
     private val storage = NativeStorageImpl()
 
     private fun counters() = MetadataCounters(storage, "root") { root, scope -> "$root:$scope" }
 
-    private fun merge(base: IValue?, vararg written: IValue?) =
-        MetadataCounters.LARGEST_COUNT.merge(base, written.map<IValue?, PropertyChange> { WriterChange(null, it) })
+    private fun merge(
+        base: IValue?,
+        vararg written: IValue?,
+    ) = MetadataCounters.LARGEST_COUNT.merge(base, written.map<IValue?, PropertyChange> { WriterChange(null, it) })
 
     @Test
     fun `the root counter and a scope counter number from 1 and store an IntVal`() {
