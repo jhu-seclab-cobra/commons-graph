@@ -112,6 +112,12 @@
 | [spec-ranked-selection.md](spec-ranked-selection.md) | Ranked selection steps and invariants |
 | [design-supplied-edge-walk.md](design-supplied-edge-walk.md) | Lazy tag-filtered supplied edge walk with deferred contents reads |
 | [spec-supplied-edge-walk.md](spec-supplied-edge-walk.md) | Supplied edge walk steps, order invariants and bounds |
+| [design-counted-pair-field.md](design-counted-pair-field.md) | Counted pair field over stored trees |
+| [spec-counted-pair-field.md](spec-counted-pair-field.md) | Counted pair prepend, encode, decode and reference steps |
+| [design-cell-address.md](design-cell-address.md) | Cell coordinates of length-prefixed cell names |
+| [spec-cell-address.md](spec-cell-address.md) | Cell name encode and decode steps and invariants |
+| [design-cell-selection.md](design-cell-selection.md) | Cell selection over one indexed family |
+| [spec-cell-selection.md](spec-cell-selection.md) | Cell select, row, collect and complete steps |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
