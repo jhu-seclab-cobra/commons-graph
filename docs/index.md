@@ -110,6 +110,8 @@
 | [spec-parent-chain.md](spec-parent-chain.md) | Parent search and parent walk steps and bounds |
 | [design-ranked-selection.md](design-ranked-selection.md) | Selection of the least-ranked record and ranked rows |
 | [spec-ranked-selection.md](spec-ranked-selection.md) | Ranked selection steps and invariants |
+| [design-supplied-edge-walk.md](design-supplied-edge-walk.md) | Lazy tag-filtered supplied edge walk with deferred contents reads |
+| [spec-supplied-edge-walk.md](spec-supplied-edge-walk.md) | Supplied edge walk steps, order invariants and bounds |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
