@@ -49,6 +49,8 @@
 | [spec-algorithm-component-order.md](spec-algorithm-component-order.md) | Component order steps and bounds |
 | [spec-loop-record.md](spec-loop-record.md) | Encode, decode and node mapping steps and bounds |
 | [spec-export-records.md](spec-export-records.md) | Edge, label order, property and escape steps and bounds |
+| [design-label-history.md](design-label-history.md) | Counted label history, collapse log and origin reads |
+| [spec-label-history.md](spec-label-history.md) | Counted label history reach, visibility, write, remove and heal steps |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
