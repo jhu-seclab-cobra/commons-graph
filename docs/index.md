@@ -62,6 +62,14 @@
 | [design-metadata-counters.md](design-metadata-counters.md) | Metadata counters with a largest-count law |
 | [spec-metadata-counters.md](spec-metadata-counters.md) | Counter read, raise and merge steps |
 | [design-thread-scoped-value.md](design-thread-scoped-value.md) | Value scoped to the calling thread |
+| [design-algorithm-loopless-paths.md](design-algorithm-loopless-paths.md) | Loopless path search over indexed adjacency |
+| [spec-algorithm-loopless-paths.md](spec-algorithm-loopless-paths.md) | Loopless path search steps and bounds |
+| [design-algorithm-walk.md](design-algorithm-walk.md) | Breadth-first walk and filtered reachability over caller adjacency |
+| [spec-algorithm-walk.md](spec-algorithm-walk.md) | Walk and reachability steps and bounds |
+| [design-algorithm-slot-walk.md](design-algorithm-slot-walk.md) | Walk over the pairs of a value and a slot |
+| [spec-algorithm-slot-walk.md](spec-algorithm-slot-walk.md) | Slot walk offer, advance and drain steps and bounds |
+| [design-algorithm-root-paths.md](design-algorithm-root-paths.md) | Enumeration of the paths from a start to its roots |
+| [spec-algorithm-root-paths.md](spec-algorithm-root-paths.md) | Root path enumeration steps and bounds |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
