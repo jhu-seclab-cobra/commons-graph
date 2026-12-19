@@ -126,6 +126,7 @@
 | [spec-closures.md](spec-closures.md) | Closure, member leaf walk and backward search steps, invariants and bounds |
 | [design-layer-precedence.md](design-layer-precedence.md) | Open regions of a traversal, edge selection by layer and context ranks |
 | [spec-layer-precedence.md](spec-layer-precedence.md) | Open region coverage, layer selection and context rank steps and invariants |
+| [design-algorithm-component-classification.md](design-algorithm-component-classification.md) | Component classification over an unclassified predecessor closure |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
