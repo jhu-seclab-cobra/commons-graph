@@ -96,6 +96,14 @@
 | [spec-observed-images.md](spec-observed-images.md) | Observed read and image capture steps and invariants |
 | [design-node-interning.md](design-node-interning.md) | Lookup or creation of a node under a stable key |
 | [spec-node-interning.md](spec-node-interning.md) | Node interning steps and invariants |
+| [design-algorithm-control-dependence.md](design-algorithm-control-dependence.md) | Control dependence pairs of a flow graph with one exit |
+| [spec-algorithm-control-dependence.md](spec-algorithm-control-dependence.md) | Control dependence steps and bounds |
+| [design-algorithm-parallel-targets.md](design-algorithm-parallel-targets.md) | Parallel target grouping, position order and shared target search |
+| [spec-algorithm-parallel-targets.md](spec-algorithm-parallel-targets.md) | Position order, parallel targets and shared search steps and bounds |
+| [design-typed-edge-payloads.md](design-typed-edge-payloads.md) | Typed edge lookup or insertion, with and without a payload |
+| [spec-typed-edge-payloads.md](spec-typed-edge-payloads.md) | Typed edge insertion steps and invariants |
+| [design-edge-type-property.md](design-edge-type-property.md) | Assignment of the type property of an edge |
+| [spec-edge-type-property.md](spec-edge-type-property.md) | Edge type assignment steps and invariants |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
