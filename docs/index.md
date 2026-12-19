@@ -131,6 +131,10 @@
 | [spec-indexed-prepend.md](spec-indexed-prepend.md) | Indexed prepend steps, invariants and failure on a missing value |
 | [design-cell-publication.md](design-cell-publication.md) | A changed cell written with its anchor and its root recorded |
 | [spec-cell-publication.md](spec-cell-publication.md) | Cell publication steps, write count and callback order |
+| [design-anchored-id-list.md](design-anchored-id-list.md) | A nonempty ordered list of node IDs and one anchor node ID stored as one value |
+| [spec-anchored-id-list.md](spec-anchored-id-list.md) | Anchored ID list encoding, decoding and malformed input |
+| [design-algorithm-keyed-lookup.md](design-algorithm-keyed-lookup.md) | A per-key lookup served by a direct read or by one scan indexed by key |
+| [spec-algorithm-keyed-lookup.md](spec-algorithm-keyed-lookup.md) | Keyed lookup steps, scan count and bounds |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
