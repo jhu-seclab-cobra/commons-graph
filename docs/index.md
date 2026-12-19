@@ -5,6 +5,7 @@
 | [concept.md](concept.md) | Scope, concept roles, scenarios and rationale |
 | [model.md](model.md) | Identity, lifecycle, visibility and merge laws |
 | [design-algorithm.md](design-algorithm.md) | Graph algorithm functions and callers |
+| [design-algorithm-neighbor-grouping.md](design-algorithm-neighbor-grouping.md) | Distinct neighbors of each source and distinct neighbor pairs |
 | [design-algorithm-object-walk.md](design-algorithm-object-walk.md) | Identity walk that collects identifiers |
 | [design-algorithm-reverse-propagation.md](design-algorithm-reverse-propagation.md) | Reverse propagation of declarations to roots |
 | [design-reverse-incidence.md](design-reverse-incidence.md) | Reverse incidence index types and operations |
@@ -27,6 +28,7 @@
 | [design-gaps-label.md](design-gaps-label.md) | Label Open Gaps |
 | [design-gaps-storage.md](design-gaps-storage.md) | Storage Open Gaps |
 | [spec-algorithm.md](spec-algorithm.md) | Components and immediate dominators |
+| [spec-algorithm-neighbor-grouping.md](spec-algorithm-neighbor-grouping.md) | Neighbor grouping steps and bounds |
 | [spec-algorithm-object-walk.md](spec-algorithm-object-walk.md) | Object walk steps and bounds |
 | [spec-algorithm-reverse-propagation.md](spec-algorithm-reverse-propagation.md) | Reverse propagation steps and bounds |
 | [spec-reverse-incidence.md](spec-reverse-incidence.md) | Record, drop and mark steps and bounds |
