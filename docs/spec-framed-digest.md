@@ -55,3 +55,63 @@ The listing is finite and each step consumes one file.
 ### Complexity
 
 O(F log F) time for the sort of F file paths and O(B) for the B bytes read; O(F) space for the listing and the largest file.
+
+## Framed digest of text parts
+
+### Problem
+
+Given a sequence of text parts (or an iterable of text parts to sort first) and a byte count n from 1 to 32, return the framed SHA-256 hex text so that order-sensitive sequences keep their order and unordered collections depend only on their multiset of strings.
+
+### Steps
+
+1. For `framedTextDigestHex(parts: Sequence<String>, byteCount: Int)`, encode each text part with `encodeGeneralizedUtf8` as the sequence is consumed and feed it to `framedDigestHex(Sequence<ByteArray>, Int)`.
+2. For `framedSortedDigestHex(parts: Iterable<String>, byteCount: Int)`, sort `parts` in natural text order into one list and pass `sorted.asSequence()` to `framedTextDigestHex(Sequence<String>, Int)`.
+
+### Invariants
+
+- Generalized UTF-8 is injective on Kotlin strings, including unpaired surrogates, so two distinct string lists produce distinct byte parts.
+- `framedSortedDigestHex` produces the same digest for any permutation of the same list of strings.
+
+### Complexity
+
+`framedTextDigestHex` runs in O(S) time and O(1) extra space besides the part being encoded; `framedSortedDigestHex` adds O(K log K) time and O(K) space for sorting K strings.
+
+## Keyed decimal-framed bytes
+
+### Problem
+
+Given `(key, bytes)` pairs, produce one byte array where duplicate keys resolve deterministically, entries appear in key order, and each payload is prefixed by its ASCII decimal byte length and a colon.
+
+### Steps
+
+1. Keep the first entry for each distinct key (`distinctBy { it.first }`) and sort the kept entries by key in natural text order (`sortedBy { it.first }`).
+2. Return an empty byte array if no entry is present.
+3. For each kept `(key, bytes)` in order, write the ASCII decimal representation of `bytes.size`, the byte `:` (`0x3A`), and `bytes` into one buffer.
+
+### Invariants
+
+- Keeping the first entry per key and sorting by key makes the output independent of duplicate order after the first occurrence and independent of input order for distinct keys.
+- Each length prefix delimits its payload byte sequence unambiguously within the concatenated buffer.
+
+### Complexity
+
+O(K log K) time for K entries plus O(B) time and space for B total kept payload bytes.
+
+## Code-unit bytes
+
+### Problem
+
+Given a text, produce its raw UTF-16 code units in big-endian byte order without replacing unpaired surrogates.
+
+### Steps
+
+1. Reject `length > Int.MAX_VALUE / Char.SIZE_BYTES` before allocating.
+2. Allocate one byte array of `2 * length` bytes and write each 16-bit code unit, high byte first.
+
+### Invariants
+
+- Distinct Kotlin strings of length within the bound map injectively to distinct byte arrays, preserving every unpaired surrogate unit.
+
+### Complexity
+
+O(L) time and space for a text of L UTF-16 code units, with one allocation.

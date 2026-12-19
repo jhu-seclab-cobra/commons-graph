@@ -9,6 +9,14 @@
  * - `a regular file gives the empty relative path whatever the filter says` -- single file
  * - `the filter selects the files of a directory` -- rejected files give no part
  * - `a path that is neither a directory nor a file fails` -- missing path
+ * - `sorted text digest is independent of input order` -- golden value for sorted list
+ * - `sorted text digest accepts an empty list` -- golden value for empty list
+ * - `keyed bytes keep the first entry per key` -- duplicate key keeps first bytes
+ * - `keyed bytes order entries by key` -- sorted key order with ASCII decimal count
+ * - `keyed bytes frame an empty entry with zero count` -- empty payload and empty input
+ * - `code unit bytes keep surrogate pairs and unpaired surrogates` -- UTF-16BE bytes
+ * - `code unit bytes reject a text over the allocation bound` -- length exceeding bound fails
+ * - `text sequence digest depends on part order` -- ordered ID sequence golden values
  */
 package edu.jhu.cobra.commons.graph
 
@@ -116,4 +124,69 @@ internal class FramedDigestTest {
         withDirectory { directory ->
             assertFailsWith<IllegalArgumentException> { directory.resolve("missing").framedFileParts() }
         }
+
+    @Test
+    fun `sorted text digest is independent of input order`() {
+        val expected = "db0a8b920d42f074b0a75e382383d31f"
+        assertEquals(expected, framedSortedDigestHex(listOf("b", "a", "c"), 16))
+        assertEquals(expected, framedSortedDigestHex(listOf("c", "b", "a"), 16))
+    }
+
+    @Test
+    fun `sorted text digest accepts an empty list`() {
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb924", framedSortedDigestHex(emptyList(), 16))
+    }
+
+    @Test
+    fun `keyed bytes keep the first entry per key`() {
+        val actual = framedKeyedBytes(listOf("k" to byteArrayOf(1, 2), "k" to byteArrayOf(3, 4)))
+        assertEquals("323a0102", hex(actual))
+    }
+
+    @Test
+    fun `keyed bytes order entries by key`() {
+        val actual = framedKeyedBytes(listOf("b" to bytes("bb"), "a" to bytes("aaa")))
+        assertEquals("333a616161323a6262", hex(actual))
+    }
+
+    @Test
+    fun `keyed bytes frame an empty entry with zero count`() {
+        val actual = framedKeyedBytes(listOf("empty" to ByteArray(0), "x" to byteArrayOf(0x0A)))
+        assertEquals("303a313a0a", hex(actual))
+        assertEquals(0, framedKeyedBytes(emptyList()).size)
+    }
+
+    @Test
+    fun `code unit bytes keep surrogate pairs and unpaired surrogates`() {
+        val actual = "a\uD83D\uDE00\uD83D\uDCFF".codeUnitBytes()
+        assertEquals("0061d83dde00d83ddcff", hex(actual))
+    }
+
+    @Test
+    fun `code unit bytes reject a text over the allocation bound`() {
+        val oversized =
+            object : CharSequence {
+                override val length: Int = Int.MAX_VALUE / Char.SIZE_BYTES + 1
+
+                override fun get(index: Int): Char = 'a'
+
+                override fun subSequence(
+                    startIndex: Int,
+                    endIndex: Int,
+                ): CharSequence = this
+            }
+        assertFailsWith<IllegalArgumentException> { oversized.toCodeUnitBytes() }
+    }
+
+    @Test
+    fun `text sequence digest depends on part order`() {
+        assertEquals(
+            "998a17b223aa099d87f39dfce06636cb",
+            framedTextDigestHex(sequenceOf("src", "sink", "n1", "n2"), 16),
+        )
+        assertEquals(
+            "961239a7614ca24591a8812b78e98052",
+            framedTextDigestHex(sequenceOf("src", "sink", "n2", "n1"), 16),
+        )
+    }
 }
