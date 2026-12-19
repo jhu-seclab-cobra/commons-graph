@@ -122,6 +122,10 @@
 | [spec-typed-edge-check.md](spec-typed-edge-check.md) | Existing typed edge validation steps and invariants |
 | [design-ordered-children.md](design-ordered-children.md) | Ordered child endpoint reads by caller ordinal, with and without ordinals |
 | [spec-ordered-children.md](spec-ordered-children.md) | Ordered child selection, stable sort and resolution steps and bounds |
+| [design-closures.md](design-closures.md) | Closure over a neighbor function, member leaf walk and memoized backward search |
+| [spec-closures.md](spec-closures.md) | Closure, member leaf walk and backward search steps, invariants and bounds |
+| [design-layer-precedence.md](design-layer-precedence.md) | Open regions of a traversal, edge selection by layer and context ranks |
+| [spec-layer-precedence.md](spec-layer-precedence.md) | Open region coverage, layer selection and context rank steps and invariants |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
