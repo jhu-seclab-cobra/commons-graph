@@ -28,3 +28,33 @@ One pass over the open regions; the test makes one pass over the visible regions
 ### Complexity
 
 Time O(R + A) for R open regions and A ancestors of the read label, then O(V × M) per key for V visible regions and M members; space O(V) for the test.
+
+## Choosing the edges of a key by layer
+
+### Problem
+
+The edges of one key hold labels in an active layer and a frozen layer. Given the labels to try, nearest first, choose the edges of the first label that selects any: the active layer wins, and the frozen layer counts only where the active layer wrote nothing. Start rule: every edge is a candidate.
+
+### Steps
+
+1. Without an edge, return no selection.
+2. Read the active labels of each edge once.
+3. For each label in order, take the edges whose active labels hold it. When there are any, return them in the active layer.
+4. Otherwise, take the context of the label. When it is the context of an active label of any edge, go on to the next label; the contexts of the active labels are read once, at the first label that reaches this step.
+5. Otherwise read the frozen labels of each edge, once at the first label that reaches this step, and take the edges whose frozen labels hold the label. When there are any, return them in the frozen layer.
+6. After the last label, return no selection.
+
+### Invariants
+
+- The first label that selects ends the walk, and for that label the active edges are chosen before the frozen edges.
+- A frozen label of a context that an active label wrote is never chosen.
+- The frozen layer is not read when a label selects in the active layer first, and each layer is read at most once per edge.
+- The chosen edges keep the order of `edges`; the layer is that of the labels that selected them.
+
+### Termination
+
+One pass over the labels; each step reads the edges once.
+
+### Complexity
+
+Time O(L × E) for L labels and E edges, plus one `active`, one `frozen` and one `contextOf` call per label of an edge; space O(E) for the labels of each layer and O(C) for the written contexts.
