@@ -70,6 +70,14 @@
 | [spec-algorithm-slot-walk.md](spec-algorithm-slot-walk.md) | Slot walk offer, advance and drain steps and bounds |
 | [design-algorithm-root-paths.md](design-algorithm-root-paths.md) | Enumeration of the paths from a start to its roots |
 | [spec-algorithm-root-paths.md](spec-algorithm-root-paths.md) | Root path enumeration steps and bounds |
+| [design-keyed-index.md](design-keyed-index.md) | Keyed index and slot cache that reuse entries of followed stored lists |
+| [spec-keyed-index.md](spec-keyed-index.md) | Keyed index and slot cache steps and invariants |
+| [design-captured-history.md](design-captured-history.md) | Single-label history and replay of a stored history by label |
+| [spec-captured-history.md](spec-captured-history.md) | Captured history replay steps and invariants |
+| [design-storage-buffer-scope.md](design-storage-buffer-scope.md) | Scoped write buffer execution and supplier observation |
+| [spec-storage-buffer-scope.md](spec-storage-buffer-scope.md) | Scoped write buffer and supplier observation steps and invariants |
+| [design-indexed-roots.md](design-indexed-roots.md) | Root numbers, root IDs and paths kept in storage metadata |
+| [spec-indexed-roots.md](spec-indexed-roots.md) | Indexed roots add and lookup steps and invariants |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
