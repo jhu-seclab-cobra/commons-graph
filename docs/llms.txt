@@ -20,6 +20,9 @@
 - [Algorithms](design-algorithm.md): Graph algorithm function contracts and caller examples.
 - [Object walk](design-algorithm-object-walk.md): Collect the identifiers of linked objects, each object once by identity.
 - [Reverse incidence index](design-reverse-incidence.md): Record the dependencies of a dependent and mark the dependents of a changed dependency.
+- [Reverse propagation](design-algorithm-reverse-propagation.md): `propagateToRoots` contract and caller example.
+- [Partition membership](design-partition-membership.md): Test whether a request belongs to a partition and order entries by partition.
+- [Revert-aware cache](design-storage-revert-cache.md): Keyed read cache kept only after completion, cleared on restart or revert.
 
 ## Storage API
 

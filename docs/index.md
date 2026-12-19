@@ -6,7 +6,10 @@
 | [model.md](model.md) | Identity, lifecycle, visibility and merge laws |
 | [design-algorithm.md](design-algorithm.md) | Graph algorithm functions and callers |
 | [design-algorithm-object-walk.md](design-algorithm-object-walk.md) | Identity walk that collects identifiers |
+| [design-algorithm-reverse-propagation.md](design-algorithm-reverse-propagation.md) | Reverse propagation of declarations to roots |
 | [design-reverse-incidence.md](design-reverse-incidence.md) | Reverse incidence index types and operations |
+| [design-partition-membership.md](design-partition-membership.md) | Partition membership of a request and entry order |
+| [design-storage-revert-cache.md](design-storage-revert-cache.md) | Revert-aware keyed result cache |
 | [design-entity.md](design-entity.md) | Bound entities and property delegates |
 | [design-exact-adjacency.md](design-exact-adjacency.md) | Exact adjacency projection and attachment |
 | [design-graph.md](design-graph.md) | Graph interfaces and pure merge declarations |
@@ -23,7 +26,10 @@
 | [design-gaps-storage.md](design-gaps-storage.md) | Storage Open Gaps |
 | [spec-algorithm.md](spec-algorithm.md) | Components and immediate dominators |
 | [spec-algorithm-object-walk.md](spec-algorithm-object-walk.md) | Object walk steps and bounds |
+| [spec-algorithm-reverse-propagation.md](spec-algorithm-reverse-propagation.md) | Reverse propagation steps and bounds |
 | [spec-reverse-incidence.md](spec-reverse-incidence.md) | Record, drop and mark steps and bounds |
+| [spec-partition-membership.md](spec-partition-membership.md) | Membership test and entry order steps |
+| [spec-storage-revert-cache.md](spec-storage-revert-cache.md) | Cached read: completion mark, restart and revert |
 | [spec-graph.md](spec-graph.md) | Edge lookup, traversal, visibility and graph ownership |
 | [spec-graph-merge.md](spec-graph-merge.md) | Label, owner, property and identity merge algorithms |
 | [spec-poset.md](spec-poset.md) | Label hierarchy ancestor queries |
