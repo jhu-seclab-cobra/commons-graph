@@ -4,7 +4,7 @@ Algorithm: [Buffer ownership specification](spec-buffer-ownership.md). Storage c
 
 ## Design Overview
 
-- **Types:** `BufferRuns<O, T>` and `BufferRun<O, T>` (`BufferRuns.kt`, `BufferRun.kt`) and the extension `InterpretationStorage.retireWithRoots` (`RetireWithRoots.kt`), in `edu.jhu.cobra.commons.graph.storage`.
+- **Types:** `BufferRuns<O, T>` and `BufferRun<O, T>` (`BufferRuns.kt`, `BufferRun.kt`), `PublicationGuard` (`PublicationGuard.kt`) and the extension `InterpretationStorage.retireWithRoots` (`RetireWithRoots.kt`), in `edu.jhu.cobra.commons.graph.storage`.
 - **Relationships:** `BufferRuns` opens every run with `InterpretationStorage.openBuffer()`, commits and discards through `WriteBuffer`, and retires through `retireWithRoots`, which calls `InterpretationStorage.retirementRoots` and `InterpretationStorage.retire` once each. It reads no property of any buffer or node.
 - **Abstract:** None. The owner handle type `O` and the tag type `T` are type parameters.
 - **Exceptions:** `BufferRuns` throws `IllegalStateException` only when a run is ended with none open. Every other exception comes from the body or from the storage and propagates unchanged.
@@ -34,6 +34,12 @@ The scope owns four pieces of state: the open run (the buffer that receives writ
 ### `InterpretationStorage.retireWithRoots(dropped, explicit, edges)`
 
 - Retires `dropped` with `retirementRoots(dropped, explicit, edges)` and returns the buffers of `dropped` the retirement did not release, in the order of `dropped`.
+
+### `PublicationGuard`
+
+- **`canDiscard`:** Whether the caller may discard the buffer that publishes; true until a publication starts. An `open` class: a caller's own session type extends it and reads or sets `canDiscard` directly.
+- **`publish(isUnapplied, publish)`:** `inline`. Sets `canDiscard` false, calls `publish`, and when `publish` throws `MergeConflictException` sets `canDiscard` to `isUnapplied()` and rethrows. Any other throw leaves `canDiscard` false and does not call `isUnapplied`. The caller decides what `isUnapplied` reads (spec: Publication Guard).
+- **Cost:** One assignment before the call, and one `isUnapplied` call per conflict.
 
 ## Caller Example
 

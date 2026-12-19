@@ -64,6 +64,31 @@ One `retirementRoots` call and one `retire` call; the result is a sub-list of `d
 
 O(d) beyond the two calls, for d buffers in `dropped`.
 
+## Publication Guard
+
+### Problem
+
+Tell a caller whether it may still discard the buffer whose writes it is publishing, when the publication does not complete.
+
+### Steps
+
+`publish(isUnapplied, publish)`:
+
+1. Set `canDiscard` to false.
+2. Call `publish`.
+3. When `publish` throws `MergeConflictException`: set `canDiscard` to `isUnapplied()` and rethrow.
+4. When `publish` throws anything else, rethrow; `canDiscard` stays false.
+
+### Invariants
+
+- `canDiscard` is false while `publish` runs, and after a normal return.
+- After a conflict `canDiscard` equals what `isUnapplied` returned: true only when the caller shows that no write of the publication reached the storage.
+- A caller that resets `canDiscard` to true does so by assignment, outside `publish`.
+
+### Complexity
+
+O(1) beyond `publish` and, on a conflict, one `isUnapplied` call.
+
 ## Side Run
 
 `openSide` opens a buffer and makes it the open run without recording it. `keepSide(tag)` commits it and appends a run with no owner and `tag`; `discardSide` discards it. `keep(buffer)` appends a run with no owner and no tag. `discardOpen` discards the open run if there is one. Each is O(1).
