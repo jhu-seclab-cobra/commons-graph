@@ -127,6 +127,10 @@
 | [design-layer-precedence.md](design-layer-precedence.md) | Open regions of a traversal, edge selection by layer and context ranks |
 | [spec-layer-precedence.md](spec-layer-precedence.md) | Open region coverage, layer selection and context rank steps and invariants |
 | [design-algorithm-component-classification.md](design-algorithm-component-classification.md) | Component classification over an unclassified predecessor closure |
+| [design-indexed-prepend.md](design-indexed-prepend.md) | One list entry written, then the stored value followed by an index |
+| [spec-indexed-prepend.md](spec-indexed-prepend.md) | Indexed prepend steps, invariants and failure on a missing value |
+| [design-cell-publication.md](design-cell-publication.md) | A changed cell written with its anchor and its root recorded |
+| [spec-cell-publication.md](spec-cell-publication.md) | Cell publication steps, write count and callback order |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
