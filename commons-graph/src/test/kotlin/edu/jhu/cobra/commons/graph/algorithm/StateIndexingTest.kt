@@ -1,4 +1,4 @@
-/**
+/*
  * Behavioral tests for the numbering of states reached through caller-supplied expansion.
  *
  * - `states are numbered in first-discovery order` -- the roots first, then each state's targets in emission order
@@ -13,14 +13,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 internal class StateIndexingTest {
-    private class Run(val next: Map<String, List<String>>) {
+    private class Run(
+        val next: Map<String, List<String>>,
+    ) {
         val expanded = mutableListOf<String>()
         var keyCalls = 0
 
         fun from(vararg roots: String): IndexedStateGraph<String, String> =
             indexStates<String, String, String>(
                 roots = roots.asList(),
-                keyOf = { keyCalls++; it },
+                keyOf = {
+                    keyCalls++
+                    it
+                },
                 expand = { state, emit ->
                     expanded += state
                     next[state].orEmpty().forEach { emit("to $it", it) }
@@ -35,15 +40,14 @@ internal class StateIndexingTest {
     fun `states are numbered in first-discovery order`() {
         val graph = Run(mapOf("a" to listOf("c", "b"), "b" to listOf("d"), "c" to listOf("d"))).from("a")
         assertEquals(listOf("a", "c", "b", "d"), graph.states)
-        assertEquals(
+        val expected =
             listOf(
                 listOf(Triple(0, "to c", 1), Triple(1, "to b", 2)),
                 listOf(Triple(0, "to d", 3)),
                 listOf(Triple(0, "to d", 3)),
                 emptyList(),
-            ),
-            graph.edges(),
-        )
+            )
+        assertEquals(expected, graph.edges())
     }
 
     @Test
@@ -63,11 +67,12 @@ internal class StateIndexingTest {
 
     @Test
     fun `states with equal keys are one state and the first stands`() {
-        val graph = indexStates<Pair<Int, String>, Int, Unit>(
-            roots = listOf(1 to "first", 1 to "second"),
-            keyOf = { it.first },
-            expand = { state, emit -> if (state.first == 1) emit(Unit, 2 to "x") },
-        )
+        val graph =
+            indexStates<Pair<Int, String>, Int, Unit>(
+                roots = listOf(1 to "first", 1 to "second"),
+                keyOf = { it.first },
+                expand = { state, emit -> if (state.first == 1) emit(Unit, 2 to "x") },
+            )
         assertEquals(listOf(1 to "first", 2 to "x"), graph.states)
         assertEquals(listOf(1), graph.out[0].map { it.target })
     }
