@@ -51,6 +51,17 @@
 | [spec-export-records.md](spec-export-records.md) | Edge, label order, property and escape steps and bounds |
 | [design-label-history.md](design-label-history.md) | Counted label history, collapse log and origin reads |
 | [spec-label-history.md](spec-label-history.md) | Counted label history reach, visibility, write, remove and heal steps |
+| [design-property-merge-operations.md](design-property-merge-operations.md) | Member merge and equal-result merge functions, options and callers |
+| [spec-property-merge-operations.md](spec-property-merge-operations.md) | Member merge and equal-result merge steps and bounds |
+| [design-adjacency-reads.md](design-adjacency-reads.md) | Directional edge read, endpoint snapshot and exact outgoing read |
+| [spec-adjacency-reads.md](spec-adjacency-reads.md) | Incident edge, endpoint and exact outgoing read steps and bounds |
+| [design-followed-steps.md](design-followed-steps.md) | Identity-following step log types, guarantees and cost |
+| [spec-followed-steps.md](spec-followed-steps.md) | Record and follow steps, invariants and bounds |
+| [design-framed-digest.md](design-framed-digest.md) | Framed digest of parts and the file parts of a path |
+| [spec-framed-digest.md](spec-framed-digest.md) | Framed digest steps and bounds |
+| [design-metadata-counters.md](design-metadata-counters.md) | Metadata counters with a largest-count law |
+| [spec-metadata-counters.md](spec-metadata-counters.md) | Counter read, raise and merge steps |
+| [design-thread-scoped-value.md](design-thread-scoped-value.md) | Value scoped to the calling thread |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
