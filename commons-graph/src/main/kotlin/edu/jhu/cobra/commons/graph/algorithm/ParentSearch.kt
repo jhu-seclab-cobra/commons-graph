@@ -38,16 +38,14 @@ public inline fun <N, K, A : Any> memoizedParentSearch(
     var current = start
     while (answer == null) {
         val key = keyOf(current)
-        val cached = cache[key]
-        if (cached != null) {
-            answer = cached
-        } else {
-            (walked ?: ArrayList<K>().also { walked = it }).add(key)
-            answer = decide(current)
-            if (answer == null) {
-                val next = parent(current)
-                if (next == null) answer = atEnd(current) else current = next
+        answer =
+            cache[key] ?: run {
+                (walked ?: ArrayList<K>().also { walked = it }).add(key)
+                decide(current)
             }
+        if (answer == null) {
+            val next = parent(current)
+            if (next == null) answer = atEnd(current) else current = next
         }
     }
     walked?.forEach { cache[it] = answer }

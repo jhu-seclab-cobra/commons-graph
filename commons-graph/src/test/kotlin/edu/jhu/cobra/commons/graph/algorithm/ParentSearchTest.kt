@@ -44,12 +44,8 @@ internal class ParentSearchTest {
         memoizedParentSearch(3, cache, { null }, up) { false }
         var steps = 0
 
-        val answer = memoizedParentSearch(
-            5,
-            cache,
-            { null },
-            { key -> steps++; up(key) },
-        ) { true }
+        val answer =
+            memoizedParentSearch(5, cache, { null }, { key -> up(key).also { steps++ } }) { true }
 
         assertEquals(false, answer)
         assertEquals(2, steps)
@@ -63,12 +59,16 @@ internal class ParentSearchTest {
         val decided = mutableListOf<Int>()
         val stepped = mutableListOf<Int>()
 
-        val answer = memoizedParentSearch(
-            4,
-            cache,
-            { key -> decided += key; null },
-            { key -> stepped += key; up(key) },
-        ) { "end" }
+        val answer =
+            memoizedParentSearch(
+                4,
+                cache,
+                { key ->
+                    decided += key
+                    null
+                },
+                { key -> up(key).also { stepped += key } },
+            ) { "end" }
 
         assertEquals("cached", answer)
         assertEquals(listOf(4, 3), decided)
@@ -82,7 +82,15 @@ internal class ParentSearchTest {
         var decisions = 0
         var steps = 0
 
-        memoizedParentSearch(4, cache, { decisions++; null }, { key -> steps++; up(key) }) { 7 }
+        memoizedParentSearch(
+            4,
+            cache,
+            {
+                decisions++
+                null
+            },
+            { key -> up(key).also { steps++ } },
+        ) { 7 }
 
         assertEquals(5, decisions)
         assertEquals(5, steps)
@@ -95,8 +103,8 @@ internal class ParentSearchTest {
         memoizedParentSearch(
             1,
             HashMap<Int, Int>(),
-            { key -> events += "decide $key"; if (key == 0) 9 else null },
-            { key -> events += "parent $key"; up(key) },
+            { key -> (if (key == 0) 9 else null).also { events += "decide $key" } },
+            { key -> up(key).also { events += "parent $key" } },
         ) { 0 }
 
         assertEquals(listOf("decide 1", "parent 1", "decide 0"), events)
@@ -107,7 +115,16 @@ internal class ParentSearchTest {
         val cache = hashMapOf(4 to "cached")
         var calls = 0
 
-        val answer = memoizedParentSearch(4, cache, { calls++; null }, { calls++; up(it) }) { "end" }
+        val answer =
+            memoizedParentSearch(
+                4,
+                cache,
+                {
+                    calls++
+                    null
+                },
+                { up(it).also { calls++ } },
+            ) { "end" }
 
         assertEquals("cached", answer)
         assertEquals(0, calls)

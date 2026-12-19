@@ -42,7 +42,7 @@ internal class ParentChainTest {
     fun `the first accepted item ends the walk and later parents are not read`() {
         val read = mutableListOf<Int>()
 
-        val found = firstOnChain(3, { key -> read += key; up(key) }) { it == 2 }
+        val found = firstOnChain(3, { key -> up(key).also { read += key } }) { it == 2 }
 
         assertEquals(2, found)
         assertEquals(listOf(3), read)
@@ -52,7 +52,11 @@ internal class ParentChainTest {
     fun `no accepted item gives null after the whole chain`() {
         val tested = mutableListOf<Int>()
 
-        val found = firstOnChain(3, up) { key -> tested += key; false }
+        val found =
+            firstOnChain(3, up) { key ->
+                tested += key
+                false
+            }
 
         assertNull(found)
         assertEquals(listOf(3, 2, 1, 0), tested)
@@ -62,7 +66,7 @@ internal class ParentChainTest {
     fun `the count stops before the boundary item and reads no parent of it`() {
         val read = mutableListOf<Int>()
 
-        val count = countOnChain(3, { key -> read += key; up(key) }) { it == 1 }
+        val count = countOnChain(3, { key -> up(key).also { read += key } }) { it == 1 }
 
         assertEquals(2, count)
         assertEquals(listOf(3, 2), read)
