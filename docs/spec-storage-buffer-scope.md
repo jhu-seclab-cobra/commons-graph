@@ -1,6 +1,6 @@
-# Write Buffer Scope Specification
+# Write Buffer Scope and Supplier Observation Specification
 
-Declarations: [Write buffer scope design](design-storage-buffer-scope.md).
+Declarations: [Buffer scope and supplier observation design](design-storage-buffer-scope.md).
 
 ## Scoped Buffer Execution
 
@@ -40,3 +40,32 @@ O(1) stack and allocation overhead beyond the single `WriteBuffer` from `openBuf
 - If `completed(result)` throws, `commit()` is not called and `finally` discards the buffer once.
 - If `buffer.commit()` throws before transitioning the buffer out of `WriteBuffer.State.OPEN`, `finally` discards the buffer once and propagates the exception.
 - If `buffer.discard()` throws, `finally` does not invoke `discard()` a second time because `discard()` is called only in `finally`.
+
+## Supplier Observation
+
+### Problem
+
+Given a `Supplied<T>` holding a read `value` and its contributing `suppliers: Set<WriteBuffer>`, pass `suppliers` to `observe` and return `value` without altering buffer state or allocating.
+
+### Precondition
+
+None beyond a valid `Supplied<T>` instance.
+
+### Steps
+
+1. Call `observe(suppliers)`.
+2. Return `value`.
+
+### Invariants
+
+- `observe` receives the exact `suppliers` reference of the receiver once.
+- `value` is returned unchanged.
+- No buffer is opened, committed, held, published, or discarded by `observed`.
+
+### Termination
+
+One call to `observe` and one return.
+
+### Complexity
+
+O(1) time beyond `observe`; zero allocations.
