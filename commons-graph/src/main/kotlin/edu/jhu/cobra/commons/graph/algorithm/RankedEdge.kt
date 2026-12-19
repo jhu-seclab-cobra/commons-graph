@@ -13,4 +13,8 @@ public typealias RankedPath<P> = List<RankedEdge<P>>
  * @property payload The value the caller attaches to the edge.
  * @property target The index of the node the edge enters.
  */
-public class RankedEdge<out P>(public val rank: Int, public val payload: P, public val target: Int)
+public class RankedEdge<out P>(
+    public val rank: Int,
+    public val payload: P,
+    public val target: Int,
+)

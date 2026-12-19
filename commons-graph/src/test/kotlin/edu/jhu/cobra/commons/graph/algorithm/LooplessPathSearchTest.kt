@@ -1,3 +1,10 @@
+package edu.jhu.cobra.commons.graph.algorithm
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotSame
+import kotlin.test.assertTrue
+
 /**
  * Behavioral tests for the loopless path search over indexed adjacency.
  *
@@ -10,17 +17,12 @@
  * - `a target no path reaches gives no path and no set` -- empty result after the initial spur search
  * - `the callback runs once per spur search` -- the initial search, the branching set and one following set
  */
-package edu.jhu.cobra.commons.graph.algorithm
-
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotSame
-import kotlin.test.assertTrue
-
 internal class LooplessPathSearchTest {
-
-    // The out-edges of each node are numbered in the order given; the payload is "from-to" plus the position.
-    private class Indexed(size: Int, vararg edges: Pair<Int, Int>) {
+    // The out-edges of each node are numbered in the order given; the payload is "from-to".
+    private class Indexed(
+        size: Int,
+        vararg edges: Pair<Int, Int>,
+    ) {
         val out: List<List<RankedEdge<String>>>
         val sources: List<List<Int>>
 
