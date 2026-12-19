@@ -161,6 +161,12 @@
 | [spec-source-key-index.md](spec-source-key-index.md) | The build of the map from each eligible record key to the insertion-ordered set of its sources |
 | [design-last-pair-cache.md](design-last-pair-cache.md) | `LastPairCache`: a cache of values by key pair |
 | [spec-last-pair-cache.md](spec-last-pair-cache.md) | The last-pair fast path in front of the shared nested map |
+| [design-edge-removal.md](design-edge-removal.md) | `removeEdges`: the function that removes the accepted Edges of one sequence |
+| [spec-edge-removal.md](spec-edge-removal.md) | Removal of the Edges a test accepts from a snapshot of the accepted Edges |
+| [design-wrapped-graph-reads.md](design-wrapped-graph-reads.md) | `WrappedGraphReads`: the structural reads of a graph with wrapped entities |
+| [spec-wrapped-graph-reads.md](spec-wrapped-graph-reads.md) | Reads whose returned entities and predicate inputs are wrappers, never entities of the graph |
+| [design-exact-attachment.md](design-exact-attachment.md) | `supportsExactAttachment` and `attachExactOrNull`: extensions of `IStorage` |
+| [spec-exact-attachment.md](spec-exact-attachment.md) | Attachment of a child under an exact key when the storage supports it |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
