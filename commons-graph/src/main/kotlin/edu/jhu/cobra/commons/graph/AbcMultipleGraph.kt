@@ -168,7 +168,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
                 require(entry.storageId == row) { "Node $id is not registered at row $row" }
                 return@criticalSection cache.node(entry)
             }
-            require(storage.containsNode(row) && storage.lookupNodeId(row) == id) {
+            require(storage.hasNodeAt(row) { id }) {
                 "Node $id does not exist at row $row"
             }
             newNodeObj().also { it.bind(storage, row, id) }

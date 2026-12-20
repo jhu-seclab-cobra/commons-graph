@@ -1,6 +1,12 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.StorageDelegate
+
+// Read the expected ID only after the row exists and its stored ID has been read.
+@PublishedApi
+internal inline fun IStorage.hasNodeAt(row: Int, id: () -> NodeID): Boolean =
+    containsNode(row) && lookupNodeId(row) == id()
 
 /**
  * Whether the row of [node] lies in this graph's storage and is held as the caller requires, and whether the row has
@@ -29,7 +35,6 @@ public inline fun AbcMultipleGraph<*, *>.holdsRow(
     val row = node.storageId
     val persisted =
         generateSequence(storage) { (it as? StorageDelegate)?.delegate }.any(node::doUseStorage) &&
-            storage.containsNode(row) &&
-            storage.lookupNodeId(row) == node.id
+            storage.hasNodeAt(row) { node.id }
     return persisted && (getNode(node.id)?.let { it.storageId == row } ?: !requireClaim) && roleMatches(row)
 }

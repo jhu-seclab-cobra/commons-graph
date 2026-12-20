@@ -1,7 +1,7 @@
 /**
  * Existing node identities are read without claiming their rows.
  * - `reading a foreign identity preserves graph membership and owners`: read only the persisted source row.
- * - `reading a registered identity reuses its wrapper`: the owning registry remains authoritative.
+ * - `reading a registered identity requires its row`: reuse the wrapper only at the registered row.
  * - `reading an identity rejects a different persisted id`: a supplied row cannot name another node.
  * - `reading an identity rejects a missing row`: an absent identity fails at acquisition.
  */
@@ -32,9 +32,12 @@ internal class NodeAcquisitionTest {
     }
 
     @Test
-    fun `reading a registered identity reuses its wrapper`() {
+    fun `reading a registered identity requires its row`() {
         val node = receiver.addNode("node")
         assertSame(node, receiver.readNode(identityOf(node)))
+        val other = source.addNode(node.id)
+        val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identityOf(other)) }
+        assertEquals("Node node is not registered at row ${other.storageId}", failure.message)
     }
 
     @Test
@@ -44,7 +47,8 @@ internal class NodeAcquisitionTest {
             override val id = "other"
             override val storageId = node.storageId
         }
-        assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
+        val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
+        assertEquals("Node other does not exist at row ${identity.storageId}", failure.message)
     }
 
     @Test
@@ -52,7 +56,8 @@ internal class NodeAcquisitionTest {
         val node = source.addNode("node")
         val identity = identityOf(node)
         source.delNode(node.id)
-        assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
+        val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
+        assertEquals("Node node does not exist at row ${identity.storageId}", failure.message)
     }
 
     private fun identityOf(node: AbcNode): NodeIdentity =
