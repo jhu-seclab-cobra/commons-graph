@@ -169,6 +169,12 @@
 | [spec-metadata-adoption.md](spec-metadata-adoption.md) | Adoption, refusal and rewriting a match |
 | [design-loop-record-operations.md](design-loop-record-operations.md) | Reading loop references and replacing back edges |
 | [spec-loop-record-operations.md](spec-loop-record-operations.md) | Listing references and replacing the back edges of a loop record |
+| [design-ranked-merge.md](design-ranked-merge.md) | Keeping the higher-ranked property value |
+| [spec-ranked-merge.md](spec-ranked-merge.md) | Property merge by rank |
+| [design-set-addition.md](design-set-addition.md) | Rechecking membership before a stored set grows |
+| [spec-set-addition.md](spec-set-addition.md) | Adding a member to a stored set |
+| [design-minimum-counts.md](design-minimum-counts.md) | Selecting the keys with the lowest count |
+| [spec-minimum-counts.md](spec-minimum-counts.md) | Minimum counts by key |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
