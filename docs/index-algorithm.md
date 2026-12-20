@@ -71,3 +71,7 @@
 | [spec-algorithm-postorder-walk.md](spec-algorithm-postorder-walk.md) | The lazy postorder walk that visits each key once |
 | [design-algorithm-backward-targets.md](design-algorithm-backward-targets.md) | `backwardTargets`: the types of the backward target test |
 | [spec-algorithm-backward-targets.md](spec-algorithm-backward-targets.md) | Which targets a later jump with the same key reaches |
+| [design-algorithm-terminal-answers.md](design-algorithm-terminal-answers.md) | `collectTerminalAnswers`: the types of the terminal answer collection |
+| [spec-algorithm-terminal-answers.md](spec-algorithm-terminal-answers.md) | The backward search that collects distinct terminal answers |
+| [design-algorithm-transparent-elements.md](design-algorithm-transparent-elements.md) | The types of the element expansion by key |
+| [spec-algorithm-transparent-elements.md](spec-algorithm-transparent-elements.md) | Replacement of transparent elements in first-occurrence order |
