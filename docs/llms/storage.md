@@ -144,7 +144,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - **`InterpretationStorage.withBuffer(completed: (R) -> Boolean, body: () -> R): R`** — Commit if `completed` accepts the result. Discard a still-open buffer on rejection or failure.
 - **`BufferRun<out O : Any, out T : Any>(buffer: WriteBuffer, owner: O?, tag: T?)`** — Read the buffer, its optional owner and its optional side tag.
 - **`BufferRuns<O : Any, T : Any>(storage: InterpretationStorage)`** — Use `startBody` to open a run and `endRun` to commit it. `nested` resumes the caller after a nested body. Inspect `runs` for [kept buffers](../design-buffer-ownership.md).
-- **`BufferRuns.openSide(): WriteBuffer`** — Follow with `keepSide(tag)` to commit or `discardSide()` to discard.
+- **`BufferRuns.keepSideIfSupplied(tag: (N) -> T, body: () -> N): N`** — Return the Node from `body` and keep its side buffer with `tag(node)` only if it supplied that Node. Call `discardOpen()` after a throw.
 - **`BufferRuns.keep(buffer: WriteBuffer): Unit`** — Include an untagged buffer in the kept list. Use `discardOpen()` for a [pending run](../spec-buffer-ownership.md).
 - **`PublicationGuard.publish(isUnapplied: () -> Boolean, publish: () -> Unit): Unit`** — Check `canDiscard` before discarding. `publish` disables discard and restores it on a merge conflict only when `isUnapplied()` returns `true`.
 - **`InterpretationStorage.retireWithRoots(dropped: List<WriteBuffer>, explicit: Collection<Int>, edges: Set<Int> = emptySet()): List<WriteBuffer>`** — Return the buffers from `dropped` that were retained, in input order.
