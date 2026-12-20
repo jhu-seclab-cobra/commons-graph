@@ -120,12 +120,21 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
     /**
      * Re-records the final labels of the edges [ids] that [resolve] maps to an edge of this graph. A graph
      * that implements this trait calls it from `onRestoredEdges`, so a storage revert that exposes an edge or
-     * its labels again leaves [labelIndex] complete.
+     * its labels again leaves [labelIndex] complete. When [storage] has an interpretation view, one
+     * restored-edge read scope covers all calls to [resolve] and the reads of the edges' indexed labels.
      */
     public fun restoreLabelIndex(
         ids: Set<Int>,
         resolve: (Int) -> E?,
-    ): Unit = storage.criticalSection { labelIndex.restoreEdges(ids, resolve) }
+    ): Unit =
+        storage.criticalSection {
+            val view = (storage as? edu.jhu.cobra.commons.graph.storage.ContentStorage)?.interpretation
+            if (view == null) {
+                labelIndex.restoreEdges(ids, resolve)
+            } else {
+                view.withRestoredEdges(ids) { labelIndex.restoreEdges(ids, resolve) }
+            }
+        }
 
     /** On every edge carrying [from] that satisfies [cond], replaces [from] by [to]. */
     public fun relabel(

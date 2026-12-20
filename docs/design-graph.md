@@ -105,7 +105,7 @@ The cache is created on the first graph operation, when `storage` is initialized
 
 The listener reconciles the cache: it evicts the removed node IDs from the `NodeID`↔`Int` index and the removed edge IDs from the wrapper cache, and for each restored node ID it applies the test `rebuild()` applies to a row (the owner set holds the graph's ID and the row has a node ID property), registering or evicting the node accordingly.
 
-After registry reconciliation it calls `onRestoredEdges(ids)` once with the restored edges and the edges incident to the newly registered nodes (`spec-storage.md` Revert). The default does nothing; a graph that derives state from edge properties overrides it, and `edgeByStorageId` resolves an ID only when both endpoints are registered and the edge passes the visibility declaration. A graph with `PosetTrait` overrides it as `restoreLabelIndex(ids, ::edgeByStorageId)`.
+After registry reconciliation it calls `onRestoredEdges(ids)` once with the restored edges and the edges incident to the newly registered nodes (`spec-storage.md` Revert). The default does nothing; a graph that derives state from edge properties overrides it, and `edgeByStorageId` resolves an ID only when both endpoints are registered and the edge passes the visibility declaration. A graph with `PosetTrait` overrides it as `restoreLabelIndex(ids, ::edgeByStorageId)`. When the storage has an interpretation view, `restoreLabelIndex` opens one restored-edge read scope for both ID resolution and label reads.
 
 **Edge isolation.** `edgeTagsOf(types, unset)` returns the names of the supplied enum entries except `unset`. A Graph whose Edge types use those tags can test membership in `isEdgeVisible`.
 
