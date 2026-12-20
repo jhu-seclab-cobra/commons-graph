@@ -175,6 +175,8 @@
 | [spec-set-addition.md](spec-set-addition.md) | Adding a member to a stored set |
 | [design-minimum-counts.md](design-minimum-counts.md) | Selecting the keys with the lowest count |
 | [spec-minimum-counts.md](spec-minimum-counts.md) | Minimum counts by key |
+| [design-label-lookups.md](design-label-lookups.md) | Resolving a label ID, a present parent and the first group in order |
+| [spec-label-lookups.md](spec-label-lookups.md) | Label ID, parent and ordered group lookups |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
