@@ -97,3 +97,5 @@
 | [spec-algorithm-reverse-postorder.md](spec-algorithm-reverse-postorder.md) | Reverse postorder |
 | [design-algorithm-state-walk.md](design-algorithm-state-walk.md) | Visiting states once per key in caller order |
 | [spec-algorithm-state-walk.md](spec-algorithm-state-walk.md) | Walking states by key |
+| [design-algorithm-acquisition-and-checks.md](design-algorithm-acquisition-and-checks.md) | Checking a child count, acquiring a value and finding an ancestor |
+| [spec-algorithm-acquisition-and-checks.md](spec-algorithm-acquisition-and-checks.md) | Minimum children, acquisition and ancestor search |
