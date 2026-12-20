@@ -91,3 +91,9 @@
 | [spec-algorithm-terminal-vertices.md](spec-algorithm-terminal-vertices.md) | Finding terminal vertices on demand |
 | [design-algorithm-visible-entries.md](design-algorithm-visible-entries.md) | Emitting the entries a walk can see |
 | [spec-algorithm-visible-entries.md](spec-algorithm-visible-entries.md) | Visible entries in breadth-first order |
+| [design-algorithm-reachable-groups.md](design-algorithm-reachable-groups.md) | Scanning groups until one fails or one is reached |
+| [spec-algorithm-reachable-groups.md](spec-algorithm-reachable-groups.md) | Scanning reachable groups |
+| [design-algorithm-reverse-postorder.md](design-algorithm-reverse-postorder.md) | Ordering reachable keys after their successors |
+| [spec-algorithm-reverse-postorder.md](spec-algorithm-reverse-postorder.md) | Reverse postorder |
+| [design-algorithm-state-walk.md](design-algorithm-state-walk.md) | Visiting states once per key in caller order |
+| [spec-algorithm-state-walk.md](spec-algorithm-state-walk.md) | Walking states by key |
