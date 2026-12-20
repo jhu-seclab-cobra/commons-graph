@@ -14,7 +14,7 @@ The library provides a common Graph and Storage contract across backends and run
 - **Connections:** Upstream services -> graph domain contract + Label hierarchy contract -> graph store contract -> backend implementations and Layered Storage composers.
 
 **Scope Boundaries**
-- **Owned:** Graph and Entity identity, typed Edges, adjacency and traversal, [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) and [counted label history](glossary/glossary-labels.md#counted-label-history), [Property merge](glossary/glossary-merge.md#property-merge), Layered Storage, [write buffers](design-storage-buffer-scope.md), metadata, [loop records](glossary/glossary-graph.md#loop-record) and import and export. The library also provides search, path enumeration, grouping and ordering over caller-defined keys and relations.
+- **Owned:** Graph and Entity identity, typed Edges, adjacency and traversal, [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) and [counted label history](glossary/glossary-labels.md#counted-label-history), [Property merge](glossary/glossary-merge.md#property-merge), Layered Storage, [write buffers](design-storage-buffer-scope.md), metadata, [loop records](glossary/glossary-graph.md#loop-record) and import and export. The library also provides search, path enumeration, [dependency tracking](design-reverse-incidence.md), [partition membership](design-partition-membership.md), grouping and ordering over caller-defined keys and relations.
 - **Not Owned:** Backend deployment, database administration, the meaning of application records and language-specific analysis policy. Callers supply the relations, keys, selection rules and publication policy.
 
 ## 2. Concepts

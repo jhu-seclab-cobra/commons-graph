@@ -1,6 +1,10 @@
 # Graph algorithms
 
-Terms: [graph algorithms](glossary/glossary-algorithm.md). Input and output types: [algorithm design](design-algorithm.md). These functions operate on finite directed adjacency maps; they require no Graph or Storage instance.
+The [algorithm design](design-algorithm.md) gives the input and output types for these [graph algorithms](glossary/glossary-algorithm.md) on finite directed adjacency maps.
+Neither search requires a Graph or Storage instance.
+The [component classification design](design-algorithm-component-classification.md) calls `tarjanScc` for the unclassified predecessor closure.
+[Control dependence](spec-algorithm-control-dependence.md) combines component and dominator searches.
+The [first marked walk](spec-algorithm-first-marked-walk.md) and [insertion propagation](spec-algorithm-insertion-propagation.md) operate on caller sequences.
 
 ## Strongly connected components
 

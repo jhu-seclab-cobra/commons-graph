@@ -3,6 +3,7 @@
 Types and functions: [design](design-typed-edges.md). The functions add and query Edges whose end Nodes and edge type
 the caller names. A Node type is the name that a caller's reader returns for the Node; an edge type is an
 `IEntity.Type` stored in a property of the Edge and as its tag.
+For an existing Edge, [`requireTypedEdge`](spec-typed-edge-check.md) checks its type and both endpoints against a `TypedEdgeKind` without writing.
 
 ## Insertion of a typed Edge with a payload
 

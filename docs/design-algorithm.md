@@ -13,7 +13,15 @@ They accept directed graphs as maps of nodes to their outgoing neighbours, witho
 labels or a storage backend. Their names and input types differ because `tarjanScc` accepts any key type,
 while `immediateDominators` uses the library's `NodeID`.
 
-Algorithm steps and bounds: [Graph algorithms](spec-algorithm.md).
+The [graph algorithm specification](spec-algorithm.md) gives the steps and bounds for both searches.
+The [component classification design](design-algorithm-component-classification.md) uses `tarjanScc` on unclassified predecessors.
+[Control dependence](design-algorithm-control-dependence.md) uses components and immediate dominators to relate decisions to their dependent nodes.
+
+For [adjacency by sites](design-algorithm-adjacency-by-sites.md), the caller supplies the sites of each vertex and the targets of each site.
+The [object walk](design-algorithm-object-walk.md) collects identifiers with `collectObjectIds` in one iterative, left-first traversal from the seeds.
+It visits each object once by reference identity. The caller supplies the successors and identifiers of each object.
+[Reverse propagation](design-algorithm-reverse-propagation.md) uses `propagateToRoots` to pass declarations to roots until a declaration with the same key blocks them.
+Two walks over caller sequences [keep the first incoming pair for each key](design-algorithm-first-marked-walk.md) and [propagate insertions to readers](design-algorithm-insertion-propagation.md).
 
 ## Class / Type Specifications
 

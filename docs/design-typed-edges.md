@@ -17,8 +17,8 @@
 The file lives in `edu.jhu.cobra.commons.graph` in the core `commons-graph` module, beside `AbcMultipleGraph`. A typed
 Node carries a type that the caller reads from it; a typed Edge carries an edge type in a property and in its
 [tag](glossary/glossary-graph.md#edge). The library names no type of any application: the caller supplies the expected
-types, the readers, the payload steps and the selection of Edges by [`Label`](glossary/glossary-labels.md#label). Steps
-and bounds: [Typed edges](spec-typed-edges.md).
+types, the readers, the payload steps and the selection of Edges by [`Label`](glossary/glossary-labels.md#label). See [typed Edge operations](spec-typed-edges.md) for steps and bounds.
+To validate an existing Edge and its endpoints against a `TypedEdgeKind` without writing, call [`requireTypedEdge`](design-typed-edge-check.md).
 
 ## Class / Type Specifications
 
