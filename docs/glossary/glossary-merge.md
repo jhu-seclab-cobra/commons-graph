@@ -5,7 +5,7 @@
 ### Property merge
 - **Definition:** The operation that computes one property value from its base value and each writer’s before-image and after-image, or rejects changes that conflict under the selected law.
 - **Example:** Base 1 and two changes from 1 to 2 under `EQUAL_OR_FAIL` → the merged value 2.
-- **Source:** `PropertyMerge.kt` `PropertyMergeLaw`; `docs/model.md` Merge Laws
+- **Source:** `PropertyMerge.kt` `PropertyMergeLaw`; `RankedMerge.kt` `rankedMergeLaw`; `docs/model.md` Merge Laws
 
 ### Member merge
 - **Definition:** The Property merge of a value that encodes a set of members: the base members plus every writer’s additions minus every writer’s removals, with key presence chosen by four options.

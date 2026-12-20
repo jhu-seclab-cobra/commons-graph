@@ -27,3 +27,15 @@ Labels: the markers that scope edge visibility, their two bounds, and the partia
 - **Definition:** The least upper bound of every Label hierarchy, above every other label: a query under it applies no label filter and sees every edge, labeled or not.
 - **Example:** `graph.getOutgoingEdges("a", Label.SUPREMUM)` → every outgoing edge of `a`.
 - **Source:** `poset/Label.kt` `Label` `SUPREMUM`; `poset/PosetTrait.kt` `PosetTrait` `getOutgoingEdges`
+
+## Label history
+
+### Label collapse log
+- **Definition:** A record of each label’s collapse parent and the parent’s collapse count at each collapse of the label.
+- **Example:** `a` first collapses into `p` after two collapses of `p` → `parent(a) = p` and `link(a, 0) = 2`.
+- **Source:** `poset/LabelCollapseLog.kt` `LabelCollapseLog`
+
+### Counted label history
+- **Definition:** A record of one fact’s labels and origins at their collapse counts and of the labels whose links to their parents no longer imply visibility.
+- **Example:** `a` recorded at count `0` with `link(a, 0) = 2` and its parent link intact → the history reaches its parent at count `2`.
+- **Source:** `poset/LabelHistory.kt` `LabelHistory`; `poset/LabelOwnEntry.kt` `LabelOwnEntry`; `poset/LabelOriginReads.kt` `LabelOriginReads`

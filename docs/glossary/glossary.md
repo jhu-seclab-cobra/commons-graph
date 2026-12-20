@@ -12,11 +12,11 @@ Literature citations resolve in `docs/references.bib`.
 
 | File | Concern |
 |------|---------|
-| [glossary-graph.md](glossary-graph.md) | Graph, Node, Edge, Entity and Storage |
+| [glossary-graph.md](glossary-graph.md) | Graph, Node, Edge, Entity, Storage and loop records |
 | [glossary-merge.md](glossary-merge.md) | Property merge, Member merge, Equal-result merge and Owner union |
 | [glossary-storage.md](glossary-storage.md) | Layers, Freeze, Tag group, read scopes and compressed sparse row |
-| [glossary-labels.md](glossary-labels.md) | Labels, their bounds and the Label hierarchy |
-| [glossary-algorithm.md](glossary-algorithm.md) | Graph search, components and dominators |
+| [glossary-labels.md](glossary-labels.md) | Label hierarchy, structural bounds, collapse log and counted label history |
+| [glossary-algorithm.md](glossary-algorithm.md) | Search, components, dominators, traversal order, paths and shared prefixes |
 
 ## Imported Terms
 

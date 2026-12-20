@@ -26,3 +26,20 @@
 - **Definition:** A directed property graph engine that manages vertex records, connection records, adjacency and typed properties through storage-local integer identifiers.
 - **Example:** A `NativeStorageImpl` containing two node rows and one edge row → the Storage behind a Graph.
 - **Source:** `storage/IStorage.kt` `IStorage`; `docs/design-storage.md` IStorage
+
+## Loop records
+
+### Back-edge value
+- **Definition:** The value of one binding on a return to a loop entry, paired with the source of the back edge and the label of that arrival.
+- **Example:** A return from `s` under label `l` with value `v` → `BackEdgeValue(s, l, v)`.
+- **Source:** `record/LoopRecord.kt` `BackEdgeValue`
+
+### Loop binding
+- **Definition:** A record that pairs a binding and its value node at loop entry with the ordered entry values and back-edge values of that binding.
+- **Example:** Binding `x` at node `p` with entry value `a` and no return yet → `LoopBinding(x, p, listOf(a), emptyList())`.
+- **Source:** `record/LoopRecord.kt` `LoopBinding`
+
+### Loop record
+- **Definition:** The ordered list of loop bindings for one loop entry.
+- **Example:** A loop entry with bindings `x` then `y` → a record with the row for `x` followed by the row for `y`.
+- **Source:** `record/LoopRecord.kt` `LoopRecord`; `record/LoopRecordCodec.kt` `LoopRecordCodec`
