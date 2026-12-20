@@ -111,3 +111,5 @@
 | [spec-algorithm-first-marked-walk.md](spec-algorithm-first-marked-walk.md) | Keeping the first marker for each key |
 | [design-algorithm-insertion-propagation.md](design-algorithm-insertion-propagation.md) | Passing each new insertion on to its readers |
 | [spec-algorithm-insertion-propagation.md](spec-algorithm-insertion-propagation.md) | Propagating an insertion to readers |
+| [design-algorithm-expansion-walks.md](design-algorithm-expansion-walks.md) | Distinct leaves, reached projections and tree validation |
+| [spec-algorithm-expansion-walks.md](spec-algorithm-expansion-walks.md) | Expansion order, early exits and bounds |
