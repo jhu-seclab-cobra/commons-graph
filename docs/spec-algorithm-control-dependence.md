@@ -11,7 +11,7 @@ requires no Graph or Storage instance.
 Given the successor lists of a flow graph in which every node is a key, an exit node, a projection of a node and a
 choice of one node of a component, return the pairs (decision, dependent): a node depends on a decision when it lies
 on the path of a target of the decision in the Dominator tree of the reverse graph, up to the Immediate dominator of
-the decision, and not on the path of every target. The definition follows Ferrante, Ottenstein and Warren (1987).
+the decision, and not on the path of every target. The definition follows [@ferrante_program_1987].
 
 ### Steps
 

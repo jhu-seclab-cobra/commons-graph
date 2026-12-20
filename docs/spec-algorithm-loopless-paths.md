@@ -23,7 +23,7 @@ the shortest member of a set that comes first in tie order, or none when the set
 
 Given a prefix and the edges excluded after it, return the set with its shortest member that comes first in tie
 order, or nothing when no member exists. The set is part of the loopless paths from the start to a target, in the
-method of Yen's k shortest loopless paths with the partition of Lawler's modification.
+method of the k shortest loopless paths [@yen_finding_1971] with the partition of [@lawler_procedure_1972].
 
 ### Steps
 
