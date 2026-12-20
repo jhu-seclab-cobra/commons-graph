@@ -113,3 +113,5 @@
 | [spec-algorithm-insertion-propagation.md](spec-algorithm-insertion-propagation.md) | Propagating an insertion to readers |
 | [design-algorithm-expansion-walks.md](design-algorithm-expansion-walks.md) | Distinct leaves, reached projections and tree validation |
 | [spec-algorithm-expansion-walks.md](spec-algorithm-expansion-walks.md) | Expansion order, early exits and bounds |
+| [design-algorithm-sibling-order.md](design-algorithm-sibling-order.md) | Parent paths and the first pair with unequal keys |
+| [spec-algorithm-sibling-order.md](spec-algorithm-sibling-order.md) | Path order, stopping conditions and read counts |
