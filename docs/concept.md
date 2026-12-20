@@ -6,7 +6,7 @@
 Graph applications need to run on different storage engines, but each engine exposes different access styles and data assumptions. The core problem is to keep application logic stable while storage, persistence mode, and performance strategy change over time. Label-based edge visibility requires a partial-order structure over labels that scales to hundreds of context paths.
 
 **System Role**
-This module is the stable graph domain boundary, translating domain-level graph operations into backend-specific storage behavior.
+The library provides a common Graph and Storage contract across backends and runs [graph algorithms](index-algorithm.md) over links supplied by the caller.
 
 **Data Flow**
 - **Inputs:** Domain operations using node identifiers and edge tuples, entity property reads and updates, traversal and neighborhood queries, Label hierarchy mutations, layer transition signals.
@@ -14,8 +14,8 @@ This module is the stable graph domain boundary, translating domain-level graph 
 - **Connections:** Upstream services -> graph domain contract + Label hierarchy contract -> graph store contract -> backend implementations and Layered Storage composers.
 
 **Scope Boundaries**
-- **Owned:** Graph domain vocabulary, entity identity model, graph and store contracts, Layered Storage composition, label partial-order framework, metadata contract, import/export contract.
-- **Not Owned:** Backend deployment, database lifecycle operations and language-specific analysis policy.
+- **Owned:** Graph and Entity identity, typed Edges, adjacency and traversal, [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) and [counted label history](glossary/glossary-labels.md#counted-label-history), [Property merge](glossary/glossary-merge.md#property-merge), Layered Storage, [write buffers](design-storage-buffer-scope.md), metadata, [loop records](glossary/glossary-graph.md#loop-record) and import and export. The library also provides search, path enumeration, grouping and ordering over caller-defined keys and relations.
+- **Not Owned:** Backend deployment, database administration, the meaning of application records and language-specific analysis policy. Callers supply the relations, keys, selection rules and publication policy.
 
 ## 2. Concepts
 
@@ -111,8 +111,8 @@ The Graph coordinates application identity and delegates data access to Storage;
 ### Label hierarchy queries
 
 - **DFS interval labeling**: O(1) query but correct only on trees — in a DAG a
-  label reachable through two parents receives one interval, so containment
-  tests against the other parent report false negatives.
+  label reachable through two parents receives one interval, so a query through
+  the other parent can miss that label.
 - **Per-query BFS**: correct, no invalidation state, but O(V + E) on the hot
   visibility-filtering path.
 - **Multi-interval labeling**: correct on DAGs, but interval-set size is
