@@ -183,6 +183,16 @@
 | [spec-grouped-edge-read.md](spec-grouped-edge-read.md) | The choice between an indexed Tag group read and a filtered full read |
 | [design-positioned-tag-codec.md](design-positioned-tag-codec.md) | `PositionedTagCodec`: the text codec of up to two `NodeID` endpoints |
 | [spec-positioned-tag-codec.md](spec-positioned-tag-codec.md) | Length-prefixed framing and the endpoint encoding |
+| [design-algorithm-prefix-tree.md](design-algorithm-prefix-tree.md) | `PrefixShape`, `PrefixTree`: the types of the shared-prefix tree |
+| [spec-algorithm-prefix-tree.md](spec-algorithm-prefix-tree.md) | Construction and reads of the shared-prefix tree |
+| [design-algorithm-relation-classes.md](design-algorithm-relation-classes.md) | `relationClasses`: the types of the grouping by a relation |
+| [spec-algorithm-relation-classes.md](spec-algorithm-relation-classes.md) | Grouping of items into the classes of a relation |
+| [design-algorithm-single-parent-chain.md](design-algorithm-single-parent-chain.md) | `SingleParentChain`: the types of the walk over single parents |
+| [spec-algorithm-single-parent-chain.md](spec-algorithm-single-parent-chain.md) | The walk over single parents and its end states |
+| [design-algorithm-backward-proof.md](design-algorithm-backward-proof.md) | `provesBackwardToGoal`: the types of the backward proof |
+| [spec-algorithm-backward-proof.md](spec-algorithm-backward-proof.md) | The backward proof that every path reaches a goal |
+| [design-algorithm-three-valued-reach.md](design-algorithm-three-valued-reach.md) | `reachesOrUnknown`: the types of three-valued reachability |
+| [spec-algorithm-three-valued-reach.md](spec-algorithm-three-valued-reach.md) | Reachability that answers yes, no or unknown |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
