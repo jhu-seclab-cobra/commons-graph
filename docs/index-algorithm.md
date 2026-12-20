@@ -75,3 +75,5 @@
 | [spec-algorithm-terminal-answers.md](spec-algorithm-terminal-answers.md) | The backward search that collects distinct terminal answers |
 | [design-algorithm-transparent-elements.md](design-algorithm-transparent-elements.md) | The types of the element expansion by key |
 | [spec-algorithm-transparent-elements.md](spec-algorithm-transparent-elements.md) | Replacement of transparent elements in first-occurrence order |
+| [design-algorithm-edge-targets.md](design-algorithm-edge-targets.md) | Targets by endpoint key and owners by target |
+| [spec-algorithm-edge-targets.md](spec-algorithm-edge-targets.md) | Edge selection, owner order and bounds |
