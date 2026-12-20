@@ -1,34 +1,194 @@
 # commons-graph
 
-> A Kotlin/JVM directed property graph library with typed entities, Storage backends and label-based visibility.
+> A Kotlin/JVM library for directed property graphs, label-based visibility, graph algorithms and Storage backends.
 
 ## Instructions for Agents
 
-- Read the relevant API page before constructing a Graph, Entity or Storage.
+- Read the API page before choosing a Graph or Storage implementation.
 - Construct bound entities through Graph factory methods.
-- Configure graph identity, entity factories and optional Label hierarchy as the Graph API requires.
-- Choose a Storage implementation for the caller’s persistence and concurrency requirements.
-- Use `StorageAccess(LayeredStorageImpl())` for guarded `GraphReader`/`GraphWriter` capabilities and fixed `IValue` compatibility snapshots.
-- Consult [Storage design](design-storage.md#typed-storage-capabilities) for construction-time `StorageSchema`, registered primitive/immutable payloads and guarded `edgeCells` readers.
-- Never put language-specific analysis policy in this library.
+- Configure graph identity, entity factories and the optional Label hierarchy before use.
+- Choose Storage for the caller’s persistence and concurrency requirements.
+- Use `StorageAccess(LayeredStorageImpl())` for guarded `GraphReader` and `GraphWriter` operations and fixed `IValue` snapshots.
+- Register typed payloads in `StorageSchema` at construction and use `edgeCells` inside a read scope.
+- Keep language-specific analysis policy in the caller.
 
 ## Graph API
 
-- [Graph](llms/graph.md): Graph construction, entity operations and structural queries.
-- [Entities](llms/entity.md): Bound entity properties and delegates.
-- [Labels](llms/label.md): Label hierarchy and label-selected queries.
-- [Algorithms](design-algorithm.md): Graph algorithm function contracts and caller examples.
-- [Object walk](design-algorithm-object-walk.md): Collect the identifiers of linked objects, each object once by identity.
-- [Reverse incidence index](design-reverse-incidence.md): Record the dependencies of a dependent and mark the dependents of a changed dependency.
-- [Reverse propagation](design-algorithm-reverse-propagation.md): `propagateToRoots` contract and caller example.
-- [Partition membership](design-partition-membership.md): Test whether a request belongs to a partition and order entries by partition.
-- [Revert-aware cache](design-storage-revert-cache.md): Keyed read cache kept only after completion, cleared on restart or revert.
+- [Graph](llms/graph.md) — Graph construction, entity operations and structural queries.
+- [Entities](llms/entity.md) — Bound entity properties and delegates.
+- [Labels](llms/label.md) — Label hierarchy and label-selected queries.
+- [Graph operations](design-graph.md) — Use `IGraph` for identity, adjacency and traversal. [Traversal](spec-graph.md) and [merge rules](spec-graph-merge.md).
+- [Entity properties](design-entity.md) — Bind `AbcNode` and `AbcEdge` properties to Storage.
+- [Node interning](design-node-interning.md) — Find or create a Node by a stable key with `internNode`. [Steps](spec-node-interning.md).
+- [Row ownership](design-row-ownership.md) — Check whether a Graph holds a Node row with `holdsRow`. [Steps](spec-row-ownership.md).
+- [Typed Edges](design-typed-edges.md) — Use `TypedEdgeKind` to describe endpoints, check types with `requireNodeType`, write with `addTypedEdge` or `raiseProperty`, and query with `getTypedChildren`, `getSelectedTargets` or `getSelectedSources`. [Steps](spec-typed-edges.md).
+- [Edge validation](design-typed-edge-check.md) — Check an existing Edge and both endpoints with `requireTypedEdge`. [Steps](spec-typed-edge-check.md).
+- [Typed Edge payloads](design-typed-edge-payloads.md) — Use `getOrAddTypedEdge` for a type alone or `addTypedEdgeWithPayload` to initialize or check a payload. [Steps](spec-typed-edge-payloads.md).
+- [Edge type property](design-edge-type-property.md) — Use `setEdgeType` to clear the type or match it to the Tag group. [Steps](spec-edge-type-property.md).
+- [Pending annotation](design-pending-annotation.md) — Apply a `PendingAnnotation` to the next write from a source with `writeAnnotatedEdge`. [Steps](spec-pending-annotation.md).
+- [Edge removal](design-edge-removal.md) — Delete the selected Edges of a sequence with `removeEdges`. [Steps](spec-edge-removal.md).
+- [Adjacency reads](design-adjacency-reads.md) — Use `getIncidentEdges` by direction, `collectEndpoints` or `getEndpoints` for neighbors and `readExactOutgoing` by key. [Steps](spec-adjacency-reads.md).
+- [Child order](design-ordered-children.md) — Use `orderedChildren` or `orderedIndexedChildren` to read children by ordinal. [Steps](spec-ordered-children.md).
+- [Wrapped reads](design-wrapped-graph-reads.md) — Use `WrappedGraphReads` to pass wrapped entities to predicates and callers. [Steps](spec-wrapped-graph-reads.md).
+- [Position lookup](design-position-index.md) — Use `PositionIndex` for grouped outgoing reads and `labelsByLayer` for layer selection. [Steps](spec-position-index.md).
+- [Role lookup](design-role-lookup.md) — Find the owner and role of a position with `RoleLookup`. [Steps](spec-role-lookup.md).
+- [Property merge](design-property-merge-operations.md) — Use `mergeMembers`, `memberMergeLaw` or `mergeEqualResults` to combine writer changes. [Steps](spec-property-merge-operations.md).
+- [Property merge by rank](design-ranked-merge.md) — Use `rankedMergeLaw` to keep the greatest present base or written value. [Steps](spec-ranked-merge.md).
+- [Minimum counts](design-minimum-counts.md) — Use `minimumCounts` to get each requested key’s least recorded count in key order. [Steps](spec-minimum-counts.md).
+- [Partition membership](design-partition-membership.md) — Check which entries a request holds with `PartitionMembership` and order them with `orderByPartition`. [Steps](spec-partition-membership.md).
+- [Terminal answers](design-algorithm-terminal-answers.md) — Collect distinct answers in backward search order with `collectTerminalAnswers`. [Steps](spec-algorithm-terminal-answers.md).
+- [Expansion by key](design-algorithm-transparent-elements.md) — Use `expandTransparentBy` to replace selected elements and keep the first per key after expansion. [Steps](spec-algorithm-transparent-elements.md).
+- [Transparent members](design-transparent-joins.md) — Expand member keys with `expandTransparentMembers` and find a member edge with `memberEdgeTo`. [Steps](spec-transparent-joins.md).
+
+## Labels and visibility
+
+- [Label hierarchy](design-label.md) — Use `IPoset` and `PosetTrait` to order labels and query visible Edges. [Ancestor queries](spec-poset.md) and [carrier queries](spec-poset-label-index.md).
+- [Label names](design-label-claim.md) — Create a name with `derivedLabel` and claim a child with `claimChild`. [Steps](spec-label-claim.md).
+- [Parent assignment](design-parent-claim.md) — Use `ParentClaimPoset` to prevent replacement of a label’s parents. [Steps](spec-parent-claim.md).
+- [Inheritance order](design-inheritance-order.md) — List the labels a read inherits from with `inheritanceOrder`. [Steps](spec-inheritance-order.md).
+- [Label lookups](design-label-lookups.md) — Resolve an ID with `resolveLabelIdOrBound` or select a result with `firstPresentUpTo` and `firstGroupInOrder`. [Steps](spec-label-lookups.md).
+- [Parent chain lookup](design-label-chain-index.md) — Use `LabelChainIndex` to read the nearest value along a named parent chain. [Steps](spec-label-chain-index.md).
+- [Group membership](design-label-group-membership.md) — Reuse `groupMembership` to test labels against a group. [Steps](spec-label-group-membership.md).
+- [Partition descendants](design-label-partition-descendants.md) — Select strict descendants within one partition with `partitionDescendants`. [Steps](spec-label-partition-descendants.md).
+- [Rival labels](design-rival-label-filter.md) — Test whether only rival labels occur with `onlyRivalLabels`. [Steps](spec-rival-label-filter.md).
+- [Path labels](design-label-path-index.md) — Look up a path label or the labels entered under it with `LabelPathIndex`. [Steps](spec-label-path-index.md).
+- [Labeled sources](design-labeled-sources.md) — Pair incoming sources with their labels using `labeledSources`. [Steps](spec-labeled-sources.md).
+- [Counted label history](design-label-history.md) — Use `LabelHistory` and `LabelCollapseLog` to read visible labels and origins. [Steps](spec-label-history.md).
+- [Label records](design-label-records.md) — Encode entries and links with `LabelEntriesCodec` and `CollapseLogCodec` and read `ImpliedEdgeLabels`. [Steps](spec-label-records.md).
+- [Captured history](design-captured-history.md) — Keep a `SingleLabelHistory` or replay stored entries with `replayByLabel`. [Steps](spec-captured-history.md).
+- [Carrier selection](design-collapse-carriers.md) — Scan from a cursor with `carriersSince` and follow prior arrivals with `earlierArrivals`. [Steps](spec-collapse-carriers.md).
+- [Collapse views](design-collapse-views.md) — Track arrivals with `CollapseViews` and replay origins with `resolveVisibleOrigins`. [Steps](spec-collapse-views.md).
+- [Frozen rows](design-frozen-adoption.md) — Use `adoptFrozen` to carry counts and matching writers into the active history. [Steps](spec-frozen-adoption.md).
+- [Layer precedence](design-layer-precedence.md) — Use `OpenRegions` for coverage, `selectByLayer` for Edges and `nearestContextRanks` and `boundaryRank` for ranks. [Steps](spec-layer-precedence.md).
+- [Ranked selection](design-ranked-selection.md) — Select by rank with `leastRanked`, `leastRankOf`, `leastRankedRecord`, `rankedRecords` and `rankedRows`, or list `enumeratedRecords` and `enumeratedRows`. [Steps](spec-ranked-selection.md).
+
+## Walks and paths
+
+- [Breadth-first search](design-algorithm-walk.md) — Visit with `forEachBreadthFirst`, iterate with `breadthFirstSequence` or collect `reachableKeys`. [Steps](spec-algorithm-walk.md).
+- [Depth-first search](design-algorithm-depth-first-walk.md) — Use `depthFirstSequence` for lazy traversal with optional deduplication by key. [Steps](spec-algorithm-depth-first-walk.md).
+- [Postorder](design-algorithm-postorder-walk.md) — Yield one item per key in finish order with `postorderSequence`. [Steps](spec-algorithm-postorder-walk.md).
+- [Reverse postorder](design-algorithm-reverse-postorder.md) — List reachable keys in reverse finish order with `reversePostorder`. [Steps](spec-algorithm-reverse-postorder.md).
+- [Object walk](design-algorithm-object-walk.md) — Collect identifiers with `collectObjectIds`, visiting each object once by identity. [Steps](spec-algorithm-object-walk.md).
+- [Nested lists](design-algorithm-nested-walk.md) — Report items, leaves and list exits with `walkNested`. [Steps](spec-algorithm-nested-walk.md).
+- [Expansion walks](design-algorithm-expansion-walks.md) — Read `expandedLeaves`, collect `projectionsOfReached` or check `isEveryNodeAllowed`. [Steps](spec-algorithm-expansion-walks.md).
+- [Tree fold](design-algorithm-tree-fold.md) — Combine child results into a root result with `TreeFrame` and `foldTree`. [Steps](spec-algorithm-tree-fold.md).
+- [Version fold](design-algorithm-version-fold.md) — Combine reached versions and an optional prior result with `foldVersions`. [Steps](spec-algorithm-version-fold.md).
+- [Vertex replacement](design-algorithm-memoized-rewrite.md) — Reuse completed replacements with `memoizedRewrite`. [Steps](spec-algorithm-memoized-rewrite.md).
+- [Incoming markers](design-algorithm-first-marked-walk.md) — Keep the first marker for each key with `firstMarkedWalk`. [Steps](spec-algorithm-first-marked-walk.md).
+- [Visible entries](design-algorithm-visible-entries.md) — Emit entries with their owners using `forEachVisibleEntry`. [Steps](spec-algorithm-visible-entries.md).
+- [Terminal vertices](design-algorithm-terminal-vertices.md) — Read matching vertices on demand with `terminalVertices`. [Steps](spec-algorithm-terminal-vertices.md).
+- [State numbering](design-algorithm-state-interning.md) — Use `indexStates` to build an `IndexedStateGraph` from reachable states. [Steps](spec-algorithm-state-interning.md).
+- [State traversal](design-algorithm-state-walk.md) — Visit each key once in queue or stack order with `walkStates`. [Steps](spec-algorithm-state-walk.md).
+- [State replay](design-algorithm-state-replay.md) — Advance a set of states through successive inputs with `replayInputs`. [Steps](spec-algorithm-state-replay.md).
+- [Root paths](design-algorithm-root-paths.md) — Enumerate paths from a start to its roots with `rootPaths`. [Steps](spec-algorithm-root-paths.md).
+- [Trails](design-algorithm-reader-paths.md) — Visit incoming paths that repeat no edge with `forEachTrail`. [Steps](spec-algorithm-reader-paths.md).
+- [Loopless paths](design-algorithm-loopless-paths.md) — Use `LooplessPathSearch` for the shortest paths to a target and the sets left over. [Steps](spec-algorithm-loopless-paths.md).
+- [Slot paths](design-algorithm-slot-path.md) — Build a `SlotPath` with `prependSlots` and `concatenateSlots`. [Steps](spec-algorithm-slot-path.md).
+- [Slot path continuation](design-algorithm-slot-path-continuation.md) — Use `SlotPath.remaining` to find paths left after consuming required steps. [Steps](spec-algorithm-slot-path-continuation.md).
+- [Slot walk](design-algorithm-slot-walk.md) — Visit pairs of values and slots with `SlotWalk`. [Steps](spec-algorithm-slot-walk.md).
+- [Nested containers](design-algorithm-container-slots.md) — Bind slots in breadth-first order with `walkSlots`. [Steps](spec-algorithm-container-slots.md).
+- [Parent chains](design-parent-chain.md) — Use `memoizedParentSearch`, `forEachOnChain`, `firstOnChain` or `countOnChain`. [Steps](spec-parent-chain.md).
+- [Single parent](design-algorithm-single-parent-chain.md) — Use `SingleParentChain` to follow unique parents and inspect how the walk ended. [Steps](spec-algorithm-single-parent-chain.md).
+- [Ancestor match](design-algorithm-matching-ancestor.md) — Find the nearest parent matching its child with `firstMatchingAncestor`. [Steps](spec-algorithm-matching-ancestor.md).
+- [Sibling order](design-algorithm-sibling-order.md) — Compare paths built by `pathFromTop` with `firstDivergence`. [Steps](spec-algorithm-sibling-order.md).
+- [Children and ancestors](design-algorithm-acquisition-and-checks.md) — Use `requireMinimumChildren`, `acquireAll` and `firstAncestorOr` for structural checks and lookup. [Steps](spec-algorithm-acquisition-and-checks.md).
+
+## Reachability and dependencies
+
+- [Components and dominators](design-algorithm.md) — Find strongly connected components with `tarjanScc` and immediate dominators with `immediateDominators`. [Steps](spec-algorithm.md).
+- [Component order](design-algorithm-component-order.md) — Use `scheduleComponents`, `dependentClosure` and `NodeRanking` for dependency order. [Steps](spec-algorithm-component-order.md).
+- [Component classification](design-algorithm-component-classification.md) — Use `classifyComponents` to find components containing a marked key.
+- [Incomplete components](design-algorithm-incomplete-components.md) — Use `incompleteComponents` to find components affected by missing or incomplete dependencies. [Steps](spec-algorithm-incomplete-components.md).
+- [Control dependence](design-algorithm-control-dependence.md) — Get decision and dependent pairs with `controlDependence`. [Steps](spec-algorithm-control-dependence.md).
+- [Closure](design-closures.md) — Use `forEachClosure`, `forEachMemberLeaf` or `memoizedBackwardSearch` over caller links. [Steps](spec-closures.md).
+- [Reverse closure](design-algorithm-closure-index.md) — Group incoming records by predecessor with `closureIndex`. [Steps](spec-algorithm-closure-index.md).
+- [Positive-length search](design-positive-search.md) — Use `hasPositivePathTo` to look for a match at least one step away. [Steps](spec-positive-search.md).
+- [Three-valued reachability](design-algorithm-three-valued-reach.md) — Distinguish a definite miss from an incomplete search with `reachesOrUnknown`. [Steps](spec-algorithm-three-valued-reach.md).
+- [Recursive reachability](design-algorithm-reachability.md) — Use `RecursiveReachability` for repeated and recursive queries. [Steps](spec-algorithm-reachability.md).
+- [Cycles](design-algorithm-cycle-cut-search.md) — Use `CycleCutSearch` to supply a result when a search revisits an open key. [Steps](spec-algorithm-cycle-cut-search.md).
+- [Bounded backward search](design-algorithm-reverse-search.md) — Get admitted and stopped keys with `boundedBackwardSearch`. [Steps](spec-algorithm-reverse-search.md).
+- [Backward proof](design-algorithm-backward-proof.md) — Use `provesBackwardToGoal` to check reachable points, reject open ends and require a goal. [Steps](spec-algorithm-backward-proof.md).
+- [Backward jumps](design-algorithm-backward-targets.md) — Mark targets reached by later jumps with the same key using `backwardTargets`. [Steps](spec-algorithm-backward-targets.md).
+- [Nearest targets](design-algorithm-nearest-targets.md) — Read distances and shortest steps to a target with `nearestTargets`. [Steps](spec-algorithm-nearest-targets.md).
+- [Reachable groups](design-algorithm-reachable-groups.md) — Use `scanReachableGroups` to check reachable groups and require at least one. [Steps](spec-algorithm-reachable-groups.md).
+- [Level reads](design-algorithm-level-reads.md) — Use `readLevels` to select candidates by group at each level. [Steps](spec-algorithm-level-reads.md).
+- [Reverse propagation](design-algorithm-reverse-propagation.md) — Pass declarations back to roots with `propagateToRoots`. [Steps](spec-algorithm-reverse-propagation.md).
+- [Insertion propagation](design-algorithm-insertion-propagation.md) — Deliver new insertions to readers with `propagateInsertion`. [Steps](spec-algorithm-insertion-propagation.md).
+- [Tagged stops](design-algorithm-tagged-stops.md) — Use `TaggedStops` to trace stopped values through readers. [Steps](spec-algorithm-tagged-stops.md).
+- [Reverse incidence index](design-reverse-incidence.md) — Record dependencies and mark affected dependents with `ReverseIncidenceIndex`. [Steps](spec-reverse-incidence.md).
+
+## Grouping and lookup
+
+- [Adjacency by sites](design-algorithm-adjacency-by-sites.md) — Map vertices to targets through their sites with `adjacencyBySites`. [Steps](spec-algorithm-adjacency-by-sites.md).
+- [Neighbor grouping](design-algorithm-neighbor-grouping.md) — Collect `distinctNeighbors` or enumerate `distinctNeighborPairs`. [Steps](spec-algorithm-neighbor-grouping.md).
+- [Targets and owners](design-algorithm-edge-targets.md) — Index targets by endpoint and owners by target with `targetsAndOwners`. [Steps](spec-algorithm-edge-targets.md).
+- [Parallel targets](design-algorithm-parallel-targets.md) — Use `sortedByPosition`, `parallelTargets` and `sharedSearch` to order results and share target queries. [Steps](spec-algorithm-parallel-targets.md).
+- [Canonical vertices](design-algorithm-canonical-vertices.md) — Use `canonicalVertices` to keep the lowest ID per identity in stable key order. [Steps](spec-algorithm-canonical-vertices.md).
+- [Distinct sources](design-algorithm-distinct-links.md) — Link the first eligible source per key with `linkDistinct`. [Steps](spec-algorithm-distinct-links.md).
+- [Ambiguous groups](design-algorithm-ambiguous-groups.md) — Find members of accepted groups with multiple eligible items using `ambiguousGroupMembers`. [Steps](spec-algorithm-ambiguous-groups.md).
+- [Relation classes](design-algorithm-relation-classes.md) — Group elements connected by related pairs with `relationClasses`. [Steps](spec-algorithm-relation-classes.md).
+- [Pair visits](design-algorithm-pair-visits.md) — Use `visitPairs` for unordered pairs with at least one eligible item. [Steps](spec-algorithm-pair-visits.md).
+- [Prefix tree](design-algorithm-prefix-tree.md) — Store shared prefixes with `PrefixTree` and compare their shapes with `PrefixShape`. [Steps](spec-algorithm-prefix-tree.md).
+- [Keyed lookup](design-algorithm-keyed-lookup.md) — Use `keyedLookup` for direct reads or a single indexed scan. [Steps](spec-algorithm-keyed-lookup.md).
+- [Source keys](design-source-key-index.md) — Group sources by eligible record keys with `indexSourcesByKey`. [Steps](spec-source-key-index.md).
+- [Index reuse](design-keyed-index.md) — Reuse entries for stored lists with `KeyedIndex` and `SlotCache`. [Steps](spec-keyed-index.md).
+- [Stored changes](design-followed-steps.md) — Use `FollowedSteps` to track changes to a stored value by identity. [Steps](spec-followed-steps.md).
+- [Key pairs](design-last-pair-cache.md) — Reuse results by key pair with `LastPairCache`. [Steps](spec-last-pair-cache.md).
+- [Unordered pairs](design-unordered-pair.md) — Use `UnorderedPair` for two distinct values in either order. [Steps](spec-unordered-pair.md).
+- [Agreement](design-agreed-value.md) — Read the common result of a projection with `agreedValue`. [Steps](spec-agreed-value.md).
+- [Nullable results](design-nullable-get-or-put.md) — Keep a computed null in a map with `getOrPutNullable`. [Steps](spec-nullable-get-or-put.md).
+- [Numeric ID order](design-numeric-id-order.md) — Compare IDs by numeric suffix with `numericIdOrder`. [Steps](spec-numeric-id-order.md).
+- [Thread scope](design-thread-scoped-value.md) — Use `ThreadScopedValue` to bind a value on the calling thread.
+- [Snapshots](design-snapshot-log.md) — Record and read ordered label and key lists by point with `SnapshotLog`. [Steps](spec-snapshot-log.md).
 
 ## Storage API
 
-- [Storage](llms/storage.md): Storage operations, constructor settings and concurrent-use constraints.
+- [Storage](llms/storage.md) — Storage operations, constructor settings and concurrent use.
+- [Storage contracts](design-storage.md) — Choose an `IStorage` implementation and check its layer and revert capabilities. [Steps](spec-storage.md).
+- [Concurrency](design-storage-concurrency.md) — Use `criticalSection` for compound operations on thread-safe Storage.
+- [Structural reads](design-storage-access.md) — Read adjacency by Tag group or endpoint pair in encounter order.
+- [Guarded access](design-storage-capabilities.md) — Use `StorageAccess` to obtain `GraphReader` and `GraphWriter` capabilities.
+- [Registered fields](design-storage-fields.md) — Configure `StorageSchema` and registered keys for typed reads and writes.
+- [Property families](design-storage-families.md) — Bind `EdgePropertyFamilies` and select a layer for a read.
+- [Operation logging](design-storage-logging.md) — Identify which operations report completion.
+- [Exact adjacency](design-exact-adjacency.md) — Configure `AdjacencyProjection` to look up Edges by destination fields.
+- [Exact attachment](design-exact-attachment.md) — Check `supportsExactAttachment` and attach a child with `attachExactOrNull`. [Steps](spec-exact-attachment.md).
+- [Grouped reads](design-grouped-edge-read.md) — Select incident Edges by Tag group with `readEdgesInGroups`. [Steps](spec-grouped-edge-read.md).
+- [Write buffers](design-storage-buffer-scope.md) — Use `withBuffer` to commit or discard writes and `observed` to report suppliers. [Steps](spec-storage-buffer-scope.md).
+- [Buffer ownership](design-buffer-ownership.md) — Manage nested runs with `BufferRuns`, retire writes with `retireWithRoots` and guard publication with `PublicationGuard`. [Steps](spec-buffer-ownership.md).
+- [Observed reads](design-observed-images.md) — Use `observedReads`, `lookupNode` and `captureEdge` to report suppliers while reading images. Omit reserved keys with `withoutKeys`. [Steps](spec-observed-images.md).
+- [Supplied Edges](design-supplied-edge-walk.md) — Filter incident Edges and read their contents on demand with `walkSuppliedEdges`. [Steps](spec-supplied-edge-walk.md).
+- [Set addition](design-set-addition.md) — Use `IStorage.addMember` to add a member once and report whether the set changed. [Steps](spec-set-addition.md).
+- [Indexed roots](design-indexed-roots.md) — Store and look up root numbers, IDs and paths with `IndexedRoots`. [Steps](spec-indexed-roots.md).
+- [Indexed lists](design-indexed-prepend.md) — Use `prependIndexed` to add an entry and update the index. [Steps](spec-indexed-prepend.md).
+- [Cell names](design-cell-address.md) — Encode and decode length-prefixed components with `CellCoordinates`. [Steps](spec-cell-address.md).
+- [Cell selection](design-cell-selection.md) — Read a cell or validate the cells of an Edge row with `CellSelection`. [Steps](spec-cell-selection.md).
+- [Cell grouping](design-storage-cell-grouping.md) — Group accepted cells by derived keys with `groupCells`. [Steps](spec-storage-cell-grouping.md).
+- [Cell publication](design-cell-publication.md) — Write a changed cell and any required anchor with `publishCell`. [Steps](spec-cell-publication.md).
+- [Metadata checks](design-metadata-adoption.md) — Use `adoptMeta` to initialize a missing setting or check a stored one. [Steps](spec-metadata-adoption.md).
+- [Metadata counters](design-metadata-counters.md) — Read and raise counts with `MetadataCounters`. [Steps](spec-metadata-counters.md).
+- [Metadata sequence](design-metadata-sequence.md) — Generate formatted identifiers with `MetadataSequence`. [Steps](spec-metadata-sequence.md).
+- [Revert-aware cache](design-storage-revert-cache.md) — Use `RevertAwareCache` to retain results after completion until restart or revert. [Steps](spec-storage-revert-cache.md).
+- [Graph cache directory](design-storage-graph-cache.md) — Lock and replace a stored export with `GraphCacheDirectory`. [Steps](spec-storage-graph-cache.md).
+
+## Records and encoding
+
+- [Loop records](design-loop-record.md) — Map nodes with `mapNodes` and encode bindings with `LoopRecordCodec`. [Steps](spec-loop-record.md).
+- [Loop references](design-loop-record-operations.md) — Use `references` to list IDs and `withBackEdges` to replace back edges. [Steps](spec-loop-record-operations.md).
+- [Anchored ID lists](design-anchored-id-list.md) — Use `AnchoredIdListCodec` for a nonempty list of Node IDs and its anchor. [Steps](spec-anchored-id-list.md).
+- [Counted pairs](design-counted-pair-field.md) — Store pairs with counts and enumerate their `references` using `CountedPairField`. [Steps](spec-counted-pair-field.md).
+- [Qualified tags](design-qualified-keys.md) — Join, split and rename tags with `QualifiedTags`. [Steps](spec-qualified-keys.md).
+- [Endpoint encoding](design-positioned-tag-codec.md) — Encode up to two Node IDs with `PositionedTagCodec`, `writeLengthPrefixed` and `readLengthPrefixed`. [Steps](spec-positioned-tag-codec.md).
+- [Export records](design-export-records.md) — Use `edgeRecords`, `labelOrderRecords`, `toSortedJsonProperties` and `escapeUnpairedSurrogates` for ordered export. [Steps](spec-export-records.md).
+- [Framed digests](design-framed-digest.md) — Prepare inputs with `framedFileParts`, `framedKeyedBytes` or `codeUnitBytes` and hash with `framedDigestHex`, `framedTextDigestHex` or `framedSortedDigestHex`. [Steps](spec-framed-digest.md).
 
 ## Optional
 
-- [Documentation index](index.md): Current design, specifications and external API notes.
-- [API page index](llms/index.md): File list for the API pages and generated aggregate.
+- [Documentation index](index.md) and [algorithm index](index-algorithm.md) — Find a page by file name.
+- [API page index](llms/index.md) and [combined text](llms/full.txt) — Read caller contracts separately or together.
+- [Scope](concept.md) and [model](model.md) — Responsibilities, identity, visibility and merge laws.
+- [Glossary index](glossary/index.md) and [conventions](glossary/glossary.md) — Find terms and read their sources.
+- [Graph](glossary/glossary-graph.md), [merge](glossary/glossary-merge.md) and [Storage](glossary/glossary-storage.md) — Entities, writer changes and layers.
+- [Labels](glossary/glossary-labels.md), [algorithms](glossary/glossary-algorithm.md) and [retired names](glossary/glossary-retired.md) — Visibility, traversal and terminology.
+- [Graph](design-gaps-graph.md), [label](design-gaps-label.md) and [Storage](design-gaps-storage.md) limitations — Check availability before choosing an operation.
+- [Implementation notes](impl.md) and [bibliography](references.bib) — External APIs and references.

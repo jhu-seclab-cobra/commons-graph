@@ -69,6 +69,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 **Concurrency**
 
 - **`val criticalSectionLock: Lock?`** -- The lock `criticalSection` holds. Non-null on a thread-safe implementation, `null` on a single-threaded one.
+- **`IStorage.addMember(member: V, read: () -> Set<V>?, write: (Set<V>) -> Unit): Boolean`** — Rechecks a miss inside the critical section and returns `true` only if it wrote the union. Supply a stable snapshot or `null` from `read` and leave the set unchanged if `write` fails.
 - **`IStorage.criticalSection(action: () -> T): T`** -- Runs the block atomically against every other operation on the same thread-safe storage and returns its result. Runs unguarded on a single-threaded one. Reentrant: a nested `criticalSection` on the same storage and thread proceeds.
 
 ### Implementations
@@ -191,7 +192,6 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - Stop every thread that uses a persistent concurrent backend before calling `close()`.
 - Storage exceptions (`EntityNotExistException`, `EntityAlreadyExistException`, `InvalidPropNameException`, `FrozenLayerModificationException`) extend `GraphException`. Catch `GraphStructureException` separately for a Graph invariant violation.
 - `IStorage` IDs are auto-generated `Int` values. Never hard-code or predict them.
-- `transferTo` remaps IDs. The returned `Map<Int, Int>` maps source IDs to new target IDs. `target` must be a different storage instance.
 - A Tag group never changes complete-tag identity: grouping `write@1` as `write` does not make an exact lookup of `write` match it.
 - Native directional reads preserve insertion order. Layered reads place frozen rows before active-only rows, and promotion retains frozen order.
 - Collection snapshots from thread-safe Storage retain their membership across later writes, Freeze and revert.

@@ -59,6 +59,12 @@ fun connect(graph: IGraph<*, *>): String {
 - `IStorage.getNodeId(id)` reads the stored Node ID without a Graph registration. For a row without a text ID it raises `IllegalStateException`, while `IStorage.lookupNodeId(id)` returns null.
 - `AbcMultipleGraph.RESERVED_NODE_PROPS` holds the property names for identity and ownership.
 
+- **`IStorage.edgeRow(id: Int, layer: StorageLayer): Map<String, IValue>?`** — Reads an Edge row or returns `null` if the layer lacks it. A flat store has no frozen rows.
+- **`IStorage.edgeProperty(id: Int, name: String, layer: StorageLayer): IValue?`** — Reads one property from the selected layer or returns `null` for absence.
+- **`ContentStorage.nodeContents(id: Int): ContentMap`** — Reads the admitted properties of a Node.
+- **`ContentStorage.edgeContents(id: Int): ContentMap`** — Reads the admitted properties of a visible Edge.
+- **`ContentStorage.edgeContents(id: Int, layer: StorageLayer): ContentMap?`** — Reads the selected layer’s contents or returns `null` for an absent row.
+
 ### `GraphMergeLaws` (implemented by `AbcMultipleGraph`)
 
 - Merge declarations accept prospective writer changes as `WriterChange(before, after)`; null denotes an absent property, and invoking a declaration writes no Storage.
@@ -68,6 +74,11 @@ fun connect(graph: IGraph<*, *>): String {
 - **`edgeUniqueKeys(edge: EdgeKey): Map<String, List<String>>`** -- Declared unique keys besides the triple; default none. Override to declare.
 - **`coalesceEdges(additions: Collection<EdgeKey>, present: Collection<EdgeKey> = emptyList()): Set<EdgeKey>`** -- Coalesces by `(src, dst, tag)` and validates declared keys.
 - **`PropertyMergeLaw.merge(base: IValue?, changes: Collection<PropertyChange>): IValue?`** -- Merged value or `MergeConflictException`; the result never depends on writer order.
+
+### Merge functions
+
+- **`rankedMergeLaw(rankOrDefault: (IValue?) -> R, order: Comparator<in R>): PropertyMergeLaw`** — Keeps the greatest present value among the base and the after-images, or `null` if all are absent. Equal ranks must identify equal present values.
+- **`minimumCounts(keys: Collection<K>, sources: List<Map<K, Int>>, comparator: Comparator<in K>): Map<K, Int>`** — Returns the least recorded count per requested key in comparator order. Raises `NoSuchElementException` if no source holds a requested key.
 
 ### `AbcSimpleGraph<N, E>` (extends `AbcMultipleGraph`)
 

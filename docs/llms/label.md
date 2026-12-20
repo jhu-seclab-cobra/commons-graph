@@ -49,8 +49,13 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 - **`fun copyLabel(from: Label, to: Label, since: Long = 0L, cond: (E) -> Boolean = { true }): Long`** -- Add `to` beside `from` on every edge carrying `from` that satisfies `cond` and was recorded under `from` after record `since`; no label is removed. Returns the record count: pass it as `since` to the next copy of `from` so that copy reads only the edges recorded under `from` in between. No-op when `from == to`.
 - **`PosetTrait.mergeLabels(base: Set<Label>, changes: Collection<WriterChange<Set<Label>>>): Set<Label>`** -- Pure merge under the label merge law (`model.md` Merge Laws); `MergeConflictException` under that law's conflict rule.
 
+- **`fun restoreLabelIndex(ids: Set<Int>, resolve: (Int) -> E?): Unit`** — Call `restoreLabelIndex(ids, ::edgeByStorageId)` from `onRestoredEdges`. When Storage has an interpretation view, one read scope covers both ID resolution and label reads.
 - **`fun setLabels(edge: E, labels: Set<Label>): Unit`** — Replaces stored labels; an empty set keeps the Edge without a label.
 - **`fun visitLabeledEdgesSince(label: Label, since: Long = 0L, visit: (E) -> Label?): Long`** — Visits current carriers recorded after the cursor. A non-null result adds the label if absent and records it even when present. Returns the final cursor.
+
+### Stored labels
+
+- **`labelsOf(properties: Map<String, IValue>): Set<Label>`** — Reads the labels stored under `LABELS_KEY`. A missing list gives an empty set.
 
 ### Edge Visibility Rules
 
