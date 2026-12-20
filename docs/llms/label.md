@@ -64,6 +64,34 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 - `Label.INFIMUM` is below all labels -- an edge carrying it is visible under every label; as a query label it matches only the edges carrying it.
 - Edges with no labels are visible only when no label filter is applied.
 
+### Label path index and lookups
+
+- **`LabelPathIndex()`** — Call `add(entered, path)` to assign or move a label. `pathOf` returns its path or `null`. `enteredOf` gives the inverse in insertion order.
+- **`IPoset.resolveLabelIdOrBound(label: Label): Int?`** — [Resolve a stored ID](../design-label-lookups.md). Only an unstored bound returns `null`. Other missing labels raise `IllegalStateException`.
+- **`firstPresentUpTo(start: K, parent: (K) -> K?, stop: K, includeStart: Boolean = true, read: (K) -> R?): R?`** — Return the first non-null result through `stop`, optionally skipping the start.
+- **`firstGroupInOrder(records: Iterable<T>, keyOf: (T) -> K, order: Iterable<K>): List<T>`** — Select the first nonempty group in the supplied key order.
+- **`groupMembership(group: G, groupOf: (Label) -> G): (Label) -> Boolean`** — Reuse the group comparison for each label.
+- **`partitionDescendants(items: Sequence<T>, start: L, labelOf: (T) -> L, partitionOf: (L) -> P, ancestors: (L) -> Sequence<L>): List<T>`** — Keep strict descendants of `start` in its partition.
+- **`onlyRivalLabels(keys: List<K>, classify: (K, Label) -> Boolean?): (Collection<Label>) -> Boolean`** — Accept a collection if some key gives at least one `false` and no `true` among its classifications.
+
+### Counted label history
+
+- **`LabelCollapseLog`** — Implement `parent`, `count` and `link` to read the collapse parent, count and recorded links.
+- **`LabelOwnEntry(first: Int, latest: Int?)`** — Pass the first collapse count and the latest own write count, or `null` for promotion by removal alone.
+- **`LabelOriginReads<O, out W>`** — Implement `labelOf`, `writerOf` and `atLabel` to move an origin while retaining its writer.
+- **`LabelHistory<O>(own: Map<Label, LabelOwnEntry> = emptyMap(), cuts: Set<Label> = emptySet(), origins: Map<O, Int> = emptyMap())`** — Supply own entries, cuts and origin counts to read visible labels or update the history.
+- **`LabelEntriesCodec<O>(prefix: String, cut: String, diagnostic: String)`** — Encode and read a history on one Edge row.
+- **`CollapseLogCodec(header: String, link: String, arrival: String, diagnostic: String)`** — Store and recover the collapse log as metadata.
+- **`ImpliedEdgeLabels<O>(storage: ContentStorage, codec: LabelEntriesCodec<O>, log: LabelCollapseLog, implies: (tag: String) -> Boolean)`** — Use history and the collapse log for accepted tags. Leave other Edges to `PosetTrait`.
+
+### Adoption and collapse
+
+- **`LabelHistory<O>.adoptFrozen(active: LabelHistory<O>, log: LabelCollapseLog, label: Label, parent: Label, count: Int, write: (LabelHistory<O>) -> Unit, originChains: () -> List<Pair<O, Pair<Label, Int>>>, writerOf: (O) -> W, record: (W) -> Boolean): Boolean`** — Publish a missing own parent and record distinct matching writers. Returns whether either changed the row.
+- **`carriersSince(since: Long, visitSince: (Long, (E) -> Label?) -> Long, eligible: (E) -> Boolean): Pair<List<E>, Long>`** — Return eligible carriers and the next cursor.
+- **`earlierArrivals(label: Label, count: Int, upTo: Int, arrival: (Label, Int, Int) -> Pair<Label, Int>?, visit: (Label, (E) -> Label?) -> Unit, eligible: (E) -> Boolean): Set<E>`** — Return an ordered set. A missing prefix entry raises `IllegalStateException`.
+- **`CollapseViews<R, K, I : Any, O, W>(log: LabelCollapseLog, root: Label, idOf: (R) -> K, entriesOf: (R) -> LabelHistory<O>, indexOf: (R) -> I, undone: (I) -> Long, storedOrigins: (R) -> Map<O, Int>, visibleOrigins: (LabelHistory<O>, LabelCollapseLog) -> Set<O>, frontWriters: (LabelHistory<O>, LabelCollapseLog) -> MutableMap<Label, MutableSet<W>>, writersAt: (I, Label, Int) -> Set<W>, contains: (I, Label, W) -> Boolean, origin: (Label, W) -> O, appendLink: (Label, Label, Label) -> Unit)`** — Use one instance per run. `takeArrivals` consumes links, `append` reports gains and `heal` publishes cut repairs.
+- **`LabelCollapseLog.resolveVisibleOrigins(stored: CountedHistory<O>, labels: () -> Set<Label>, entries: () -> LabelHistory<O>, visibleOrigins: (LabelHistory<O>, LabelCollapseLog) -> Set<O>, build: (Map<O, Int>) -> CountedHistory<O>): CountedHistory<O>`** — Keep the original history until a supplied label collapses.
+
 ## Configuration
 
 - Construct `Label(core: String)` with the required identifier.

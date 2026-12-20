@@ -86,6 +86,51 @@ fun connect(graph: IGraph<*, *>): String {
 - The labeled `addEdge` overload requires `PosetTrait`; the same one-visible-edge-per-direction constraint applies.
 - **`edgeUniqueKeys(edge: EdgeKey): Map<String, List<String>>`** -- Declares the `(src, dst)` pair as a unique key, so `coalesceEdges` fails for two distinct edges on one pair.
 
+### Node and position lookup
+
+- **`internNode(key: NodeID, lookup: (NodeID) -> N?, validate: (N) -> Unit = {}, create: (NodeID) -> N): N`** — Validate a Node found by stable key or create one on a miss. See [Node interning](../design-node-interning.md).
+- **`PartitionMembership<K : Any>(globalKey: K, initialKeys: Set<K>?)`** — `holds` accepts a looked-up Node or one with a reached or global key. Pass `null` for all partitions. See [partition membership](../design-partition-membership.md) and [ordering](../spec-partition-membership.md).
+- **`orderedChildren(edges: Sequence<E>, ordinal: (E) -> Int, resolve: (E) -> N?, accept: (E) -> Boolean = { true }): List<N>`** — Resolve accepted Edges in stable ordinal order. [Ordered children](../design-ordered-children.md) omits unresolved children.
+- **`orderedIndexedChildren(edges: Sequence<E>, ordinal: (E) -> Int, resolve: (E) -> N?, accept: (E) -> Boolean = { true }): List<Pair<Int, N>>`** — Retain the ordinal with each resolved child.
+- **`QualifiedTags(separator: Char, width: Int, accepts: (String) -> Boolean)`** — Use `qualifierOf` for a [qualified tag](../design-qualified-keys.md). Supply a predicate that recognizes [valid suffixes](../spec-qualified-keys.md).
+- **`PositionIndex<P, E, R>(outgoing: (NodeID) -> Sequence<E>, positionOf: (E) -> P, select: (P, List<E>) -> List<R>)`** — Call `at` for a [position](../design-position-index.md) and reuse the [selection](../spec-position-index.md) while the input stays fixed.
+- **`keyedLookup(pointRead: ((K) -> E?)?, scan: () -> Sequence<E>, keyOf: (E) -> K): (K) -> E?`** — Supply a [point read](../design-algorithm-keyed-lookup.md) or pass `null` to index one scan.
+- **`Sequence<E>.parallelTargets(targetOf: (E) -> T, labelsOf: (E) -> Iterable<L>, resolve: (T) -> V, position: (V) -> SourcePosition, tie: (V) -> String): List<ParallelTarget<V, L>>`** — Group labels per target and return [parallel targets](../design-algorithm-parallel-targets.md) in source position order.
+- **`PositionedTagCodec(singlePrefix: String, pairPrefix: String)`** — Supply distinct prefixes for [single and paired endpoints](../design-positioned-tag-codec.md).
+
+### Typed Edges
+
+- **`TypedEdgeKind<E : AbcEdge, T : IEntity.Type>(fromType: IEntity.Type, toType: IEntity.Type, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>, nodeTypeName: (AbcNode) -> String?)`** — Supply endpoint types, an Edge type and the properties used for [typed Edges](../design-typed-edges.md).
+- **`requireNodeType(node: AbcNode, expected: IEntity.Type, typeNameOf: (AbcNode) -> String?): Unit`** — Raises `IllegalArgumentException` if the type name differs from `expected.name`.
+- **`AbcMultipleGraph<N, E>.addTypedEdge(from: AbcNode, to: AbcNode, kind: TypedEdgeKind<E, T>, validate: () -> Unit = {}, record: (E) -> Unit = {}): E`** — Check both endpoints and validate the payload before adding or reusing the Edge and calling `record`.
+- **`raiseProperty(entity: X, property: KMutableProperty1<X, C>, value: C, order: Comparator<in C>): Boolean`** — Write and return `true` only for a higher value.
+- **`AbcMultipleGraph<N, E>.getTypedChildren(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>): Sequence<N>`** — List children in outgoing Edge order for the requested type.
+- **`AbcMultipleGraph<N, E>.getSelectedTargets(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, label: Label, select: (NodeID, Label) -> Iterable<E>): Set<N>`** — Return distinct targets in selection order. A missing target raises `IllegalStateException`.
+- **`AbcMultipleGraph<N, E>.getSelectedSources(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>, label: Label, select: (NodeID, Label) -> Iterable<E>): Sequence<N>`** — Return sources of incoming Edges of the requested type under the label selection.
+- **`AbcMultipleGraph<N, E>.requireTypedEdge(edge: E, kind: TypedEdgeKind<E, T>): Unit`** — [Check an existing Edge](../design-typed-edge-check.md) without writing. A wrong type or missing endpoint raises `IllegalArgumentException`.
+
+### Walks and checks
+
+- **`SingleParentChain<S, K>(start: S, keyOf: (S) -> K, countsStart: Boolean = true, parents: (S) -> List<S>?)`** — Consume `states` once. Inspect `end` after exhaustion for a root, repeated key, fork or unavailable parent list.
+- **`provesBackwardToGoal(start: P, isGoal: (P) -> Boolean, admit: (P) -> Boolean, predecessors: (P) -> List<P>?, spend: () -> Boolean): Boolean`** — Requires at least one goal. Fails on exhausted budget, denied admission or a missing predecessor list at a non-goal.
+- **`reachesOrUnknown(start: N, neighbors: (N) -> Iterable<N>, isGoal: (N) -> Boolean, isIncomplete: (N) -> Boolean): Boolean?`** — Returns `true` for a positive-length path to a goal. A miss gives `null` after incomplete exploration and `false` otherwise.
+- **`depthFirstSequence(start: Iterable<T>, children: (T) -> Sequence<T>, keyOf: (T) -> K): Sequence<T>`** — Visit parents before children in [depth-first order](../design-algorithm-depth-first-walk.md). Omit `keyOf` to allow [repeat visits](../spec-algorithm-depth-first-walk.md).
+- **`CycleCutSearch<K, R : Any>(cut: R)`** — Call `visit` to expand a key. An [open key](../design-algorithm-cycle-cut-search.md) returns `cut` under the [reuse rules](../spec-algorithm-cycle-cut-search.md).
+- **`postorderSequence(root: T, children: (T) -> Sequence<T>, keyOf: (T) -> K): Sequence<T>`** — Yield one item per key in [postorder](../design-algorithm-postorder-walk.md) after its [children](../spec-algorithm-postorder-walk.md).
+- **`Sequence<E>.targetsAndOwners(endpoints: (E) -> K, targets: (E) -> Set<T>, owner: (E) -> O): Pair<Map<K, Set<T>>, Map<T, Set<O>>>`** — Return the last target set per endpoint key and distinct owners per target in first-encounter order.
+- **`requireMinimumChildren(node: N, bound: (N) -> Pair<L, Int>?, children: (N, L) -> Sequence<*>, failure: (node: N, label: L, minimum: Int, found: Int) -> Throwable): Unit`** — Count children only when a bound exists. Throw the supplied failure if too few match.
+- **`acquireAll(keys: List<K>, lookup: (K) -> V?, validate: (V) -> Unit, create: (K) -> V): List<V>`** — Validate existing values before creating missing ones.
+- **`firstAncestorOr(start: K, parentOf: (K) -> K?, matches: (K) -> Boolean, otherwise: () -> K): K`** — Test the start before reading its parent. Call `otherwise` on a miss.
+
+### Links, snapshots and loop records
+
+- **`linkDistinct(sources: Iterable<T>, idOf: (T) -> K, skip: K, seen: MutableSet<K> = HashSet(), link: (T) -> Unit): Unit`** — [Link](../design-algorithm-distinct-links.md) the first source per key outside `seen` and `skip`.
+- **`SnapshotLog<P : Any, L : Any, I : Any, V>(idOf: (V) -> I)`** — Use stable keys for [snapshots](../design-snapshot-log.md).
+- **`record(point: P, label: L, values: List<V>): Unit`** — Record each distinct label and ordered key list once per point. Repeated keys within a list count.
+- **`snapshots(point: P): List<Snapshot<L, I>>`** — Return snapshots in first-recorded order.
+- **`LoopRecord<N>.references(node: (N) -> Int, label: (Label) -> Int?, source: (N) -> Int): List<Int>`** — List references in field order. See [Loop record operations](../design-loop-record-operations.md).
+- **`List<LoopBinding<N>>.withBackEdges(arrivals: Iterable<Pair<N, BackEdgeValue<N>>>, isSelf: (LoopBinding<N>, BackEdgeValue<N>) -> Boolean): List<LoopBinding<N>>`** — Replace back edges with arrivals grouped by binding, excluding self references.
+
 ## Configuration
 
 - Supply a unique `graphId: String`, an `IStorage` and the two entity factories in an `AbcMultipleGraph` subclass; construction is shown in [Graph design](../design-graph.md#caller-examples).

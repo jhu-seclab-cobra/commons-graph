@@ -59,6 +59,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - **`val metaNames: Set<String>`** -- All metadata property names.
 - **`getMeta(name: String): IValue?`** -- Retrieve metadata value.
 - **`setMeta(name: String, value: IValue?): Unit`** -- Set or delete (`null`) metadata.
+- **`IStorage.adoptMeta(key: String, expected: T, encode: (T) -> IValue, decode: (IValue) -> T?, writeOnMatch: Boolean, refusal: (found: Any) -> String): Unit`** — [Adopt a missing setting](../design-metadata-adoption.md) or check a stored one. A mismatch raises `IllegalStateException`. Set `writeOnMatch` to rewrite a match.
 
 **Lifecycle**
 
@@ -115,6 +116,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - **`GraphWriter.freeze(): Unit`** — Merges visible data into the Frozen layer.
 - **`GraphWriter.clearActiveLayer(): Unit`** — Discards active changes.
 - **`GraphWriter.clear(): Unit`** — Clears both layers.
+- See [Storage scopes](storage-scopes.md) for the methods of `StorageReadScope` and `StorageWriteScope`.
 
 ### Registered fields and cells
 
@@ -131,41 +133,32 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - **`PropertyValue.get(key: PropertyKey<T>): T`** — Reads a captured payload.
 - **`PropertyValue.members(key: IndexedPropertyKey<*>): List<String>`** — Reads family identifiers.
 - **`PropertyValue.snapshot(): IValue`** — Returns independent compatibility content.
+### Metadata and caches
 
-### `StorageReadScope`
+- **`IndexedRoots(storage: IStorage, counterKey: String, idKeyPrefix: String, pathKeyPrefix: String, numberKeyPrefix: String)`** — Call `add` for a zero-based [root number](../design-indexed-roots.md) and `setNumber` for the [reverse path lookup](../spec-indexed-roots.md).
+- **`RevertAwareCache<K, V>(storage: Any?, load: (K) -> V)`** — Call `complete` to cache reads on `IRevertibleStorage`. A revert or `restart` clears results and resumes uncached reads. Serialize reads and reverts.
+- **`GraphCacheDirectory`** — Use `withLock` for recovery and access to a [cache directory](../design-storage-graph-cache.md). `exportStaged` takes the lock for publication. Call `publish` directly only while holding it.
 
-- **`getNodeInt(id: Int, key: PropertyKey<Int>): Int`** — Raises `IllegalStateException` for an absent required value.
-- **`getNodeLong(id: Int, key: PropertyKey<Long>): Long`** — Raises `IllegalStateException` for an absent required value.
-- **`getEdgeInt(id: Int, key: PropertyKey<Int>, layer: StorageLayer = StorageLayer.VISIBLE): Int`** — Raises `IllegalStateException` for an absent required value.
-- **`getEdgeLong(id: Int, key: PropertyKey<Long>, layer: StorageLayer = StorageLayer.VISIBLE): Long`** — Raises `IllegalStateException` for an absent required value.
-- **`getNodeContents(id: Int): Map<String, PropertyValue>`** — Returns a fixed content map.
-- **`getNodeContent(id: Int, name: String): PropertyValue?`** — Returns the selected immutable value or `null`.
-- **`getEdgeContents(id: Int, layer: StorageLayer = StorageLayer.VISIBLE): Map<String, PropertyValue>?`** — Returns a fixed content map or `null` for an absent image.
-- **`getEdgeContent(id: Int, name: String, layer: StorageLayer = StorageLayer.VISIBLE): PropertyValue?`** — Returns one admitted value or `null`.
-- **`getNodeProperty(id: Int, key: PropertyKey<T>): T?`** — Returns the selected immutable value or `null`.
-- **`getEdgeProperty(id: Int, key: PropertyKey<T>, layer: StorageLayer = StorageLayer.VISIBLE): T?`** — Returns the selected immutable value or `null`.
-- **`edgeCells(id: Int, key: IndexedPropertyKey<T>, layer: StorageLayer = StorageLayer.VISIBLE): CellReader<T>`** — Borrows a reader for the selected family.
-- **`getNodeIDs(): Set<Int>`** — Returns a fixed ID snapshot.
-- **`getEdgeIDs(): Set<Int>`** — Returns a fixed ID snapshot.
-- **`getNodeProperties(id: Int): Map<String, IValue>`** — Returns a detached property map.
-- **`getEdgeProperties(id: Int): Map<String, IValue>`** — Returns a detached property map.
-- **`getEdgeProperties(id: Int, layer: StorageLayer): Map<String, IValue>?`** — Returns a detached map or `null` for an absent image.
-- **`getIncomingEdges(id: Int, group: String? = null): Iterator<Int>`** — Returns an ordered iterator valid during the callback.
-- **`getOutgoingEdges(id: Int, group: String? = null): Iterator<Int>`** — Returns an ordered iterator valid during the callback.
+### Buffer ownership and publication
 
-### `StorageWriteScope`
+- **`InterpretationStorage.withBuffer(completed: (R) -> Boolean, body: () -> R): R`** — Commit if `completed` accepts the result. Discard a still-open buffer on rejection or failure.
+- **`BufferRun<out O : Any, out T : Any>(buffer: WriteBuffer, owner: O?, tag: T?)`** — Read the buffer, its optional owner and its optional side tag.
+- **`BufferRuns<O : Any, T : Any>(storage: InterpretationStorage)`** — Use `startBody` to open a run and `endRun` to commit it. `nested` resumes the caller after a nested body. Inspect `runs` for [kept buffers](../design-buffer-ownership.md).
+- **`BufferRuns.openSide(): WriteBuffer`** — Follow with `keepSide(tag)` to commit or `discardSide()` to discard.
+- **`BufferRuns.keep(buffer: WriteBuffer): Unit`** — Include an untagged buffer in the kept list. Use `discardOpen()` for a [pending run](../spec-buffer-ownership.md).
+- **`PublicationGuard.publish(isUnapplied: () -> Boolean, publish: () -> Unit): Unit`** — Check `canDiscard` before discarding. `publish` disables discard and restores it on a merge conflict only when `isUnapplied()` returns `true`.
+- **`InterpretationStorage.retireWithRoots(dropped: List<WriteBuffer>, explicit: Collection<Int>, edges: Set<Int> = emptySet()): List<WriteBuffer>`** — Return the buffers from `dropped` that were retained, in input order.
 
-- **`validateNodeContents(properties: Map<String, PropertyValue?>): Unit`** — Validates without publishing.
-- **`validateEdgeContents(tag: String, properties: Map<String, PropertyValue?>): Unit`** — Validates without publishing.
-- **`captureNodeContents(properties: Map<String, IValue?>): Map<String, PropertyValue?>`** — Captures updates without publishing.
-- **`captureEdgeContents(tag: String, properties: Map<String, IValue?>): Map<String, PropertyValue?>`** — Captures updates without publishing.
-- **`setNodeContents(id: Int, properties: Map<String, PropertyValue?>): Unit`** — Validates the whole update and reuses admitted payloads.
-- **`setEdgeContents(id: Int, properties: Map<String, PropertyValue?>): Unit`** — Validates the whole update and reuses admitted payloads.
-- **`setNodeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit`** — Captures before writing. Pass `null` to delete.
-- **`setEdgeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit`** — Captures before writing. Pass `null` to delete.
-- **`setEdgeCell(id: Int, key: IndexedPropertyKey<T>, first: String, second: String, value: T?): Unit`** — Captures the cell and updates membership atomically. Pass `null` to delete.
-- **`addNode(properties: Map<String, IValue> = emptyMap()): Int`** — Captures properties and returns the new ID.
-- **`addEdge(src: Int, dst: Int, tag: String, properties: Map<String, IValue> = emptyMap()): Int`** — Captures properties and returns the new ID.
+### Suppliers and images
+
+- **`Supplied<T>.observed(observe: (Set<WriteBuffer>) -> Unit): T`** — Pass the suppliers to `observe` and return the supplied value.
+- **`observedReads(storage: ContentStorage, observe: ((Set<WriteBuffer>) -> Unit)?): ObservedReads`** — Use [observed reads](../design-observed-images.md) when both an observer and an interpretation view exist. Otherwise read without reporting.
+- **`ObservedReads.lookupNode(id: Int, found: () -> I?, read: () -> I): I`** — Return a known image or report the allocating buffer before reading on a miss.
+- **`ObservedReads.captureEdge(id: Int, acceptTag: (String) -> Boolean, reserved: Set<String>, resolveSource: (Int) -> E, resolveTarget: (Int) -> E, image: (source: E, target: E, tag: String, contents: MutableMap<String, PropertyValue>) -> I): I?`** — Return `null` for a rejected tag. Otherwise resolve both endpoints and build the [image](../spec-observed-images.md) without reserved keys.
+- **`ContentMap.withoutKeys(reserved: Set<String>): MutableMap<String, PropertyValue>`** — Copy the entries except those with reserved names.
+- **`SuppliedEdgeReads.walkSuppliedEdges(nodeRow: Int?, direction: EdgeDirection, observe: (Set<WriteBuffer>) -> Unit, acceptTag: (String) -> Boolean, resolveEndpoint: (Int) -> E?, build: (src: E, dst: E, tag: String, contents: () -> ContentMap) -> R): Sequence<R>`** — Lazily filter by tag and resolve both endpoints before reporting structure suppliers. Call `contents` to read and report contents on demand.
+- **`IStorage.readEdgesInGroups(expectedTagGroup: (String) -> String, groups: Set<String>, tagOf: (E) -> String, readIndexed: () -> Sequence<E>, readAll: () -> Sequence<E>, filterIndexed: Boolean = false): Sequence<E>`** — Use [indexed reads](../design-grouped-edge-read.md) when `tagGroup` is the same function as `expectedTagGroup`. Otherwise filter the full read.
+- **`ContentMap.groupCells(key: IndexedPropertyKey<T>, accept: (first: String, second: String) -> Boolean, keysOf: (first: String, cell: T) -> Iterable<K>): Map<K, Set<String>>`** — Group the second address components of accepted cells by keys derived from the first component and payload.
 
 ## Configuration
 
