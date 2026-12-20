@@ -77,3 +77,9 @@
 | [spec-algorithm-transparent-elements.md](spec-algorithm-transparent-elements.md) | Replacement of transparent elements in first-occurrence order |
 | [design-algorithm-edge-targets.md](design-algorithm-edge-targets.md) | Targets by endpoint key and owners by target |
 | [spec-algorithm-edge-targets.md](spec-algorithm-edge-targets.md) | Edge selection, owner order and bounds |
+| [design-algorithm-nested-walk.md](design-algorithm-nested-walk.md) | `walkNested` item and exit events |
+| [spec-algorithm-nested-walk.md](spec-algorithm-nested-walk.md) | Nested list order and iterator bounds |
+| [design-algorithm-version-fold.md](design-algorithm-version-fold.md) | `foldVersions` expansion and continuation |
+| [spec-algorithm-version-fold.md](spec-algorithm-version-fold.md) | Version order and deferred prior read |
+| [design-algorithm-incomplete-components.md](design-algorithm-incomplete-components.md) | `incompleteComponents` inputs and result |
+| [spec-algorithm-incomplete-components.md](spec-algorithm-incomplete-components.md) | Reverse dependencies and closure |
