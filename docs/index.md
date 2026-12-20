@@ -163,6 +163,10 @@
 | [spec-collapse-carriers.md](spec-collapse-carriers.md) | Cursor and breadth-first arrival walk |
 | [design-collapse-views.md](design-collapse-views.md) | Per-run views and visible origins |
 | [spec-collapse-views.md](spec-collapse-views.md) | View reuse, moves, cut repair and replay |
+| [design-snapshot-log.md](design-snapshot-log.md) | Ordered snapshots by point |
+| [spec-snapshot-log.md](spec-snapshot-log.md) | Recording and reading distinct label and key lists |
+| [design-metadata-adoption.md](design-metadata-adoption.md) | Checking a metadata entry on open |
+| [spec-metadata-adoption.md](spec-metadata-adoption.md) | Adoption, refusal and rewriting a match |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |

@@ -83,3 +83,5 @@
 | [spec-algorithm-version-fold.md](spec-algorithm-version-fold.md) | Version order and deferred prior read |
 | [design-algorithm-incomplete-components.md](design-algorithm-incomplete-components.md) | `incompleteComponents` inputs and result |
 | [spec-algorithm-incomplete-components.md](spec-algorithm-incomplete-components.md) | Reverse dependencies and closure |
+| [design-algorithm-distinct-links.md](design-algorithm-distinct-links.md) | Linking the first source of each eligible key |
+| [spec-algorithm-distinct-links.md](spec-algorithm-distinct-links.md) | Source order and shared keys across targets |
