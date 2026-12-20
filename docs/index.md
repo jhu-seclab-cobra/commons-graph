@@ -173,6 +173,16 @@
 | [spec-algorithm-tree-fold.md](spec-algorithm-tree-fold.md) | Iterative fold of a tree of caller frames |
 | [design-algorithm-level-reads.md](design-algorithm-level-reads.md) | `readLevels`: the types of the level reads |
 | [spec-algorithm-level-reads.md](spec-algorithm-level-reads.md) | Level-by-level reads of one candidate per group |
+| [design-rival-label-filter.md](design-rival-label-filter.md) | `onlyRivalLabels`: the types of the rival label filter |
+| [spec-rival-label-filter.md](spec-rival-label-filter.md) | The test for rival-only labels over caller keys and labels |
+| [design-label-partition-descendants.md](design-label-partition-descendants.md) | `partitionDescendants`: the types of the descendant filter |
+| [spec-label-partition-descendants.md](spec-label-partition-descendants.md) | Selection of the strict descendants in one partition from a sequence of labeled items |
+| [design-label-group-membership.md](design-label-group-membership.md) | `groupMembership`: the types of the memoized group projection |
+| [spec-label-group-membership.md](spec-label-group-membership.md) | The cached test of group membership over labels |
+| [design-grouped-edge-read.md](design-grouped-edge-read.md) | The grouped edge read on `IStorage` |
+| [spec-grouped-edge-read.md](spec-grouped-edge-read.md) | The choice between an indexed Tag group read and a filtered full read |
+| [design-positioned-tag-codec.md](design-positioned-tag-codec.md) | `PositionedTagCodec`: the text codec of up to two `NodeID` endpoints |
+| [spec-positioned-tag-codec.md](spec-positioned-tag-codec.md) | Length-prefixed framing and the endpoint encoding |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
