@@ -105,3 +105,5 @@
 | [spec-algorithm-closure-index.md](spec-algorithm-closure-index.md) | Indexing incoming records by predecessor |
 | [design-algorithm-matching-ancestor.md](design-algorithm-matching-ancestor.md) | Matching adjacent items on a parent chain |
 | [spec-algorithm-matching-ancestor.md](spec-algorithm-matching-ancestor.md) | Finding the first matching ancestor |
+| [design-algorithm-state-replay.md](design-algorithm-state-replay.md) | Advancing a set of states by one input at a time |
+| [spec-algorithm-state-replay.md](spec-algorithm-state-replay.md) | Replaying inputs over a set of states |
