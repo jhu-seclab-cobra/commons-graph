@@ -63,3 +63,9 @@
 | [spec-algorithm-three-valued-reach.md](spec-algorithm-three-valued-reach.md) | Reachability that answers yes, no or unknown |
 | [design-algorithm-ambiguous-groups.md](design-algorithm-ambiguous-groups.md) | `ambiguousGroupMembers`: the types of the ambiguous group selection |
 | [spec-algorithm-ambiguous-groups.md](spec-algorithm-ambiguous-groups.md) | Members of the groups of two or more items that share a key |
+| [design-algorithm-depth-first-walk.md](design-algorithm-depth-first-walk.md) | `depthFirstSequence`: the types of the depth-first walk |
+| [spec-algorithm-depth-first-walk.md](spec-algorithm-depth-first-walk.md) | The lazy depth-first walk, unkeyed or visiting each key once |
+| [design-algorithm-cycle-cut-search.md](design-algorithm-cycle-cut-search.md) | `CycleCutSearch`: the types of the cycle-cut search |
+| [spec-algorithm-cycle-cut-search.md](spec-algorithm-cycle-cut-search.md) | The memoized search that cuts a cycle at its entry key |
+| [design-algorithm-postorder-walk.md](design-algorithm-postorder-walk.md) | `postorderSequence`: the types of the postorder walk |
+| [spec-algorithm-postorder-walk.md](spec-algorithm-postorder-walk.md) | The lazy postorder walk that visits each key once |
