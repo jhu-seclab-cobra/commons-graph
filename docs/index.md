@@ -167,6 +167,8 @@
 | [spec-snapshot-log.md](spec-snapshot-log.md) | Recording and reading distinct label and key lists |
 | [design-metadata-adoption.md](design-metadata-adoption.md) | Checking a metadata entry on open |
 | [spec-metadata-adoption.md](spec-metadata-adoption.md) | Adoption, refusal and rewriting a match |
+| [design-loop-record-operations.md](design-loop-record-operations.md) | Reading loop references and replacing back edges |
+| [spec-loop-record-operations.md](spec-loop-record-operations.md) | Listing references and replacing the back edges of a loop record |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
