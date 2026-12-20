@@ -1,10 +1,13 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
+import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
 import edu.jhu.cobra.commons.value.IntVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -15,7 +18,9 @@ import kotlin.test.assertTrue
  * - `a nested owner that throws keeps a run another owner's write names` -- the retirement keeps it under its owner
  * - `a nested owner that throws with no kept run leaves no run` -- the retirement releases every run of the owner
  * - `the invoker continues in a new run after a throw` -- the invoker's writes land in a run of the body
- * - `a side run is kept with a tag or discarded` -- JOIN-style runs outside the owners
+ * - `a side run keeps its supplied node with the caller tag` -- commit the supplier without an owner
+ * - `a side run discards writes for an existing node` -- return the existing node without computing a tag
+ * - `a throwing side run stays open for discardOpen` -- preserve the exception and discard the writes on request
  */
 internal class BufferRunsTest {
     private class Owner
@@ -104,19 +109,50 @@ internal class BufferRunsTest {
     }
 
     @Test
-    fun `a side run is kept with a tag or discarded`() {
-        scope.startBody()
-        scope.endRun()
-        val kept = scope.openSide()
-        scope.keepSide("header")
-        val dropped = scope.openSide()
-        val gone = view.addNode()
-        scope.discardSide()
+    public fun `a side run keeps its supplied node with the caller tag`() {
+        val graph = TestMultipleGraph(view)
+        val node = scope.keepSideIfSupplied(tag = { "kept-${it.id}" }) { graph.addNode("a") }
 
-        assertEquals(listOf("header"), scope.runs.map { it.tag })
-        assertSame(kept, scope.runs.single().buffer)
-        assertEquals(WriteBuffer.State.DISCARDED, dropped.state)
-        assertFalse(view.containsNode(gone))
+        val run = scope.runs.single()
+        assertSame(node, graph.getNode("a"))
+        assertSame(run.buffer, view.nodeSupplier(node.storageId))
+        assertEquals(WriteBuffer.State.COMMITTED, run.buffer.state)
+        assertNull(run.owner)
+        assertEquals("kept-a", run.tag)
+        entry.discard()
+    }
+
+    @Test
+    public fun `a side run discards writes for an existing node`() {
+        val node = TestMultipleGraph(view).addNode("a")
+        var added = 0
+        val returned = scope.keepSideIfSupplied(tag = { error("Unexpected tag") }) {
+            added = view.addNode()
+            node
+        }
+
+        assertSame(node, returned)
+        assertFalse(view.containsNode(added))
+        assertEquals(emptyList(), scope.runs)
+        entry.discard()
+    }
+
+    @Test
+    public fun `a throwing side run stays open for discardOpen`() {
+        val failure = IllegalStateException("Body failed")
+        var added = 0
+        val thrown = assertFailsWith<IllegalStateException> {
+            scope.keepSideIfSupplied<TestNode>(tag = { it.id }) {
+                added = view.addNode()
+                throw failure
+            }
+        }
+
+        assertSame(failure, thrown)
+        assertEquals(WriteBuffer.State.OPEN, view.nodeSupplier(added)?.state)
+        scope.discardOpen()
+        assertFalse(view.containsNode(added))
+        assertEquals(emptyList(), scope.runs)
         entry.discard()
     }
 }

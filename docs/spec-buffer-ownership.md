@@ -91,4 +91,6 @@ O(1) beyond `publish` and, on a conflict, one `isUnapplied` call.
 
 ## Side Run
 
-`openSide` opens a buffer and makes it the open run without recording it. `keepSide(tag)` commits it and appends a run with no owner and `tag`; `discardSide` discards it. `keep(buffer)` appends a run with no owner and no tag. `discardOpen` discards the open run if there is one. Each is O(1).
+With no run open, `keepSideIfSupplied(tag, body)` opens a side buffer as the open run and calls `body`. If the buffer supplied the returned Node, compute `tag(node)`, commit the buffer and append a run with that tag and no owner. Otherwise discard the buffer. Return the same Node. If `body` or `tag` throws, propagate the exception and leave the run open for `discardOpen`.
+
+`keep(buffer)` appends a run with no owner and no tag. `discardOpen` discards the open run if there is one. Each operation takes O(1) time beyond the callbacks and Storage operations.

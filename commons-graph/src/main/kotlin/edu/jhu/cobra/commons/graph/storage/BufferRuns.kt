@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.NodeIdentity
+
 /**
  * The writes of one scope split into runs by owner, each run in a buffer of its own. A run is one uninterrupted stretch
  * of writes of the body or of one nested owner; a nested owner ends the run of its invoker and the invoker's next run
@@ -15,7 +17,7 @@ package edu.jhu.cobra.commons.graph.storage
  * @param storage The storage whose buffers the runs use.
  */
 public class BufferRuns<O : Any, T : Any>(
-    private val storage: InterpretationStorage,
+    @PublishedApi internal val storage: InterpretationStorage,
 ) {
     private var open: WriteBuffer? = null
     private var writer: O? = null
@@ -91,25 +93,35 @@ public class BufferRuns<O : Any, T : Any>(
     }
 
     /**
-     * Opens a buffer outside the runs: it belongs to no owner and is not in [runs] until [keepSide].
+     * Runs [body] in a side buffer and returns its Node. If the buffer supplied that Node, the scope commits
+     * the buffer and records it in [runs] with no owner and the result of [tag]. Otherwise it discards the buffer.
      *
-     * @return The opened buffer, which is the open run until [keepSide] or [discardSide].
+     * If [body] or [tag] throws, the exception propagates and the run stays open for [discardOpen].
+     *
+     * @throws IllegalStateException A run is already open.
      */
-    public fun openSide(): WriteBuffer = storage.openBuffer().also { open = it }
+    public inline fun <N : NodeIdentity> keepSideIfSupplied(
+        crossinline tag: (N) -> T,
+        crossinline body: () -> N,
+    ): N {
+        val side = openSide()
+        val node = body()
+        if (storage.nodeSupplier(node.storageId) === side) keepSide(tag(node)) else discardOpen()
+        return node
+    }
 
-    /** Commits the buffer [openSide] opened and records it in [runs] with [tag]. */
-    public fun keepSide(tag: T) {
+    @PublishedApi
+    internal fun openSide(): WriteBuffer {
+        check(open == null) { "A run is already open" }
+        return storage.openBuffer().also { open = it }
+    }
+
+    @PublishedApi
+    internal fun keepSide(tag: T) {
         val side = checkNotNull(open) { "No run is open" }
         open = null
         side.commit()
         kept += BufferRun(side, null, tag)
-    }
-
-    /** Discards the buffer [openSide] opened. */
-    public fun discardSide() {
-        val side = checkNotNull(open) { "No run is open" }
-        open = null
-        side.discard()
     }
 
     /** Records [buffer], committed and kept by an earlier retirement, in [runs] with no owner and no tag. */
