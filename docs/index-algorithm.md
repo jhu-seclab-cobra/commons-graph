@@ -99,3 +99,9 @@
 | [spec-algorithm-state-walk.md](spec-algorithm-state-walk.md) | Walking states by key |
 | [design-algorithm-acquisition-and-checks.md](design-algorithm-acquisition-and-checks.md) | Checking a child count, acquiring a value and finding an ancestor |
 | [spec-algorithm-acquisition-and-checks.md](spec-algorithm-acquisition-and-checks.md) | Minimum children, acquisition and ancestor search |
+| [design-algorithm-container-slots.md](design-algorithm-container-slots.md) | Binding nested slots in breadth-first order |
+| [spec-algorithm-container-slots.md](spec-algorithm-container-slots.md) | Walking the slots of nested containers |
+| [design-algorithm-closure-index.md](design-algorithm-closure-index.md) | Grouping incoming records under their predecessor |
+| [spec-algorithm-closure-index.md](spec-algorithm-closure-index.md) | Indexing incoming records by predecessor |
+| [design-algorithm-matching-ancestor.md](design-algorithm-matching-ancestor.md) | Matching adjacent items on a parent chain |
+| [spec-algorithm-matching-ancestor.md](spec-algorithm-matching-ancestor.md) | Finding the first matching ancestor |
