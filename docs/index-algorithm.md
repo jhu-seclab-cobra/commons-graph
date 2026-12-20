@@ -85,3 +85,9 @@
 | [spec-algorithm-incomplete-components.md](spec-algorithm-incomplete-components.md) | Reverse dependencies and closure |
 | [design-algorithm-distinct-links.md](design-algorithm-distinct-links.md) | Linking the first source of each eligible key |
 | [spec-algorithm-distinct-links.md](spec-algorithm-distinct-links.md) | Source order and shared keys across targets |
+| [design-algorithm-memoized-rewrite.md](design-algorithm-memoized-rewrite.md) | Reusing the rewrite of a completed vertex |
+| [spec-algorithm-memoized-rewrite.md](spec-algorithm-memoized-rewrite.md) | Rewriting vertices with a cache |
+| [design-algorithm-terminal-vertices.md](design-algorithm-terminal-vertices.md) | Yielding terminal vertices as the walk reaches them |
+| [spec-algorithm-terminal-vertices.md](spec-algorithm-terminal-vertices.md) | Finding terminal vertices on demand |
+| [design-algorithm-visible-entries.md](design-algorithm-visible-entries.md) | Emitting the entries a walk can see |
+| [spec-algorithm-visible-entries.md](spec-algorithm-visible-entries.md) | Visible entries in breadth-first order |
