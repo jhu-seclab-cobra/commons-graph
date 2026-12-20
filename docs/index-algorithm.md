@@ -107,3 +107,7 @@
 | [spec-algorithm-matching-ancestor.md](spec-algorithm-matching-ancestor.md) | Finding the first matching ancestor |
 | [design-algorithm-state-replay.md](design-algorithm-state-replay.md) | Advancing a set of states by one input at a time |
 | [spec-algorithm-state-replay.md](spec-algorithm-state-replay.md) | Replaying inputs over a set of states |
+| [design-algorithm-first-marked-walk.md](design-algorithm-first-marked-walk.md) | Walking incoming markers and keeping the first per key |
+| [spec-algorithm-first-marked-walk.md](spec-algorithm-first-marked-walk.md) | Keeping the first marker for each key |
+| [design-algorithm-insertion-propagation.md](design-algorithm-insertion-propagation.md) | Passing each new insertion on to its readers |
+| [spec-algorithm-insertion-propagation.md](spec-algorithm-insertion-propagation.md) | Propagating an insertion to readers |
