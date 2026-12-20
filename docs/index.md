@@ -153,6 +153,10 @@
 | [spec-qualified-keys.md](spec-qualified-keys.md) | Join, split and rename steps of a qualified tag |
 | [design-position-index.md](design-position-index.md) | `PositionIndex` and `labelsByLayer`: grouped outgoing read and layer of a label |
 | [spec-position-index.md](spec-position-index.md) | Grouped read, cached selection and layer steps |
+| [design-row-ownership.md](design-row-ownership.md) | `holdsRow`: the types of the row ownership test |
+| [spec-row-ownership.md](spec-row-ownership.md) | Whether a graph holds the storage row of a node |
+| [design-role-lookup.md](design-role-lookup.md) | `RoleLookup`, `RoleMatch`: the types of the role lookup |
+| [spec-role-lookup.md](spec-role-lookup.md) | The remembered lookup of the owner and role at a position |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |

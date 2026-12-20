@@ -69,3 +69,5 @@
 | [spec-algorithm-cycle-cut-search.md](spec-algorithm-cycle-cut-search.md) | The memoized search that cuts a cycle at its entry key |
 | [design-algorithm-postorder-walk.md](design-algorithm-postorder-walk.md) | `postorderSequence`: the types of the postorder walk |
 | [spec-algorithm-postorder-walk.md](spec-algorithm-postorder-walk.md) | The lazy postorder walk that visits each key once |
+| [design-algorithm-backward-targets.md](design-algorithm-backward-targets.md) | `backwardTargets`: the types of the backward target test |
+| [spec-algorithm-backward-targets.md](spec-algorithm-backward-targets.md) | Which targets a later jump with the same key reaches |
