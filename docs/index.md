@@ -143,6 +143,16 @@
 | [spec-metadata-sequence.md](spec-metadata-sequence.md) | Metadata sequence next and saved count steps |
 | [design-numeric-id-order.md](design-numeric-id-order.md) | `numericIdOrder`: the comparator of IDs by numeric suffix |
 | [spec-numeric-id-order.md](spec-numeric-id-order.md) | Numeric ID order comparison steps |
+| [design-unordered-pair.md](design-unordered-pair.md) | `UnorderedPair`: two distinct values compared and hashed in either order |
+| [spec-unordered-pair.md](spec-unordered-pair.md) | Order-free equality and the sum-plus-product hash of a pair |
+| [design-agreed-value.md](design-agreed-value.md) | `agreedValue`: the one value a projection gives on every element |
+| [spec-agreed-value.md](spec-agreed-value.md) | The loop that returns the agreed value or null |
+| [design-nullable-get-or-put.md](design-nullable-get-or-put.md) | `getOrPutNullable`: a map read that keeps a null result |
+| [spec-nullable-get-or-put.md](spec-nullable-get-or-put.md) | The presence test and store behind the null-keeping read |
+| [design-qualified-keys.md](design-qualified-keys.md) | `QualifiedTags`: a fixed-width qualifier after a separator in a tag |
+| [spec-qualified-keys.md](spec-qualified-keys.md) | Join, split and rename steps of a qualified tag |
+| [design-position-index.md](design-position-index.md) | `PositionIndex` and `labelsByLayer`: grouped outgoing read and layer of a label |
+| [spec-position-index.md](spec-position-index.md) | Grouped read, cached selection and layer steps |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
