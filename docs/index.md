@@ -157,6 +157,12 @@
 | [spec-row-ownership.md](spec-row-ownership.md) | Whether a graph holds the storage row of a node |
 | [design-role-lookup.md](design-role-lookup.md) | `RoleLookup`, `RoleMatch`: the types of the role lookup |
 | [spec-role-lookup.md](spec-role-lookup.md) | The remembered lookup of the owner and role at a position |
+| [design-frozen-adoption.md](design-frozen-adoption.md) | Parent and writer adoption from a frozen row |
+| [spec-frozen-adoption.md](spec-frozen-adoption.md) | Own counts and distinct matching writers |
+| [design-collapse-carriers.md](design-collapse-carriers.md) | Carrier scans and earlier arrivals |
+| [spec-collapse-carriers.md](spec-collapse-carriers.md) | Cursor and breadth-first arrival walk |
+| [design-collapse-views.md](design-collapse-views.md) | Per-run views and visible origins |
+| [spec-collapse-views.md](spec-collapse-views.md) | View reuse, moves, cut repair and replay |
 | [impl.md](impl.md) | External APIs and dependency coordinates |
 | [glossary/index.md](glossary/index.md) | Established terms and their entry files |
 | [llms.txt](llms.txt) | Agent-facing documentation entry point |
