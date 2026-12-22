@@ -10,13 +10,13 @@ Algorithm: [Revert-aware result cache](spec-storage-revert-cache.md). Storage co
 - **Exceptions**: none of its own; an exception of the loader propagates to the caller of `get` and keeps nothing for that key
 - **Dependency roles**: Helper: `RevertAwareCache` owns the kept results and the completion mark. The caller owns the loader and decides when a run begins and completes.
 
-The cache serves a caller that reads keyed results derived from a storage and wants to reuse them only while they cannot have changed. A result is reusable after its run completed, until the next run begins or the storage reverts. The cache carries no domain name, domain type or field of any consumer.
+The cache serves a caller that reads keyed results derived from a storage and wants to reuse them only while they cannot have changed. A non-null result on revertible Storage is reusable after its run completes, until the next run begins or the storage reverts. The cache carries no domain name, domain type or field of any consumer.
 
 ## Class / Type Specifications
 
 ### RevertAwareCache
 
-**Responsibility:** Keyed read cache with one completion mark. Reads before the mark load and keep nothing; reads after it keep each loaded result. A restart or a revert of the storage clears both the kept results and the mark. Not thread-safe.
+**Responsibility:** Before completion or on non-revertible Storage every read loads. After completion on revertible Storage the cache reuses non-null results. A null result is loaded again on the next read. Restart or revert clears the cache and completion mark. The cache is not thread-safe.
 
 **State:** the completion mark, the map of kept results, and whether the given storage is an `IRevertibleStorage`.
 
@@ -24,7 +24,7 @@ The cache serves a caller that reads keyed results derived from a storage and wa
 
 | Method | Behavior | Input | Output | Errors |
 |--------|----------|-------|--------|--------|
-| `get` | After `complete`, returns the kept result of the key, loading and keeping it on a miss; before `complete`, loads without keeping. | `key: K` | `V` | the loader's own |
+| `get` | With the completion mark, reuse a non-null result or load and store the value. Without the mark, load without keeping. | `key: K` | `V` | the loader's own |
 | `restart` | Drops the kept results and clears the completion mark. | -- | -- | -- |
 | `complete` | Sets the completion mark when the storage is revertible; leaves it clear otherwise. | -- | -- | -- |
 

@@ -53,7 +53,7 @@ Retire a list of buffers under explicit roots and report which of them the retir
 ### Steps
 
 1. Compute `roots = retirementRoots(dropped, explicit, edges)`.
-2. Call `retire(dropped, roots)`; its result is the set of released buffers.
+2. Convert the list returned by `retire(dropped, roots)` to a hash set of released buffers.
 3. Return `dropped` without the released buffers, in order.
 
 ### Invariants

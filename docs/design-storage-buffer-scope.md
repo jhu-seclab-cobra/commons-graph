@@ -7,7 +7,7 @@ Algorithm: [Buffer scope and supplier observation specification](spec-storage-bu
 - **Functions:** Public inline `InterpretationStorage.withBuffer` in `WriteBufferScope.kt` and public inline `Supplied<T>.observed` in `SuppliedObservation.kt` (`edu.jhu.cobra.commons.graph.storage`).
 - **Relationships:** `withBuffer` delegates buffer lifecycle and state transitions to `InterpretationStorage.openBuffer`, `WriteBuffer.commit` and `WriteBuffer.discard` on `BufferStack`. `observed` consumes a `Supplied<T>` produced by `SuppliedReads` or `SuppliedEdgeReads` and passes `Supplied.suppliers` to a caller-supplied observer.
 - **Abstract:** None; the result type `R` / value type `T`, the completion predicate `completed`, and the observer `observe` are type and function parameters.
-- **Exceptions:** None of their own; `withBuffer` propagates any exception from `body`, `completed`, `commit` or `discard` after discarding any still-open buffer once, and `observed` propagates any exception from `observe`.
+- **Exceptions:** A discard failure propagates from `finally` and can replace a pending exception. Other errors propagate when cleanup succeeds. `observed` propagates exceptions from `observe`.
 - **Dependency roles:** Helper extensions over `InterpretationStorage`, `WriteBuffer`, and `Supplied`. Neither carries any domain type, result type, ownership rule, or publication policy.
 
 ## Function Specifications
@@ -19,7 +19,7 @@ Algorithm: [Buffer scope and supplier observation specification](spec-storage-bu
 - **Inputs:**
   - `completed: (R) -> Boolean` — predicate evaluated once on the result of `body`.
   - `body: () -> R` — computation whose writes target the opened buffer.
-- **Buffer-state guarantee:** Opens one buffer via `openBuffer()` before `body`. When `body` returns normally and `completed(result)` is true, commits the buffer; otherwise discards it. When `body`, `completed`, `commit` or `discard` throws while the buffer is still `WriteBuffer.State.OPEN`, discards the buffer once before propagating the exception. On return or unwind, the opened buffer is closed exactly once and the innermost open buffer on `InterpretationStorage` is restored to the enclosing buffer (or none).
+- **Buffer-state guarantee:** Opens one buffer via `openBuffer()` before `body`. When `body` returns normally and `completed(result)` is true, commits the buffer; otherwise discards it. On exit without a successful commit, `finally` calls `discard` once if the buffer remains open. Successful cleanup restores the enclosing buffer. If `discard` throws, the exception propagates without a retry and the buffer may remain open.
 - **Cost:** Opens one buffer and closes it once per call; being `inline`, it allocates no function object for `completed` or `body`.
 
 ### `Supplied<T>.observed(observe)`

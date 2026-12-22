@@ -8,7 +8,7 @@ Layered Storage: the composition of an immutable Frozen layer and a mutable Acti
 
 ### Layered Storage
 - **Definition:** A Storage that combines read-only saved data with writable changes in one view for phase-based analysis.
-- **Example:** A `LayeredStorageImpl` after one `freeze` → one Frozen layer holding every entity added so far and an empty Active layer.
+- **Example:** Add Nodes `a` and `b`, delete `b`, then freeze. The Frozen layer contains only `a` and the Active layer is empty.
 - **Source:** `storage/LayeredStorageImpl.kt` `LayeredStorageImpl`; `docs/design-storage.md` LayeredStorageImpl
 
 ### Frozen layer
@@ -17,8 +17,8 @@ Layered Storage: the composition of an immutable Frozen layer and a mutable Acti
 - **Source:** `docs/design-storage-access.md` Typed adjacency and frozen arrays; `storage/FrozenLayer.kt` `FrozenLayer`
 
 ### Active layer
-- **Definition:** The mutable layer of a Layered Storage that receives every write, records edits and deletions of frozen entities, and lets a read fall through to the Frozen layer for what it does not hold.
-- **Example:** A frozen node `a` whose property `p` is set after the freeze → the Active layer holds the edit of `p`; a read of another property of `a` falls through to the Frozen layer.
+- **Definition:** The writable layer of Layered Storage that holds new rows, promoted Nodes, Edge edits and deletion markers under the layer selection rules.
+- **Example:** After a write to `p` on frozen Node `a`, reads of `a` use its complete promoted row in the Active layer.
 - **Source:** `storage/ActiveLayer.kt` `ActiveLayer`; `storage/LayeredStorageImpl.kt` `clearActiveLayer`
 
 ### Freeze
@@ -46,8 +46,53 @@ Layered Storage: the composition of an immutable Frozen layer and a mutable Acti
 
 ## Buffers and suppliers
 
+### Write buffer
+- **Definition:** A scope that collects Graph writes until commit, discard or hold.
+- **Example:** A property update after `openBuffer()` belongs to the open buffer.
+- **Source:** `storage/WriteBuffer.kt` `WriteBuffer`
+
+### Held buffer
+- **Definition:** An outermost Write buffer awaiting publication or release.
+- **Example:** After `hold()`, a new Node can be visible before its Edges are published.
+- **Source:** `storage/WriteBuffer.kt` `HoldableBuffer`
+
+### Writer of a key
+- **Definition:** A Held buffer that wrote a property or metadata key directly or through committed children.
+- **Example:** When a child writes `p` and commits into `b`, the writer of `p` is `b` once held.
+- **Source:** `storage/GroupImage.kt` `GroupImage`
+
+### Publication group
+- **Definition:** A set of Held buffers checked together before any of their changes are applied.
+- **Example:** Two buffers submitted together for publication form one group.
+- **Source:** `docs/spec-publication.md`
+
+### Property family
+- **Definition:** An anchor property and the properties with a given member prefix on one Edge tag.
+- **Example:** For tag `t`, anchor `keys` and prefix `v.`, the family includes `keys` and `v.a`.
+- **Source:** `storage/EdgePropertyFamilies.kt` `EdgePropertyFamilies`
+
+### Tombstone
+- **Definition:** A deletion marker in the Active layer that hides a frozen entity.
+- **Example:** Deleting frozen Edge `e` leaves a marker that hides `e` until the Active layer is cleared or frozen.
+- **Source:** `docs/model.md` Layered Storage lifecycle
+
+### Property row
+- **Definition:** The named property values of one entity.
+- **Example:** A Node with only `p = 1` has a row containing that single binding.
+- **Source:** `docs/design-storage.md` `IStorage`
+
+### Adjacency list
+- **Definition:** The incident Edges of one Node in a specified direction.
+- **Example:** For `a → b` and `c → a`, the outgoing list of `a` contains only `a → b`.
+- **Source:** `docs/design-storage-access.md` Typed adjacency and frozen arrays
+
+### Snapshot
+- **Definition:** A selection fixed at a specified read boundary, with membership alone or both membership and values fixed.
+- **Example:** `getLabeledEdges` fixes carrier membership during selection without copying Edge properties.
+- **Source:** `poset/PosetTrait.kt` `getLabeledEdges`
+
 ### Buffer run
-- **Definition:** An uninterrupted sequence of writes by one owner in a single write buffer.
+- **Definition:** A record that pairs a Write buffer with an optional owner and an optional side tag.
 - **Example:** A side buffer kept with tag `t` → a run with no owner and tag `t`.
 - **Source:** `storage/BufferRun.kt` `BufferRun`
 
@@ -117,7 +162,7 @@ Layered Storage: the composition of an immutable Frozen layer and a mutable Acti
 
 ### Revert-aware cache
 - **Definition:** A store of read results that retains values after completion on revertible Storage and clears them on restart or revert.
-- **Example:** Two reads of `k` after completion on revertible Storage → the second reuses the first result until a revert or restart.
+- **Example:** After completion on revertible Storage, a second read of `k` reuses a non-null result until restart or revert.
 - **Source:** `storage/RevertAwareCache.kt` `RevertAwareCache`
 
 ### Graph cache directory

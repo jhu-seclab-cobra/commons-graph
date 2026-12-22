@@ -34,11 +34,11 @@ A caller keeps one exported graph per cache directory and replaces it whole. Rea
 |----------|----------|-------|--------|--------|
 | `withLock` | Runs an action under the exclusive lock of the cache directory, after recovering a previous directory. | `cache: Path`, `action: () -> T` | the action's result | `InterruptedException` while waiting; `IOException` |
 | `exportStaged` | Exports a storage to a stage, runs the caller step on the stage, then publishes the stage under the lock and removes the stage on every exit. | `cache: Path`, `storage: IStorage`, `addFiles: (stage: Path) -> Unit` (default: none) | -- | `InterruptedException`; `IOException`; the step's own |
-| `publish` | Replaces the cache directory by a stage with two atomic moves; the caller holds the lock. | `stage: Path`, `cache: Path` | -- | `IOException` |
+| `publish` | Installs the stage under the caller’s lock. An existing cache first moves to the previous directory. | `stage: Path`, `cache: Path` | -- | `IOException` |
 
 `withLock` returns once the action returns; the channel closes on every exit. A thread that waits retries every 10 ms and throws `InterruptedException` when interrupted, so one lock call never blocks an interrupted thread.
 
-`exportStaged` writes the stage before it takes the lock, so readers wait only for the two moves. The step receives the stage path and may write any file there; a file it writes is part of the published cache directory. A failure of the export or the step, and an interruption before publication, leave the previous cache directory unchanged.
+`exportStaged` exports the stage and runs `addFiles` before acquiring the lock. The lock covers recovery, publication and recursive cleanup of the previous directory. The step receives the stage path and may write any file there; a file it writes is part of the published cache directory. A failure of the export or the step, and an interruption before publication, leave the previous cache directory unchanged.
 
 `publish` is public so that a caller that already holds the lock, or a test, can run the replacement alone. Without the lock, two publications of one cache directory can interleave.
 
@@ -46,7 +46,7 @@ A caller keeps one exported graph per cache directory and replaces it whole. Rea
 
 - `InterruptedException`: the thread is interrupted while it waits for the lock, or its interrupt flag is set after the export and before publication.
 - `IOException`: a file system operation fails, or a directory cannot be removed. When the second move of `publish` fails, the previous directory is restored first and the failure then propagates.
-- An exception of `addFiles` propagates unchanged after the stage is removed.
+- An `addFiles` exception propagates when cleanup succeeds. Failure to remove the stage throws `IOException` from `finally`.
 
 ## Caller Examples
 

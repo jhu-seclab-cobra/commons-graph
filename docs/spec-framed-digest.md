@@ -54,7 +54,7 @@ The listing is finite and each step consumes one file.
 
 ### Complexity
 
-O(F log F) time for the sort of F file paths and O(B) for the B bytes read; O(F) space for the listing and the largest file.
+Sorting F file paths takes O(F log F) comparisons. Reading B file bytes takes O(B) time. Allow space for the path list, path text and the largest file read. Count relative-path comparisons and encoding separately from file bytes.
 
 ## Framed digest of text parts
 
@@ -95,7 +95,7 @@ Given `(key, bytes)` pairs, produce one byte array where duplicate keys resolve 
 
 ### Complexity
 
-O(K log K) time for K entries plus O(B) time and space for B total kept payload bytes.
+For K inputs, U distinct keys and B kept payload bytes, allow O(U + B) space including framing even for empty payloads. Charge key comparisons separately. Deduplication requires K expected constant-time hash operations. Sorting takes O(U log U) comparisons and writing takes O(U + B) time.
 
 ## Code-unit bytes
 

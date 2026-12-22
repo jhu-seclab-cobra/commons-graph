@@ -57,7 +57,7 @@ Given a cache path, a storage and an optional step that adds files, replace the 
 ### Invariants
 
 - Steps 1 to 4 run without the lock and never touch the cache directory.
-- After step 6 no `.<name>-<unique>` directory of this call remains.
+- After successful cleanup in step 6 no `.<name>-<unique>` directory of this call remains.
 
 ### Complexity
 
@@ -65,8 +65,8 @@ One export of the storage, one step call and one publication; no copy of the exp
 
 ### Edge cases
 
-- A failure of step 2 or 3 propagates after step 6; the previous cache directory stays.
-- An interruption during the lock wait propagates after step 6.
+- A failure of step 2 or 3 propagates if cleanup succeeds. A cleanup failure throws `IOException`. The previous cache directory stays in place.
+- An interruption during the lock wait propagates if cleanup succeeds.
 
 ## Publication
 
@@ -83,16 +83,16 @@ Given a stage and a cache path under the lock, make the stage the cache director
 ### Invariants
 
 - After a successful publication the cache directory holds the stage's content and the previous directory is absent.
-- After a failed step 2 the cache directory holds its old content.
-- Between steps 1 and 2 the cache path is absent and the previous directory holds the old content.
+- After a failed step 2, successful recovery restores the old cache if one existed.
+- Only an existing cache produces a previous directory between moves. With no old cache both paths are absent until installation.
 
 ### Termination
 
-Two moves and at most one removal.
+Publication attempts one or two moves. A failed installation with a previous directory can require a third move to restore it.
 
 ### Complexity
 
-Two renames and at most one recursive removal of the old directory; space O(1).
+Count up to three move attempts and charge recursive cleanup for the visited entries and traversal workspace.
 
 ### Edge cases
 

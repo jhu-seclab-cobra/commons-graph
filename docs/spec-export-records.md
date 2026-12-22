@@ -35,7 +35,7 @@ Time O(E log E) comparisons for E Edge rows, each comparison reading its record 
 
 ### Edge cases
 
-- A wrapper whose storage ID is not an Edge row of kind `GRAPH_EDGE` is never read.
+- Every wrapper contributes its storage ID to the duplicate check. Only Graph Edge rows require record fields.
 - With no Graph Edge, the result is empty.
 - An Edge row that joins a Graph row and a Label row fails in step 2 with `IllegalStateException`.
 
@@ -57,7 +57,7 @@ Given a Label hierarchy, build one record per named parent link and order them t
 
 ### Complexity
 
-One parent read per Label and one sort of the L links: O(L log L).
+Count one parent read per Label even with no links, plus O(L log(L + 1)) comparisons for L links.
 
 ### Edge cases
 

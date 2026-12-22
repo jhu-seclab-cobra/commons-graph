@@ -12,7 +12,7 @@ Algorithm: [Buffer ownership specification](spec-buffer-ownership.md). Storage c
 
 ## State of the Scope
 
-The scope owns four pieces of state: the open run (the buffer that receives writes now), the writer (the owner whose runs are being written; null while the body writes), the list of body runs of the running traversal (returned by `startBody`) and the list of committed runs a retirement may still drop (`runs`). The caller supplies the outer buffer the runs nest in, the token that tells which scope created an owner handle, the roots of its final retirement, the test of which owners a traversal used and the tag for a kept side run.
+The scope owns four pieces of state: the open run (the buffer that receives writes now), the writer (the owner whose runs are being written; null while the body writes), the list of body runs of the running traversal (returned by `startBody`) and the live list `runs`, which includes nested runs as soon as they open. The caller supplies the outer buffer the runs nest in, the token that tells which scope created an owner handle, the roots of its final retirement, the test of which owners a traversal used and the tag for a kept side run.
 
 ## Type Specifications
 
@@ -24,7 +24,7 @@ The scope owns four pieces of state: the open run (the buffer that receives writ
 - **`keepSideIfSupplied(tag, body)`** returns the Node produced by `body` and keeps the side buffer in `runs` with no owner and `tag(node)` only if the buffer allocated that Node.
 - **`keep(buffer)`:** Records a committed buffer an earlier retirement kept, with no owner and no tag.
 - **`discardOpen()`:** Discards the open run when the caller abandons the scope.
-- **`runs`:** The committed runs a retirement may still drop, in the order they were opened or kept. The list is live: a caller that filters it for its own retirement copies what it needs first.
+- **`runs`:** The live list includes a nested run as soon as it opens. It also includes kept buffers and committed side runs in insertion order.
 - **Cost:** One `openBuffer()` per run, one `retireWithRoots` call per throwing owner that has other runs, no copy of `runs`, and a scan of the runs added since the owner started, only on a throw.
 
 ### `BufferRun<O, T>`

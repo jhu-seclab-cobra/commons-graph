@@ -20,7 +20,7 @@ Give each root of a storage a number that no other root of the storage has, and 
 
 - The counter is opened when the object is made, from the stored value of its entry (0 when absent); the first number of an empty storage is 0.
 - After a call the counter entry equals the number plus one, the ID entry of the number is the root ID, and the path entry of the number is the path.
-- Numbers returned by calls over one storage and one counter entry are distinct and increase by one.
+- Use one live allocator per counter key. Two instances opened before either writes can both issue zero.
 - Each call is one critical section, three `setMeta` calls and no `getMeta` after construction.
 
 ### Termination
@@ -54,4 +54,4 @@ No loop.
 
 ### Complexity
 
-O(1) time per lookup and per `setNumber`.
+Each lookup or reverse mapping write uses one metadata operation plus construction and hashing of the prefixed key.

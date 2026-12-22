@@ -27,7 +27,7 @@ The caller holds the storage critical section. Roots are immutable: a stored roo
 ### Invariants
 
 - A repeated or unchanged input gives `u = s`, so it writes neither the cell nor the anchor.
-- The cell and its anchor are in one write, so the stored anchor never lists a cell that is absent or the reverse.
+- The update includes an anchor only when supplied for a new cell. The caller must provide consistent membership.
 - The anchor is read only for a new cell.
 - `record` runs after the write and after `onNewCell`.
 
@@ -37,10 +37,10 @@ Each step is one call.
 
 ### Complexity
 
-One cell read, one `prepare` call and one write; one more read for a new cell with an anchor. No pass over the cells.
+Read one cell and call `prepare` once. Write at most once and read membership only for a new cell with an anchor.
 
 ### Edge cases
 
-- An existing cell with a changed root writes the cell alone, with no anchor and no follow-up.
+- A changed existing cell skips `onNewCell` and calls `record` after the write.
 - A new cell with no `anchor` writes the cell alone and still runs `onNewCell`.
 - A failure before step 5 leaves the storage and the caller's index as the caller's functions left them.

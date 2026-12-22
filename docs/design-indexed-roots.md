@@ -8,7 +8,7 @@
 - **Exceptions:** `ArithmeticException` when the count overflows `Long` or the number does not fit an `Int`; `IllegalArgumentException` when the stored counter is not an `IntVal`, at construction.
 - **Dependency roles:** Stateful numbering: `IndexedRoots`. `StrVal` and `IntVal` of commons-value are the stored forms of the entries.
 
-A caller that keeps one root node for each source of a graph (for example one for each file) needs the number of a root, the ID of the root of a number, the path of a number and the number of a path, across a reopened storage. The class keeps those in the metadata of the storage, one entry each, with no map in memory. The class holds no node, no property and no entry name: the caller creates the node, passes its ID and the path, names the four entries, and sets any property of the node itself. Algorithm steps and bounds: [Indexed roots](spec-indexed-roots.md).
+A caller that keeps one root node for each source of a graph (for example one for each file) needs the number of a root, the ID of the root of a number, the path of a number and the number of a path, across a reopened storage. The class keeps those in the metadata of the storage, one entry each, with no map in memory. The object retains the three caller-supplied prefixes and a counter for the supplied metadata key. The caller creates the Node and supplies its ID and path. Algorithm steps and bounds: [Indexed roots](spec-indexed-roots.md).
 
 ## Class / Type Specifications
 

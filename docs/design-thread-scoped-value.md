@@ -8,7 +8,7 @@
 - **Exceptions:** None of its own; an exception of the action propagates after the enclosing value is restored.
 - **Dependency roles:** Stateful holder over a `ThreadLocal`.
 
-A `ThreadScopedValue` gives code that runs inside a synchronous action a value that outer code chose, without passing it down each call. The class holds no domain name: the caller states the type of the value and the value that holds outside any action. An action that starts another thread does not pass the value to it. No algorithm needs a specification page: the three operations are a read, a set and a restore of one thread-local slot.
+A `ThreadScopedValue` gives code that runs inside a synchronous action a value that outer code chose, without passing it down each call. The slot holds the innermost non-null value until the action exits. An action that starts another thread does not pass the value to it. No algorithm needs a specification page: the three operations are a read, a set and a restore of one thread-local slot.
 
 ## Class / Type Specifications
 

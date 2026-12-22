@@ -6,7 +6,7 @@ Types: [Revert-aware result cache design](design-storage-revert-cache.md). Rever
 
 ### Problem
 
-Given a loader that reads the result of a key from a storage, and a caller that marks when a run completes and when a new run begins, return for each key the result the loader gives at the time of the read, calling the loader as seldom as the following allows: after the run completed, a key is loaded at most once until the next restart or revert. Correct when no read returns a result kept from before a restart, a revert, or a run that had not completed, and a read before completion or over a non-revertible storage always loads.
+Before completion or on non-revertible Storage, load on every read. After completion on revertible Storage, reuse a non-null result until restart or revert. A null result triggers another load on the next read.
 
 ### Precondition
 
@@ -18,7 +18,7 @@ State: `completed = false`, an empty map `kept`, and `revertible` = whether the 
 
 1. Construction: when `revertible`, register a revert listener whose action is step 4.
 2. `get(key)`:
-   a. If `completed`, return `kept[key]` when present; otherwise load `key`, store the result in `kept` and return it.
+   a. When `completed` is true, reuse a non-null `kept[key]`. For a missing or null entry, load `key`, store the result and return it.
    b. Otherwise return the load of `key` and store nothing.
 3. `complete()`: set `completed` to `revertible`.
 4. `restart()`, also run by each revert notification: set `completed` to false and empty `kept`.
@@ -27,7 +27,7 @@ State: `completed = false`, an empty map `kept`, and `revertible` = whether the 
 
 - `kept` is empty while `completed` is false.
 - `completed` is true only when `revertible` is true.
-- Every entry of `kept` was loaded after the last `complete`, and no restart or revert has happened since.
+- Every cached entry was loaded after the first `complete` since construction or the last `restart`. Repeating `complete` preserves entries.
 - A hit calls the loader zero times; a miss or a read before completion calls it once.
 
 ### Termination

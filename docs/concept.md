@@ -80,7 +80,7 @@ The library provides a common Graph and Storage contract across backends and run
 - **Name:** [Layered Storage](glossary/glossary-storage.md#layered-storage)
   - **Role:** Lets later analysis phases read completed data while writing temporary changes.
   - **Scope:** Owns layer lifecycle, query resolution and merge-on-Freeze.
-  - **Relationships:** Combines one Frozen layer with one Active layer; node and edge deletion rules belong to the model.
+  - **Relationships:** Combines one Active layer with at most one Frozen layer. See [layer rules](model.md#layered-storage-lifecycle).
 
 ## 3. Contracts & Flow
 

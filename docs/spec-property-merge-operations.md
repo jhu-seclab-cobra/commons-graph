@@ -69,7 +69,7 @@ Given the base value of a property and the changes of several writers, find the 
 
 - The calls of `same` run in the order of the steps: each writer's before-image against its after-image, then `v` against each after-value (the first against itself included), then `v` against the base, then each before-image against the base, in the order of `changes`.
 - A writer that changes nothing never fails the merge, even against a moved base.
-- An absent before-image equals only an absent base, so a writer that read an absent key fails against a present base, even a base with no content.
+- A changing writer with an absent before-image conflicts with a present base only when the agreed after-image differs from the base.
 
 ### Termination
 

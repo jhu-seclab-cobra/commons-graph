@@ -125,7 +125,7 @@ H13. announce one notice: the nodes and edges the group added, changed, deleted 
 
 - H1–H10 validate the plan before H11–H13 apply it. Reference or outside-family refusal raises `IllegalStateException`.
 - A logical ID of an added entity stays its ID after H12; a retired duplicate ID is reported removed and its stored edge restored.
-- A writer's change is relative to its own first read, so two writers that set one key to different values meet the law, not the order of publication.
+- A writer's before-image is the value visible at its first write to that key. Its after-image is the value after its final write. The merge law resolves differences between writers independently of publication order.
 - The outermost buffer remains the merge writer for its family's changes and before-images. Each final allocation property, stored node or edge edit and metadata change is enumerated through the buffer of its last write; an equal overwrite replaces that enumeration, and null after-values ask no codec question.
 - The shared outside-family inspection forms each family's complete selector set from its original segments' typed payload references and attached nodes, using each writing buffer's codec. It reads that set as membership in the original-write index, whose references each writing codec emitted at the index flush, and reuses each segment's membership for removal safety and selection without enumerating its payload; segmentation does not reset that set. Every distinct writing codec selects over the whole candidate record and family set, with no runtime prerequisite on the candidate's identity or endpoints. Held families and an open family's chronological suffix follow the same rule.
 

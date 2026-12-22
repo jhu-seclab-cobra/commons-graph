@@ -8,7 +8,7 @@
 - **Exceptions:** `IllegalStateException` when counts are saved twice; `IllegalArgumentException` for a stored count that is not an `IntVal` (at the first read of the counter or inside the law); `ArithmeticException` when a count overflows `Long`.
 - **Dependency roles:** Stateful numbering: `MetadataCounters`. Pure law: `LARGEST_COUNT`. `IntVal` of commons-value is the stored form of a count.
 
-A caller that numbers its nodes or other items from 1 keeps one count in a metadata entry per scope: a root counter, and one counter for each scope that the caller names. The class holds no ID text, no scope format and no counter name: the caller passes the name of the root entry and a function from the root name and a scope to the name of that scope's entry, and builds its own text from the returned count. Algorithm steps and bounds: [Metadata counters](spec-metadata-counters.md).
+A caller that numbers its nodes or other items from 1 keeps one count in a metadata entry per scope: a root counter, and one counter for each scope that the caller names. The object retains the caller's scope naming function and each opened counter's metadata key. Algorithm steps and bounds: [Metadata counters](spec-metadata-counters.md).
 
 ## Class / Type Specifications
 

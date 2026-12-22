@@ -11,7 +11,7 @@
 
 ### Storage critical section
 
-**Responsibility:** `IStorage.criticalSection(action)` runs `action` holding the storage's `criticalSectionLock`, or runs it unguarded when that is `null`. A thread-safe `IStorage` makes each single call atomic; a graph-layer step that makes several calls (allocate an ID then persist it, check-then-create, read-modify-write, a multi-edge traversal) runs inside `criticalSection` so the sequence is atomic as a unit. Every graph and poset sharing one storage serializes through that storage's lock; a nested call on the same thread does not block. A layered read in the section reuses that thread's exclusive hold.
+**Responsibility:** `IStorage.criticalSection(action)` runs `action` holding the storage's `criticalSectionLock`, or runs it unguarded when that is `null`. A thread-safe `IStorage` makes individual calls atomic. Enclose compound reads and writes in `criticalSection` when they must be atomic together. For lazy queries, include both construction and iteration. Keep the Label hierarchy stable during traversal. Nested calls on the same thread reuse the lock.
 
 Each concurrent implementation coordinates single calls and compound operations through one synchronization domain. Read and write holds can be distinct. Single-threaded implementations run unguarded.
 

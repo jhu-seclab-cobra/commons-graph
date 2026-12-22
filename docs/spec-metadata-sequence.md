@@ -6,7 +6,7 @@ Declarations: [metadata sequence design](design-metadata-sequence.md).
 
 ### Problem
 
-Give each call the text of the next count of one sequence from 0, durable in a metadata entry, so that a reopened storage continues the sequence and no two calls over one object return the same text.
+Format successive counts starting at zero and store the next count in metadata. Distinct text requires an injective formatter and counts that have not been restored or reused.
 
 ### Steps
 

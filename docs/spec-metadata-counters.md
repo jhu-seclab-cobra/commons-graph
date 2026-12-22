@@ -6,7 +6,7 @@ Declarations: [metadata counters design](design-metadata-counters.md). The class
 
 ### Problem
 
-Give each call for a scope the next integer of that scope's sequence from 1, durable in the metadata entry of the scope, so that a reopened storage continues the sequence and no two calls over one storage and scope return the same count.
+Each scope counts from 1 and persists its count in metadata. Use one instance per metadata namespace and distinct keys for distinct counters. Successful calls advance a scope until its saved count is restored.
 
 ### Steps
 
@@ -21,7 +21,7 @@ Give each call for a scope the next integer of that scope's sequence from 1, dur
 
 - The root counter is opened when the object is made, from the stored value of the root entry.
 - The count of a counter equals the last value the object wrote to its entry, or the stored value at the first read when it wrote none.
-- Each call is one critical section, one scope lookup and one `setMeta`.
+- Each successful `next` enters one critical section and writes once. Only a named scope needs a scope lookup.
 
 ### Termination
 
@@ -29,7 +29,7 @@ No loop; each call does a bounded number of steps.
 
 ### Complexity
 
-O(1) expected time per call (one hash lookup) and no allocation beyond the first use of a scope and the stored `IntVal`.
+O(1) expected time per call with a scope lookup only for a named scope and no allocation beyond the first use of a scope and the stored `IntVal`.
 
 ## Saved counts
 
@@ -66,7 +66,7 @@ Merge the counts that several writers wrote to one entry with the stored count, 
 ### Steps
 
 1. Among the changes that have an after-image, take the largest count; every after-image must be an `IntVal`.
-2. When the stored value exists and is an `IntVal` with a count above that largest count, or no change has an after-image, return the stored value.
+2. Validate every present base as an `IntVal`, even without an after-image. Return a valid base if no after-image exists or its count exceeds the largest after-image count.
 3. Otherwise return the after-image of the largest count; with no stored value and no after-image return null.
 
 ### Invariants

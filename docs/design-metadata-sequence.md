@@ -8,7 +8,7 @@
 - **Exceptions:** `ArithmeticException` when the count overflows `Long`; an exception of `format` propagates.
 - **Dependency roles:** Stateful numbering: `MetadataSequence`. Text of a count: the `format` function of the caller. `IntVal` of commons-value is the stored form of the count.
 
-A caller that needs an ID stream with its own text, apart from the node counts, keeps one count in a metadata entry. The class holds no text format and no entry name. Algorithm steps and bounds: [Metadata sequence](spec-metadata-sequence.md).
+A caller that needs an ID stream with its own text, apart from the node counts, keeps one count in a metadata entry. Each instance retains the metadata key and formatting function supplied by the caller. Algorithm steps and bounds: [Metadata sequence](spec-metadata-sequence.md).
 
 ## Class / Type Specifications
 
