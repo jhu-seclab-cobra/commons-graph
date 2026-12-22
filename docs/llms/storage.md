@@ -176,7 +176,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - Reacquire IDs after `clear`. Use registered keys only with a matching schema. See [field errors](../design-storage-fields.md#exception--error-types) and [cell errors](../design-storage-families.md#exception--error-types).
 - Share one storage instance across threads only when `storage.criticalSectionLock != null`. `criticalSection` does not guard a single-threaded storage; two threads on one corrupt it.
 - Each single `IStorage` call on a thread-safe storage is atomic. A sequence of calls is not. Wrap every check-then-add, read-modify-write, or read that decides a write in one `storage.criticalSection { }`.
-- Graph operations and Label hierarchy operations are atomic on their thread-safe Storage. Labeled traversal sequences are lazy: each step is atomic, but the whole iteration is not. Wrap a group of operations or an iteration that must be atomic together (see [Graph API](graph.md)).
+- For lazy traversals, thread-safe Storage makes individual calls atomic. Follow the [traversal lifetime](label.md#gotchas) for a consistent read.
 - Never call a `suspend` function inside `criticalSection`. The coroutine can resume on another thread, which does not own the lock.
 - Never wait inside `criticalSection` for another thread that uses the same storage (`Future.get()`, `CountDownLatch.await()`, `Thread.join()`, `runBlocking`, `awaitAll`). Both threads block forever.
 - Take the locks of two storages in one fixed order on every thread. Nesting `a.criticalSection { b.criticalSection { } }` on one thread and the reverse on another deadlocks. So do `a.transferTo(b)` and `b.transferTo(a)` running at the same time.

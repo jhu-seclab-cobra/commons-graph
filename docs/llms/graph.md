@@ -96,7 +96,7 @@ fun connect(graph: IGraph<*, *>): String {
 - **`PositionIndex<P, E, R>(outgoing: (NodeID) -> Sequence<E>, positionOf: (E) -> P, select: (P, List<E>) -> List<R>)`** — Call `at` for a [position](../design-position-index.md) and reuse the [selection](../spec-position-index.md) while the input stays fixed.
 - **`keyedLookup(pointRead: ((K) -> E?)?, scan: () -> Sequence<E>, keyOf: (E) -> K): (K) -> E?`** — Supply a [point read](../design-algorithm-keyed-lookup.md) or pass `null` to index one scan.
 - **`Sequence<E>.parallelTargets(targetOf: (E) -> T, labelsOf: (E) -> Iterable<L>, resolve: (T) -> V, position: (V) -> SourcePosition, tie: (V) -> String): List<ParallelTarget<V, L>>`** — Group labels per target and return [parallel targets](../design-algorithm-parallel-targets.md) in source position order.
-- **`PositionedTagCodec(singlePrefix: String, pairPrefix: String)`** — Supply distinct prefixes for [single and paired endpoints](../design-positioned-tag-codec.md).
+- **`PositionedTagCodec(singlePrefix: String, pairPrefix: String)`** — Supply two nonempty prefixes, neither a prefix of the other, for [single and paired endpoints](../design-positioned-tag-codec.md).
 
 ### Typed Edges
 
@@ -144,7 +144,7 @@ fun connect(graph: IGraph<*, *>): String {
 - `NodeID` is a `String` typealias. Callers provide node IDs; the graph manages internal `Int` storage IDs.
 - `delNode` cascades to all incident edges. No orphan edges remain.
 - `AbcSimpleGraph` enforces one visible edge per direction per node pair. The `tag` distinguishes the edge but the constraint is on `(src, dst)`.
-- `addEdge` with `Label` on `AbcMultipleGraph` is additive -- calling with the same `(src, dst, tag)` appends the label, not replaces.
+- The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
 - `rebuild()` must be called after re-opening a previously populated storage to restore in-memory indexes.
 - `AbcMultipleGraph` queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
 - On a thread-safe storage, individual Graph and Label hierarchy operations are atomic; labeled traversal sequences are lazy and their whole iteration is not. A group of calls is not atomic: wrap `if (!graph.containNode(id)) graph.addNode(id)` and every other check-then-act in `graph.storage.criticalSection { }`.

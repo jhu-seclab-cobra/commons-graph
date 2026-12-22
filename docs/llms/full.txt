@@ -244,7 +244,7 @@ fun setColor(entity: IEntity): StrVal? {
 - **`var storedLabels: Set<Label>`** — Read the assigned labels. The setter is internal.
 - **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Use `graph.setLabels(edge, edge.storedLabels + label)` to update stored labels.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
-- **`abstract val type: AbcEdge.Type`** -- Edge type. Subclasses implement `AbcEdge.Type` as an enum.
+- **`val type: IEntity.Type`** — An Edge subclass can narrow the inherited property to `AbcEdge.Type`.
 
 ## Configuration
 
@@ -358,7 +358,7 @@ fun connect(graph: IGraph<*, *>): String {
 - **`PositionIndex<P, E, R>(outgoing: (NodeID) -> Sequence<E>, positionOf: (E) -> P, select: (P, List<E>) -> List<R>)`** — Call `at` for a [position](../design-position-index.md) and reuse the [selection](../spec-position-index.md) while the input stays fixed.
 - **`keyedLookup(pointRead: ((K) -> E?)?, scan: () -> Sequence<E>, keyOf: (E) -> K): (K) -> E?`** — Supply a [point read](../design-algorithm-keyed-lookup.md) or pass `null` to index one scan.
 - **`Sequence<E>.parallelTargets(targetOf: (E) -> T, labelsOf: (E) -> Iterable<L>, resolve: (T) -> V, position: (V) -> SourcePosition, tie: (V) -> String): List<ParallelTarget<V, L>>`** — Group labels per target and return [parallel targets](../design-algorithm-parallel-targets.md) in source position order.
-- **`PositionedTagCodec(singlePrefix: String, pairPrefix: String)`** — Supply distinct prefixes for [single and paired endpoints](../design-positioned-tag-codec.md).
+- **`PositionedTagCodec(singlePrefix: String, pairPrefix: String)`** — Supply two nonempty prefixes, neither a prefix of the other, for [single and paired endpoints](../design-positioned-tag-codec.md).
 
 ### Typed Edges
 
@@ -406,7 +406,7 @@ fun connect(graph: IGraph<*, *>): String {
 - `NodeID` is a `String` typealias. Callers provide node IDs; the graph manages internal `Int` storage IDs.
 - `delNode` cascades to all incident edges. No orphan edges remain.
 - `AbcSimpleGraph` enforces one visible edge per direction per node pair. The `tag` distinguishes the edge but the constraint is on `(src, dst)`.
-- `addEdge` with `Label` on `AbcMultipleGraph` is additive -- calling with the same `(src, dst, tag)` appends the label, not replaces.
+- The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
 - `rebuild()` must be called after re-opening a previously populated storage to restore in-memory indexes.
 - `AbcMultipleGraph` queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
 - On a thread-safe storage, individual Graph and Label hierarchy operations are atomic; labeled traversal sequences are lazy and their whole iteration is not. A group of calls is not atomic: wrap `if (!graph.containNode(id)) graph.addNode(id)` and every other check-then-act in `graph.storage.criticalSection { }`.
@@ -767,7 +767,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - Reacquire IDs after `clear`. Use registered keys only with a matching schema. See [field errors](../design-storage-fields.md#exception--error-types) and [cell errors](../design-storage-families.md#exception--error-types).
 - Share one storage instance across threads only when `storage.criticalSectionLock != null`. `criticalSection` does not guard a single-threaded storage; two threads on one corrupt it.
 - Each single `IStorage` call on a thread-safe storage is atomic. A sequence of calls is not. Wrap every check-then-add, read-modify-write, or read that decides a write in one `storage.criticalSection { }`.
-- Graph operations and Label hierarchy operations are atomic on their thread-safe Storage. Labeled traversal sequences are lazy: each step is atomic, but the whole iteration is not. Wrap a group of operations or an iteration that must be atomic together (see [Graph API](graph.md)).
+- For lazy traversals, thread-safe Storage makes individual calls atomic. Follow the [traversal lifetime](label.md#gotchas) for a consistent read.
 - Never call a `suspend` function inside `criticalSection`. The coroutine can resume on another thread, which does not own the lock.
 - Never wait inside `criticalSection` for another thread that uses the same storage (`Future.get()`, `CountDownLatch.await()`, `Thread.join()`, `runBlocking`, `awaitAll`). Both threads block forever.
 - Take the locks of two storages in one fixed order on every thread. Nesting `a.criticalSection { b.criticalSection { } }` on one thread and the reverse on another deadlocks. So do `a.transferTo(b)` and `b.transferTo(a)` running at the same time.

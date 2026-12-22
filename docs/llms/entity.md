@@ -49,7 +49,7 @@ fun setColor(entity: IEntity): StrVal? {
 - **`var storedLabels: Set<Label>`** — Read the assigned labels. The setter is internal.
 - **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Use `graph.setLabels(edge, edge.storedLabels + label)` to update stored labels.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
-- **`abstract val type: AbcEdge.Type`** -- Edge type. Subclasses implement `AbcEdge.Type` as an enum.
+- **`val type: IEntity.Type`** — An Edge subclass can narrow the inherited property to `AbcEdge.Type`.
 
 ## Configuration
 
