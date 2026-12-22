@@ -28,7 +28,7 @@ Each operation consists of a constant number of steps, plus one scan over `keys`
 
 ### Complexity
 
-A visit and a lookup cost expected O(1) time and one update of shared state, with constant-time key hashing and equality. `holds` costs expected O(k) for k keys of the element and no update. The state occupies O(r + l) space for r initial keys and l looked-up elements. A visit and a lookup are safe to run beside each other: a visit outside the set and a visit inside it give the same later answers whichever runs first, since the change to every partition is never undone.
+With constant expected hash cost a visit and a lookup each take expected O(1) time and make at most one state change. `holds` costs expected O(k) for k keys of the element and no update. The state occupies O(r + l) space for r initial keys and l looked-up elements. A visit and a lookup are safe to run beside each other: a visit outside the set and a visit inside it give the same later answers whichever runs first, since the change to every partition is never undone.
 
 ## Ordering the held entries
 

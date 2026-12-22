@@ -34,7 +34,7 @@ Each step is one call.
 
 ### Complexity
 
-One `prepended` call, one write and one ACTIVE read; no pass over the list.
+An existing entry skips preparation, write and read. An insertion performs each once.
 
 ### Edge cases
 

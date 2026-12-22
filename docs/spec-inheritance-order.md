@@ -6,7 +6,7 @@ Declaration: [inheritance order design](design-inheritance-order.md). The functi
 
 ### Problem
 
-Given a label, list the labels a read under it inherits from, nearest first, with each label once, the label itself first and `Label.INFIMUM` last, so that the position of a label in the list is its distance from the read.
+Given a label, list the labels a read under it inherits from, nearest first, with each label once, the label itself first and `Label.INFIMUM` last. A Label's position is its rank in the returned list. Two direct parents can have different ranks.
 
 ### Steps
 

@@ -18,7 +18,7 @@ The function holds no name from a caller's domain. It does not call `derivedLabe
 - **Responsibility:** Build a memoized predicate that holds when a record's labels contain at least one rival label (`false`) and no matching label (`true`) for some key in `keys`.
 - **Behavior:** Keys are tried in list order until one holds. For each key reached, every label in the record is classified before checking whether `false` is present and `true` is absent. Each key keeps one `HashMap<Label, Boolean?>` checked by key membership (`in`), so `null` classifications are cached and not recomputed.
 - **Input:** `keys: List<K>`, `classify: (K, Label) -> Boolean?` (`true` for the key's own class, `false` for a rival class, `null` for neither). **Output:** `(Collection<Label>) -> Boolean`. **Errors:** None.
-- **Cost:** One `classify` call per distinct `(key, label)` pair reached, one `HashMap` per key, and one scan over the record's labels per key tried.
+- **Cost:** Cache each classification by key position and Label. Equal keys at distinct positions have independent caches.
 - **Verification:** `RivalLabelFilterTest` checks a cached `null` classification, a record with only rival labels (with and without unclassified labels), a record with own and rival labels or no rival labels, and key evaluation order.
 
 ## Exception / Error Types

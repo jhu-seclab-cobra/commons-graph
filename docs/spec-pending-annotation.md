@@ -23,7 +23,7 @@ State: `held`, an annotation with a source key, or none.
 
 ### Invariants
 
-- At most one annotation is held, and a held annotation is returned by at most one `take`.
+- At most one annotation is held. Each `start` or `restore` permits at most one matching `take` before the next `start`, `restore` or `clear`.
 - A `take` for a source with another key changes nothing.
 - A `take` whose source has the key returns the annotation whether or not the caller then finds an Edge, so the
   annotation does not outlive the first write attempt from its source.

@@ -19,7 +19,7 @@ between the Nodes, typed, so that concurrent callers never see two such Edges.
 
 ### Invariants
 
-- After the call exactly one Edge `(from, to, tag)` exists, and its edge type property holds the edge type.
+- The call sets the type only on insertion and returns any existing Edge with that triple unchanged.
 - A repeated call adds no Edge and writes nothing.
 - No Node type is read.
 

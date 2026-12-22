@@ -72,12 +72,12 @@ An [Edge](glossary/glossary-graph.md#edge) carries typed properties and optional
 - In a simple graph variant, at most one visible edge exists per directed `(src, dst)` pair, regardless of tag.
 - In a multiple-edge graph variant, multiple edges between the same `(src, dst)` pair are allowed if tags differ.
 - The application-supplied Node identifier is unique within a graph. Adding a duplicate is rejected.
-- Edge `(src, dst, tag)` is unique within a graph. Adding a duplicate is rejected.
+- An Edge `(src, dst, tag)` is unique within a Graph. The unlabeled `addEdge` rejects a duplicate triple. The labeled overload reuses that Edge.
 - `Label.SUPREMUM` is never assigned to edges. It is a structural bound only.
 - Label hierarchy is a DAG. No cycles in parent relationships.
 - Layer count is always 1 (active only) or 2 (active + one frozen). Merge-on-freeze maintains this bound.
 - Storage integer IDs are stable across Freeze operations and are not reused between clear calls; a Graph or Label hierarchy instance whose Storage was cleared is not reused.
-- After a revert, every Graph and Label hierarchy over the storage holds exactly the entities the storage holds: no registered node, cached edge, or label refers to a removed ID, and a graph's label carrier index lists every edge it owns under each label the edge carries.
+- After revert each Graph restores its own registrations and verifies carriers against endpoint membership and `indexedLabels`. No cache may refer to a removed ID.
 
 ---
 

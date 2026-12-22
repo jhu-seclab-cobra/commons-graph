@@ -2,7 +2,7 @@
 
 Declarations: [ranked selection design](design-ranked-selection.md). The functions work on records that hold labels in layers and require no Graph or Storage instance.
 
-A record holds a set of labels in each of three layers: visible, active and frozen. The caller gives the rank of a label, where a lower rank is nearer, and gives null for a label that does not rank. The context of a label is a label too; a label of the active layer hides the frozen labels of its context.
+A record holds a set of labels in each of three layers: visible, active and frozen. The caller gives the rank of a label, where a lower rank is nearer, and gives null for a label that does not rank. The context of a label is a label too; a label of the active layer hides the frozen labels of its context. For `leastRankedRecord`, supply ranks from zero through `Int.MAX_VALUE - 1`. Zero stops the active scan and `Int.MAX_VALUE` represents no candidate.
 
 ## Selecting the nearest records
 
@@ -13,13 +13,13 @@ Among the records of one read, find the records whose labels rank least. Start r
 ### Steps
 
 1. For each record, take the least rank over its visible labels.
-2. When that rank is zero, or the read has one record, it is the rank of the record. Otherwise take the least rank over the frozen labels too, and use the smaller of the two ranks when both exist, or the one that exists.
+2. Skip frozen ranking only for a non-null visible rank that is zero or belongs to the sole record. Otherwise take the least available rank across visible and frozen Labels.
 3. Leave out a record with no ranked label.
 4. Keep the records of the least rank, in input order.
 
 ### Invariants
 
-- The frozen layer of a record is read only when its visible rank is not zero and the read has more than one record.
+- Even a lone record requires frozen ranking when no visible Label ranks.
 - Records of equal rank stay together, in input order.
 
 ### Termination
@@ -47,7 +47,7 @@ Find the single record whose active labels, or else whose visible frozen labels,
 ### Invariants
 
 - Rank zero ends the scan before the contexts or the frozen layer are read.
-- An earlier record wins a tie in both scans.
+- Within each scan the earlier record wins. On equal ranks the active winner survives even an earlier frozen record.
 - A context written in the active layer hides every frozen label of that context.
 
 ### Termination
@@ -67,7 +67,7 @@ For the records of one group, report each record's best labels with the layer th
 ### Steps
 
 1. For a lone record, take its least visible rank; when it is zero, or exists and the group is the only group of the read, report its visible labels of that rank and stop.
-2. Otherwise, a record holds its active labels and its frozen labels whose context no active label of the group has. A record whose visible labels equal its frozen labels reads its active layer as the visible labels.
+2. Use visible labels when all frozen images are absent, the record is alone or its visible and frozen sets differ. Otherwise read active labels. Add only frozen labels outside written contexts.
 3. Rank each record by the least rank over the labels it holds; leave out a record that holds no ranked label.
 4. Report the visible labels of that rank as the row of the visible layer; when there is none, report the held labels of that rank as the row of the frozen layer.
 
@@ -82,7 +82,7 @@ One pass over the records and their labels.
 
 ### Complexity
 
-Time O(R + L); space O(L).
+With constant-time indexed access, time and space are O(R + L), including empty label sets.
 
 ## Enumeration
 

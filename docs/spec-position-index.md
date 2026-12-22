@@ -6,7 +6,7 @@ Declaration: [Position index design](design-position-index.md). The operations t
 
 ### Problem
 
-For a node and a position, give the selection of the outgoing edges of the node that hold that position, reading the outgoing edges of each node once and computing each selection once.
+For a node and a position, give the selection of the outgoing edges of the node that hold that position, reusing completed groupings and selections.
 
 ### Steps
 
@@ -19,14 +19,14 @@ For a node and a position, give the selection of the outgoing edges of the node 
 
 ### Invariants
 
-- `outgoing` is called at most once per node, and `positionOf` once per edge of that read.
-- `select` is called at most once per node and position and gets only the edges of that position.
+- Read `outgoing` once per grouping attempt and call `positionOf` once per Edge examined. Reuse a completed grouping. A failed grouping may retry the read.
+- `select` receives only the Edges of the requested position. Reuse a successful selection for that Node and position. A failed selection may run again.
 - A cached result is returned by identity, so a caller may keep it.
 - A call that throws stores nothing for its `key`; a read that completed before the throw stays stored for its node.
 
 ### Termination
 
-One pass over the edges of a node on its first lookup; every other step is a map probe and a lambda call.
+Each grouping attempt makes one pass over the outgoing Edges. Selection examines only the requested group.
 
 ### Complexity
 

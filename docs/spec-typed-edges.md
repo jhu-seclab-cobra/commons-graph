@@ -26,8 +26,8 @@ never see two Edges of one kind between the same Nodes.
 
 ### Invariants
 
-- Steps 1 to 3 write nothing; the first write of the call is in step 4.
-- After the call exactly one Edge `(from, to, tag)` exists, and its edge type property holds the edge type.
+- Steps 1 to 3 write nothing. Insertion can first write in step 4. On reuse, `record` can first write in step 5.
+- The call sets the type only on insertion. Require a matching type on reuse and a `record` callback that preserves it.
 - A repeated call adds no Edge and calls `record` again on the same Edge.
 - Under `raiseProperty` the stored value never ranks lower after a call than before it.
 
@@ -102,6 +102,4 @@ Each step passes over a finite Edge list once.
 ### Complexity
 
 With `m` the number of Edges `select` returns: `getSelectedTargets` is O(m) node reads plus one `select`.
-With `i` the number of incoming Edges of the type: `getSelectedSources` is O(i) under `Label.SUPREMUM` and, for another
-label, O(i) calls of `select`, each costing what the selection costs. Every call of `select` runs inside the critical
-section, so `select` takes no lock that is taken outside it in the opposite order.
+`getSelectedSources` scans all incoming Edges. For each matching type outside `Label.SUPREMUM`, charge one `select` call and its scan up to a match or exhaustion. Only `getSelectedSources` encloses selection in the critical section. Avoid taking locks in the opposite order inside `select`.

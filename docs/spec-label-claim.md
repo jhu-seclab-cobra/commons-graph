@@ -6,7 +6,7 @@ Declarations: [label naming and claim design](design-label-claim.md). The functi
 
 ### Problem
 
-Given a kind text, a base label and name parts, return a label whose text depends on exactly those inputs, such that two different part lists, including lists that join to the same text, give different labels.
+Frame the base and ordered parts separately and derive a deterministic Label for the supplied kind. Different partitions of the same text produce distinct framed inputs.
 
 ### Steps
 
@@ -43,7 +43,7 @@ Given a poset, a label, a parent key, a base and a supplier of parents, record t
 
 ### Invariants
 
-- After a claim returns, the label has recorded parents; the first claim fixes them, and no later claim changes them.
+- The supplier must map `baseKey` to `base`. The first claim writes its map without verifying that entry. Serialize the read and possible write together.
 - The supplier is called at most once, and only for a label with no recorded parents.
 - A recorded label whose parent under the key is the base is returned with no write.
 
@@ -57,4 +57,4 @@ O(1) calls of `getParents` and `setParents` per claim; the cost of each is the p
 
 ### Limits
 
-The claim compares only the parent under the key. Other recorded parents are neither read nor compared, so the caller that derives a label from the base and the other parents names the label by a digest that covers them.
+The claim reads the parent map and compares only its entry at `baseKey`. Include other parents in the digest when they distinguish Labels.

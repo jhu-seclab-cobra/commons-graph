@@ -128,9 +128,9 @@ Not synchronized: every member is called inside the owning graph's `storage.crit
 |-------|------|---------|
 | `poset` | `IPoset` | Pluggable poset module for Label hierarchy operations |
 | `labelIndex` | `LabelEdgeIndex<E>` | Label carrier index of this graph instance |
-| `storage` | `IStorage` | Storage of this graph; its critical section makes each label operation atomic |
+| `storage` | `IStorage` | Its critical section guards Label assignments and direct carrier selection on thread-safe Storage |
 
-**Label-filtered methods (default implementations):** `addEdge`/`delEdge` with a label, `getLabeledEdges`, `relabel`, `copyLabel`, and `setLabels` each run inside `storage.criticalSection`: the label read, label write, and index update are one atomic step. The label-filtered queries below (`getOutgoingEdges` through `getAncestors`) return lazy sequences over atomic graph calls: each step is atomic, and an iteration is atomic as a whole only when the caller runs it inside `storage.criticalSection`.
+**Label-filtered methods (default implementations):** The labeled `addEdge` and `delEdge`, `getLabeledEdges`, `relabel`, `copyLabel` and `setLabels` run inside `storage.criticalSection`. Traversals from `getOutgoingEdges` through `getAncestors` filter lazily. Thread-safe Storage makes individual calls atomic. For consistent iteration, create and consume the sequence in one critical section and keep the Label hierarchy stable.
 
 `visitLabeledEdgesSince(label, since, visit): Long` visits only the current carriers whose latest record is after the cursor, latest first, under one critical section. It shares the label index's candidate snapshot and storage verification with `copyLabel`, including the initial build when needed.
 

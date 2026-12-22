@@ -97,10 +97,10 @@ The collapse parent relation is finite and acyclic (each collapse moves from a c
 
 Let `P` be the number of reachable `(label, k)` pairs across `L` reached labels, `M = |own|`, `C` be the maximum distinct counts reached on one label, and `D` be the sum of chain lengths across `origins`.
 
-- `reach(log)`: O(M + P log C) time, O(P) `next` calls, and O(P) space.
+- `reach(log)` takes O(M + P log(C + 1)) expected time, including chains with one count per Label. It calls `next` P times and uses O(P) space.
 - `visible(log)`: O(M) time and zero traversal when unlinked; otherwise same as `reach(log)`.
 - `originChains(log, originReads)` and `visibleOrigins(log, originReads)`: O(D) time and O(D) space.
 - `write(log, label)`: O(M) copy of `own` and one `count` call.
-- `remove(log, removed)`: O(M + P log C + |cuts|) time.
+- `remove(log, removed)` takes O(M + P log(C + 1) + |cuts|) expected time.
 - `heal(log, label)`: one `visible(log)` call plus O(M) copy when healing.
 - `frontLabels(log)`: same as `reach(log)` plus O(L log C). `frontWriters(log, originReads)`: O(D) time.

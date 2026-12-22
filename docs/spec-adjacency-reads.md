@@ -86,7 +86,7 @@ adjacency rows when the storage supports that projection, and tell the caller wh
 ### Invariants
 
 - A null result means the storage has no such projection; an empty set means it has one and no row matches.
-- Step 2 and 3 run only after step 1 holds, so an unsupported storage encodes no kind and reads no row.
+- Run steps 2 and 3 only when the receiver supports the requested projection.
 
 ### Termination
 

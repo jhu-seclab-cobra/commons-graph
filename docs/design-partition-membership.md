@@ -22,7 +22,7 @@ read a graph or a Storage instance. Algorithm steps and bounds: [Partition membe
 - **Responsibility:** Own the partitions one request reaches and the elements it looked up, and decide whether the request holds an element.
 - **State:** A volatile reached set, replaced as a whole and never changed in place, where null stands for every partition; a concurrent set of looked-up `NodeID`s; the immutable global key.
 - **Methods:** `reach`, `lookUp`, `holds`; their steps are in the spec.
-- **Lifetime:** One request. The state only grows: a restricted set never becomes restricted again, and a looked-up element is never removed.
+- **Lifetime:** A request may change from restricted to unrestricted once. Looked-up elements remain recorded.
 - **Concurrency:** Each method is safe to call from several threads. `reach` and `lookUp` make one update per call; `holds` reads the reached set once.
 
 ## Function Specifications

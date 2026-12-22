@@ -27,8 +27,7 @@ and run every predicate of the caller on a wrapper.
   nothing else: no second copy of a property and no entity of the graph.
 - A predicate sees a wrapper only. `nodes` and `edges` wrap before they filter, so a rejected entity is wrapped too; an
   Edge condition of a traversal receives a freshly wrapped Edge for each Edge the graph asks about.
-- The graph's visibility rules, snapshot rules and laziness hold: each returned sequence is the graph's sequence
-  mapped, and nothing is read before it is iterated, except the one `getNode` of `node`.
+- The Graph call precedes iteration. `AbcMultipleGraph` materializes structural results then, including traversal predicate calls. Result wrapping and the filters of `nodes` and `edges` run during iteration.
 
 ### Termination
 
@@ -36,5 +35,4 @@ Each read ends as the graph's read ends; the wrappers and predicates are called 
 
 ### Complexity
 
-The cost of the graph's read plus one wrapper call per returned entity, and one wrapper call per Edge a traversal
-tests for `edgeCond`. The class adds no pass and no storage.
+In addition to the Graph read, charge one wrapper per entity examined by `nodes` or `edges`, even on rejection. Other reads wrap each returned entity and each traversal Edge tested by `edgeCond` once.

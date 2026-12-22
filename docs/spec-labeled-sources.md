@@ -1,7 +1,6 @@
 # Labeled sources
 
-Function: [design](design-labeled-sources.md). It lists the pairs of a source and a label of the incoming
-[Edges](glossary/glossary-graph.md#edge) of one Node, with each source resolved once.
+The [function](design-labeled-sources.md) pairs each incoming [Edge](glossary/glossary-graph.md#edge) source with each of its Labels. Resolve the source once per incoming Edge, even when several Edges share that source.
 
 ## Pairs of a source and a label
 

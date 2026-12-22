@@ -55,7 +55,7 @@ Under constant expected hash cost and `O(1)` key equality:
 - Repeated last pair: `O(1)` time, zero map lookups, zero allocations.
 - Other cached pair: `O(1)` time (two hash map lookups), zero allocations.
 - Unseen pair (miss): `O(1)` map work plus one `load` call, with zero pair wrapper allocations.
-- Space is `O(P)` across the cache family where `P` is the number of distinct cached pairs.
+- For P pairs and F live cache instances, shared rows and per-instance fields use O(P + F) space.
 
 ### Edge Cases
 

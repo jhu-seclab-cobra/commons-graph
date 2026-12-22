@@ -23,7 +23,7 @@ Steps and bounds: [Labeled sources](spec-labeled-sources.md).
 ### `labeledSources(edges, resolve, labels)`
 
 - **Visibility:** Public top-level function; `E`, `S` and `L` are any types.
-- **Responsibility:** List the pairs of a source and a label of a sequence of Edges, resolving each source once.
+- **Responsibility:** List the pairs of a source and a label of a sequence of Edges, resolving the source once per Edge.
 - **Behavior:** For each Edge in order, call `resolve` once and then `labels` once, and add one pair for each label in
   the order `labels` lists them.
 - **Input:** `edges`, read once; `resolve`, the source of an Edge; `labels`, the labels of an Edge.
@@ -39,10 +39,10 @@ Steps and bounds: [Labeled sources](spec-labeled-sources.md).
 import edu.jhu.cobra.commons.graph.labeledSources
 
 // The (source, label) pairs of the "uses" Edges that end at `target`, read under the caller's own lock.
-val pairs = graph.atomic {
+val pairs = graph.storage.criticalSection {
     labeledSources(
         edges = graph.getIncomingEdges(target.id, "uses"),
-        resolve = { checkNotNull(graph.node(it.srcNid)) { "Dangling edge from ${it.srcNid}" } },
+        resolve = { checkNotNull(graph.getNode(it.srcNid)) { "Dangling edge from ${it.srcNid}" } },
         labels = { it.labels },
     )
 }

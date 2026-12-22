@@ -27,4 +27,4 @@ The loop tries each role once.
 
 ### Complexity
 
-O(r) time for r roles on the first lookup of a position, with one owner call and one existence call; O(1) expected for a remembered position. Space O(n) for n remembered positions.
+An uncached lookup calls `owner` once, tests at most r roles and calls `exists` only on failure. A cached miss needs just a set probe. Space is O(n) for n remembered positions.

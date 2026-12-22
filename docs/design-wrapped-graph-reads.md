@@ -30,8 +30,7 @@ arguments. Steps and bounds: [Wrapped graph reads](spec-wrapped-graph-reads.md).
   - `outgoing(of)` and `incoming(of)`: the wrapped Edges of a Node in one direction.
   - `children(of, edgeCond)`, `parents(of, edgeCond)`, `descendants(of, edgeCond)` and `ancestors(of, edgeCond)`:
     the wrapped Nodes of the graph's traversal over the Edges that `edgeCond` accepts on their wrappers.
-- **Threading:** As the graph; the class adds no lock and no shared state, and the sequences it returns are lazy like
-  the graph's.
+- **Threading:** The wrapper adds no lock or shared state. The underlying Graph determines when it reads and filters Edges. The wrapper maps results during iteration.
 - **Verification:** `WrappedGraphReadsTest` checks each read, that an entity is wrapped once per return, and that a
   predicate sees the wrapper.
 

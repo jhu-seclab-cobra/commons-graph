@@ -3,7 +3,7 @@
 ## Design Overview
 
 - **Classes:** None; the functions keep their state in locals of one call.
-- **Relationships:** `leastRanked` picks the nearest of the ranked items that `rankedRecords` and `rankedRows` give. `leastRankedRecord` selects one record directly. `enumeratedRecords` and `enumeratedRows` serve reads that name no label. `leastRankOf` is the rank of one record over a set of labels, which the other functions call.
+- **Relationships:** `leastRanked` picks the nearest of the ranked items that `rankedRecords` and `rankedRows` give. `leastRankedRecord` selects one record directly. `enumeratedRecords` and `enumeratedRows` serve reads that name no label. `leastRankOf` is the rank of one record over a set of labels, used by `rankedRecords`, `leastRankedRecord` and `rankedRows`.
 - **Abstract:** None.
 - **Exceptions:** None.
 - **Dependency roles:** `Label` and `StorageLayer` name the label and the layer; caller functions supply the labels of a record in each layer, the rank of a label, the context of a label and the construction of a row.
@@ -26,13 +26,13 @@ The functions live in `edu.jhu.cobra.commons.graph.poset` in the core `commons-g
 - **Responsibility:** The least rank over the labels of one record in one layer.
 - **Behavior:** `rank` runs once per label; a null rank does not count; the result is null when no label ranks.
 - **Cost:** One `rank` call per label; no allocation.
-- **Verification:** Called by every other function; covered through them.
+- **Verification:** The ranking operations call `leastRankOf`. Enumeration and `leastRanked` use no such call.
 
 ### `rankedRecords(records, visible, frozen, rank): List<Pair<R, Int>>`
 
 - **Visibility:** Public `inline`.
 - **Responsibility:** Rank each record of one read by the labels of its visible layer and, when the visible layer does not decide, of its frozen layer.
-- **Behavior:** The visible rank decides when it is zero or when `records` has one record; then `frozen` is not called for that record. Otherwise the rank is the least of the visible rank and the frozen rank, whichever exist. A record with no ranked label is left out.
+- **Behavior:** A non-null visible rank decides when zero or when the record is alone. Otherwise consider frozen labels too.
 - **Output:** The ranked records in input order; `leastRanked` gives the nearest.
 - **Verification:** `RankedSelectionTest` covers a visible rank of zero, a lone record, and a record left open in its visible layer.
 
@@ -40,8 +40,8 @@ The functions live in `edu.jhu.cobra.commons.graph.poset` in the core `commons-g
 
 - **Visibility:** Public `inline`.
 - **Responsibility:** Select the one record whose labels rank least, reading the active layer first.
-- **Behavior:** A record that `owns` the read label has rank zero; the scan of the active layer stops at the first rank zero. Without a rank zero, the contexts of the active labels are collected and each frozen label of such a context is skipped; a record whose remaining frozen labels rank below the best active rank replaces the selection. An earlier record wins a tie.
-- **Cost:** A read answered in the active layer reads no context and no frozen layer.
+- **Behavior:** A record that `owns` the read label has rank zero; the scan of the active layer stops at the first rank zero. Without a rank zero, the contexts of the active labels are collected and each frozen label of such a context is skipped; a record whose remaining frozen labels rank below the best active rank replaces the selection. Each scan keeps its first winner on ties. An equal frozen rank leaves the active winner in place.
+- **Cost:** An active rank of zero skips context and frozen reads. A nonzero active winner still requires both checks.
 - **Verification:** `RankedSelectionTest` covers the early stop, the written context and the tie.
 
 ### `rankedRows(records, alone, visible, active, frozen, rank, contextOf, row): List<Pair<W, Int>>`

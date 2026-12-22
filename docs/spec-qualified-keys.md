@@ -31,4 +31,4 @@ No loop. Each step is a constant number of string slices and calls of the suppli
 
 - `qualify`: `O(|base| + w)` time, one string of that length.
 - `baseOf`, `qualifierOf`: one call of `accepts`, then `O(|tag|)` time for one substring; none for a rejected tag.
-- `renamed`: one call of `baseOf`, one of `qualifierOf` and one call each of `keyOf`, `rename` and `qualify`; so `accepts` runs twice per call. No list, map or `Pair` is allocated.
+- `renamed` calls `baseOf`, `qualifierOf`, `keyOf` and `rename` once each, so `accepts` runs twice. It calls `qualify` only when `qualifierOf` returns a qualifier. It allocates no list, map or `Pair`.

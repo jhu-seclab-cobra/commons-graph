@@ -27,7 +27,7 @@ the property either absent or holding the name of the group of the tag of the Ed
 
 ### Termination
 
-One call of `groupOf`, one property read and at most one property write.
+An unset removes the property immediately. Otherwise call `groupOf` once and read the property only after validation. Write at most once.
 
 ### Complexity
 

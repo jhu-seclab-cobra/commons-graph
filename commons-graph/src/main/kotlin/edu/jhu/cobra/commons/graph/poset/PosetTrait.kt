@@ -18,9 +18,8 @@ import edu.jhu.cobra.commons.graph.storage.criticalSection
  *
  * Visibility semantics (pure covering): an edge is visible under a query label
  * `by` iff at least one of its [AbcEdge.labels] `l` satisfies `by == l` or `by > l` per
- * [IPoset.compare]. Every label operation below reads and writes [AbcEdge.storedLabels]; an
- * edge type whose [AbcEdge.labels] add implied labels keeps them out of the index and the
- * writes. The index lists an edge under its [AbcEdge.indexedLabels] and verifies a carrier by them.
+ * [IPoset.compare]. Label assignments update [AbcEdge.storedLabels]. Direct carrier checks read
+ * [AbcEdge.indexedLabels]. Visibility checks read [AbcEdge.labels].
  * Covered labels never shadow one another — every edge
  * carrying at least one covered label is returned, regardless of which other
  * covered labels coexist in the same adjacency result. [Label.SUPREMUM]
@@ -30,8 +29,10 @@ import edu.jhu.cobra.commons.graph.storage.criticalSection
  * Label assignments go through [addEdge], [delEdge], [relabel], [copyLabel] and [setLabels], which
  * maintain [labelIndex]; [getLabeledEdges] and [relabel] then cost O(candidates of the label) instead
  * of a full edge scan, and [copyLabel] O(candidates recorded after its cursor)
- * (spec-poset-label-index.md). Each of these label operations runs inside [storage]'s critical
- * section, so its label read, label write, and index update are one atomic step. A storage revert
+ * (spec-poset-label-index.md). Label assignments and direct carrier selection run inside
+ * [storage]'s critical section. Lazy traversal filters run during iteration. For a consistent
+ * traversal on thread-safe storage, create and consume the sequence in one critical section
+ * and keep the Label hierarchy stable. A storage revert
  * repairs the index through [restoreLabelIndex], which the graph calls with the edges the revert
  * restored; the owning graph's endpoint membership, not the index, decides which candidates
  * [getLabeledEdges] and [copyLabel] read as carriers.
@@ -47,7 +48,7 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
     /** The label carrier index of this graph instance. */
     public val labelIndex: LabelEdgeIndex<E>
 
-    /** The storage of this graph; its critical section guards every label operation. */
+    /** The storage whose critical section guards label assignments and direct carrier selection. */
     public val storage: IStorage
 
     public fun addEdge(

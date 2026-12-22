@@ -28,4 +28,4 @@ The delegate chain is finite: each delegate is a storage built before its wrappe
 
 ### Complexity
 
-O(d) time for a chain of d storages, then O(1) probes and one call of the role test; no allocation beyond the chain sequence.
+After at most d delegate checks, perform at most one row probe, ID read, Graph lookup and role test.

@@ -76,7 +76,6 @@
 - **Literature:** [@tarjan_depthfirst_1972, sec. 4] — same
 
 ## Dominators
-
 ### Dominator
 - **Definition:** A node that lies on every path from a graph's root to a reachable node.
 - **Example:** `r → a → b` → `a` is a dominator of `b`.
@@ -106,6 +105,7 @@
 - **Definition:** A relation between a decision and a projected node on the reverse dominator tree paths of some but not all targets, stopping before the decision’s parent in that tree.
 - **Example:** `d → a → exit` and `d → b → exit` with identity projection → `a` and `b` depend on `d`.
 - **Source:** `algorithm/ControlDependence.kt` `controlDependence`
+- **Literature:** [@ferrante_program_1987] — borrowed
 
 ## Traversal order
 
@@ -120,7 +120,6 @@
 - **Source:** `algorithm/ReversePostorder.kt` `reversePostorder`
 
 ## Paths and shared prefixes
-
 ### Trail
 - **Definition:** A walk that can repeat a vertex but uses each edge at most once.
 - **Example:** `a → b → a → c` → a trail that visits `a` twice using three distinct edges.
@@ -150,6 +149,7 @@
 - **Definition:** A path on which no vertex occurs twice.
 - **Example:** `a → b → c` with distinct vertices → a loopless path of length `2`.
 - **Source:** `algorithm/LooplessPathSearch.kt` `LooplessPathSearch`
+- **Literature:** [@yen_finding_1971] — borrowed
 
 ### Ranked edge
 - **Definition:** A directed edge with a target index, a caller payload and a rank that orders it among edges leaving the same vertex.
@@ -170,6 +170,7 @@
 - **Definition:** A search for the shortest loopless extension of a prefix that avoids the edges excluded at the next step.
 - **Example:** Prefix `a → b` and excluded edge `b → c` → the search can extend the prefix by `b → d` to target `d`.
 - **Source:** `algorithm/LooplessPathSearch.kt` `LooplessPathSearch`
+- **Literature:** [@yen_finding_1971] — adapted to the partition of [@lawler_procedure_1972]
 
 ### Prefix tree
 - **Definition:** A tree of key sequences with one vertex for each distinct prefix, including the empty prefix at the root.

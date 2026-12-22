@@ -29,4 +29,4 @@ The key list and each input collection are finite; each call visits at most `key
 
 ### Complexity
 
-Expected O(1) hash lookup per `(key, label)` pair, at most one `classify` call per distinct pair reached, and O(K * R) time per predicate call for K keys tried and R labels in the record. Auxiliary space is O(P) for P distinct `(key, label)` pairs classified across calls, plus O(R) for the current key's classification list.
+For N key positions, P cached position-label pairs and R labels, allow O(N + P + R) space. Trying K positions costs O(1 + K(1 + R)) expected time. Each position classifies each Label at most once across calls.

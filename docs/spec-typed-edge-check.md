@@ -18,7 +18,7 @@ Given a Graph, an Edge and a `TypedEdgeKind`, verify that the Edge carries the k
 
 - Nothing is written in any outcome.
 - Step 1 runs before any `getNode` call; step 2 runs before step 3.
-- An absent source or destination Node fails with `IllegalArgumentException`, not `EntityNotExistException`, and does not invoke `kind.nodeTypeName`.
+- An absent endpoint fails with `IllegalArgumentException`. The check skips `kind.nodeTypeName` for the missing endpoint. A missing destination follows a successful source check.
 
 ### Termination
 

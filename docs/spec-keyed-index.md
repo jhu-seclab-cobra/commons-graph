@@ -59,7 +59,7 @@ answer for each call `of(k, j, s)` the set of the list `s`, where `s` is a list 
 ### Precondition
 
 Calls come from one thread at a time, or under one lock the caller holds. A stored list is not changed in place after
-the call. `0 <= j < n` whenever `C[k]` exists.
+the call. Require `0 <= j < n` whenever `s` is non-null or `C[k]` exists.
 
 ### Steps
 

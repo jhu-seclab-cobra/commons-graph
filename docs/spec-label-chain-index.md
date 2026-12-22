@@ -28,7 +28,7 @@ Each step moves to a parent, and the chain is finite, so the walk ends at a valu
 
 ### Complexity
 
-Time O(L) for L the labels walked, with one `getParents` read and one map read each; `getOrPut` is O(1). Space O(V) for the V recorded values, and O(1) extra for a walk. For the chain `c → b → a` with a value under `a` only, `nearest(key, c)` reads the parents of `c` and `b` and returns the value of `a`; with a value under `b` too it returns the value of `b` after one parent read.
+For L labels visited, make L value probes and at most L parent reads, skipping the parent of a match. Charge each poset read separately. `getOrPut` takes expected O(1) time outside `create`. Space O(V) for the V recorded values, and O(1) extra for a walk. For the chain `c → b → a` with a value under `a` only, `nearest(key, c)` reads the parents of `c` and `b` and returns the value of `a`; with a value under `b` too it returns the value of `b` after one parent read.
 
 ### Limits
 

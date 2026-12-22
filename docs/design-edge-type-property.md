@@ -30,7 +30,7 @@ import edu.jhu.cobra.commons.graph.setEdgeType
 // Tags are the link type name, then an optional position after an at sign.
 private fun groupOf(tag: String): String = tag.substringBefore('@')
 
-class MyEdge : AbcEdge() {
+abstract class MyEdge : AbcEdge() {
     var link: Link
         get() = decode(this["link"])
         set(value) = setEdgeType("link", value, Link.UNDEFINED, ::groupOf)

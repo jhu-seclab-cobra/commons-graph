@@ -6,7 +6,7 @@ Declarations: [parent claim design](design-parent-claim.md). The view operates o
 
 ### Problem
 
-Given a poset, a label and a parent map, record the map for a label that has no parents, accept a repeat of the same map, and refuse every other map, so that the parents of a label are fixed by the first statement and never replaced.
+For serialized claims, accept any map while the recorded map is empty. Thereafter accept only an equal map.
 
 ### Steps
 
@@ -17,7 +17,7 @@ Given a poset, a label and a parent map, record the map for a label that has no 
 
 ### Invariants
 
-- After a call returns, the label has recorded parents, and a later call never changes them.
+- A nonempty recorded map remains fixed through this view. An empty map leaves the next write unrestricted.
 - A call writes to the base poset only for a label with no recorded parents.
 - Every read of the view equals the same read of the base poset at that time.
 
@@ -31,4 +31,4 @@ O(1) calls of `getParents` and `setParents` per call; the cost of each is the ba
 
 ### Limits
 
-A label with an empty recorded map counts as having no parents, so a later non-empty map for it is written. The check and the write are two calls on the base poset; concurrent writers of one label need the synchronization the base poset gives them.
+Serialize the complete check and write across writers of one Label. Separate locks on the base calls allow interleaving.

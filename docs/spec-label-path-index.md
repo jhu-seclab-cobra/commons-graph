@@ -27,7 +27,7 @@ Maintain a many-to-one map `paths` from entered labels to path labels together w
 
 ### Termination
 
-Each operation performs a fixed number of hash map and hash set lookups and updates with no iteration.
+Point operations perform a bounded number of hash operations. `clear` empties both maps.
 
 ### Complexity
 

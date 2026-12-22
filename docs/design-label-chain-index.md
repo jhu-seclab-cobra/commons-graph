@@ -26,7 +26,7 @@ The class serves a caller that records a value for a label and reads it from a l
 
 - **Chain:** `label`, then the parent of `label` under `parentKey`, and so on until a label has no parent under `parentKey`.
 - **Input:** `K` has stable equality and hash code; the chain is finite.
-- **Cost:** `nearest` is one read of the key map and, per label walked, one `getParents` read and one read of the label map; a key with no value reads no parent. `getOrPut` is one read of the key map and one of the label map, and creates a map for a new key. `getOrPut` is `inline`, so `create` allocates no lambda object.
+- **Cost:** For `nearest`, probe the key map once and the Label map once per visited Label. Request parents only after a miss in that Label map. `getOrPut` is one read of the key map and one of the label map, and creates a map for a new key. `getOrPut` is `inline`, so `create` allocates no lambda object.
 - **Errors:** None.
 - **Verification:** `LabelChainIndexTest` covers a value under the label, a value up the chain, the nearest of two, no value, the single call of `create`, the clear and the emptiness test.
 

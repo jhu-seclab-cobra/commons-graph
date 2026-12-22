@@ -113,7 +113,7 @@ abstract class AbcEdge : AbcEntity() {
     lateinit var eTag: String                  // injected by bind()
     internal fun bind(storage: IStorage, storageId: Int, srcNid: NodeID, dstNid: NodeID, tag: String)
     override val id: String                    // "$srcNid-$eTag-$dstNid"
-    abstract override val type: AbcEdge.Type
+    // Inherits val type: IEntity.Type
     open val labels: Set<Label>                // default: storedLabels
     open val indexedLabels: Set<Label>         // default: storedLabels
     var storedLabels: Set<Label>               // setter internal

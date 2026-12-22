@@ -4,7 +4,7 @@ Declarations and types: [stored label records design](design-label-records.md). 
 
 ## Problem
 
-A [`LabelHistory`](design-label-history.md) of one edge must survive in a storage row, and the labels it implies must stay in step with the label index of the graph. A caller that keeps the form in its own code repeats the encoding, the check of each record and the order of the writes. This page fixes the form, the checks and the order, with no property name, marker or tag of a caller.
+A [`LabelHistory`](design-label-history.md) of one edge must survive in a storage row, and the labels it implies must stay in step with the label index of the graph. A caller that keeps the form in its own code repeats the encoding, the check of each record and the order of the writes. The caller supplies property names, markers and Edge tags.
 
 ## Entry Form (`LabelEntriesCodec`)
 
@@ -22,7 +22,7 @@ A row stores the labels of its history in `labels`. For a stored label `x` the p
 1. For each `x` in `labels`, read `v = property(key(x))`.
 2. If `v` is null, record `x` as own with entry `(0, 0)`.
 3. Otherwise read `v` as a list of checked parts. If its first part is `cut`, record `x` as cut and drop that part.
-4. Of the remaining parts: none is valid only for a cut label; two give `(first, latest)` of an own `x`; any other count raises `IllegalStateException` with the text `Malformed <diagnostic>: entry of x holds n parts`.
+4. Two remaining parts give `(first, latest)` for an own `x`. Zero parts are valid only for a cut Label. An empty unmarked list raises `IllegalStateException` with `Malformed <diagnostic>: empty entry of x`. Other invalid counts raise `IllegalStateException` with `Malformed <diagnostic>: entry of x holds n parts`, where `n` includes the cut marker.
 5. Return the history of the own entries and cuts, with `origins` unchanged.
 
 `decodeRow(row)` reads `labels` from the row snapshot, then runs `decode` on the row's other snapshots. It reads no property that `labels` does not list.
@@ -50,7 +50,7 @@ The library reads and appends no record; the owner of a metadata store does.
 
 ## Implied Edge Labels (`ImpliedEdgeLabels`)
 
-An edge is eligible when `implies(edge.eTag)` is true. For an ineligible edge every reader returns the stored labels of the row, and the caller does not call a writer.
+An Edge is eligible when `implies(edge.eTag)` is true. For ineligible Edges, `labels` and `indexedLabels` return `storedLabels`. `entries` still decodes history and `asMap` projects visible Labels when the `labels` field exists. Call writers only for eligible Edges.
 
 ### Readers
 
@@ -59,7 +59,7 @@ An edge is eligible when `implies(edge.eTag)` is true. For an ineligible edge ev
 3. `indexedLabels(edge)`: the stored labels and, for an eligible edge with a row in the frozen layer, the labels that row lists.
 4. `labelsIn(edge, layer)`: null without a row in `layer`; otherwise `decodeRow(row).visible(log)` for an eligible edge and `stored` for the others.
 5. `ownsLabel(edge, label, layer)`: the row in `layer` lists `label` in `labels` and, for an eligible edge, `owns` holds for the entry of `label` in that layer.
-6. `asMap(edge, replace)`: inside the critical section, read the composed row and its history. Put `labels` as the visible labels, skip each property that `labelOf` names, and put every other property as `replace(name, value, history)` or, when that is null, its snapshot.
+6. `asMap(edge, replace)`: inside the critical section, read the composed row and its history. When the row contains `labels`, put the visible Labels under that key, skip each property that `labelOf` names, and put every other property as `replace(name, value, history)` or, when that is null, its snapshot.
 
 ### Writers
 
@@ -73,6 +73,6 @@ All run inside `storage.criticalSection` of the caller.
 ## Complexity
 
 - `decode`: one property read per stored label; `decodeRow` reads each of them from the row snapshot.
-- `changes`: one property read per label of `before` and of the stored labels.
-- `write`, `writeActive` and `remove`: one `decode`, one `visible` or `write`, one `setEdgeProperties` batch and one `setLabels`. `visible` and `remove` cost as stated in [counted label history](spec-label-history.md).
-- `labels` and `asMap`: one `decode` and one `visible` per call. No reader or writer is repeated per call site; a caller that reads `labels` in a loop pays them per read.
+- `changes` reads each distinct Label property in the union at most once, skipping the old value for a fresh stored Label.
+- `write` leaves the Label update to the caller. `writeActive` calls `setLabels` once. `remove` skips invisible Labels and otherwise deletes or updates the Edge. Only nonempty property changes require a batch. See [counted label history](spec-label-history.md) for traversal costs.
+- `labels` decodes only eligible Edges. `asMap` decodes the row and computes visibility only for an existing `labels` field.

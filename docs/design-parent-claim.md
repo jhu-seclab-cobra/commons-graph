@@ -8,14 +8,14 @@
 - **Exceptions:** `IllegalStateException` from `setParents` for a label whose recorded parents differ from the ones given.
 - **Dependency roles:** The base poset holds every label and parent; the class keeps no state.
 
-A caller that hands a poset to code which may state the parents of a label more than once, from several derivations that name the same label, gives that code a `ParentClaimPoset`: the first statement fixes the parents and an equal repeat is harmless. [`claimChild`](design-label-claim.md) gives the same rule for one parent key; this class gives it for the whole parent map and for every writer of the poset. Steps: [Parent claim](spec-parent-claim.md).
+A caller that derives parents for the same Label more than once can enforce agreement through `ParentClaimPoset`. Serialize writers through this view. The first nonempty map fixes the parents, and repeating that map leaves it unchanged. See [Parent claim](spec-parent-claim.md).
 
 ## Class Specification
 
 ### `ParentClaimPoset(base: IPoset) : IPoset`
 
 - **Visibility:** Public final class.
-- **Responsibility:** Make the parents of a label write-once for every writer that goes through this view.
+- **Responsibility:** Reject changes to a nonempty parent map. Callers must serialize competing calls around both the check and the write.
 - **Behavior of `setParents(label, parents)`:** Reads `base.getParents(label)`. With no recorded parents, calls `base.setParents(label, parents)`. With recorded parents equal to `parents`, writes nothing. With other recorded parents, throws `IllegalStateException` and leaves them unchanged.
 - **Behavior of the other members:** The result of the same call on `base`.
 - **Input:** `parents` is compared as a map, so the order of its entries does not matter. A call with an empty `parents` for a label with no parents writes it to `base` like any other call.

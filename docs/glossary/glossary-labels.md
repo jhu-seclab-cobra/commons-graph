@@ -53,7 +53,7 @@ Labels: the markers that scope edge visibility, their two bounds, and the partia
 - **Source:** `poset/LabelClaim.kt` `claimChild`
 
 ### Parent claim poset
-- **Definition:** A view of a Label hierarchy that permits the first assignment of parents and accepts only identical repeats.
+- **Definition:** A Label hierarchy view that accepts only identical repeats once the recorded parent map is nonempty.
 - **Example:** A label has parents `{p ↦ a}` → assigning `{p ↦ b}` through the view fails.
 - **Source:** `poset/ParentClaimPoset.kt` `ParentClaimPoset`
 

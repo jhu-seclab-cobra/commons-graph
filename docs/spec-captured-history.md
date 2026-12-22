@@ -69,6 +69,4 @@ equal histories, however their trees are shaped.
 
 ### Complexity
 
-`newest` is O(1). `entries()`, `equals` and `hashCode` are O(n) in the number of entries, with one list of `n` entries
-allocated per call; a caller that compares often keeps a cheaper identity check in front, as `equals` does for the same
-object.
+`newest` takes O(1) time. `entries()`, `equals` and `hashCode` take O(n) time for n entries. Each `entries()` call creates one list. Comparing distinct histories with equal labels requests both lists.
