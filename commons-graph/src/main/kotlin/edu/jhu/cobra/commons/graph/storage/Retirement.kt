@@ -100,7 +100,10 @@ internal class Retirement(
             id !in closure.kept && index.references.hasOutsideReference(id, touched, edge = true)
         }
         if (dependencies.isNotEmpty()) {
-            for (id in dependencies) closure.keep(id, allocations.getAllocatedEdge(id))
+            for (id in dependencies) {
+                val edge = allocations.getAllocatedEdge(id)
+                closure.keep(id, edge, enumeration = edge.owner.enumeration)
+            }
             pending.removeAll { it.edgeId in closure.kept }
             selectRequiredContent(closure, pending)
         }
@@ -248,12 +251,15 @@ private class Closure(
     fun keep(
         id: Int,
         edge: AliveEdge<WrittenValue<PropertyValue>>,
+        enumeration: ReferenceEnumeration? = checkNotNull(edge.owner.enumeration) {
+            "Only a holdable buffer can be retired"
+        },
     ) {
         kept += id
         edge.properties.forEach { (name, write) ->
             reachProperty(name, write)
         }
-        edge.owner.enumeration?.inTag(edge.structure.tag)?.let { reachReferences(edge.owner, it) }
+        enumeration?.inTag(edge.structure.tag)?.let { reachReferences(edge.owner, it) }
         reach(edge.structure.src)
         reach(edge.structure.dst)
     }

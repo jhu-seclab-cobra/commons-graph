@@ -4,6 +4,7 @@
  * - should publish the last parent write with the first before-image
  * - should release a middle child and publish surviving IDs
  * - should retain the creation edge and its endpoint
+ * - `retirement refuses an explicit edge root without an enumeration` checks refusal before pruning or notice.
  * - `retirement keeps an addition only for a surviving edit or deletion` checks both root sources and codecs.
  * - should enumerate equal content through its last writer
  * - should coalesce added edges into the first or stored edge
@@ -24,10 +25,37 @@ import edu.jhu.cobra.commons.value.SetVal
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal class PublicationRetirementTest {
+    @Test
+    fun `retirement refuses an explicit edge root without an enumeration`() {
+        createGraphStorage().use { base ->
+            val view = InterpretationStorage(base, ::graphWriteMerge)
+            val notices = mutableListOf<RevertNotice>()
+            view.addRevertListener { notices += it }
+            val parent = view.openBuffer()
+            val child = view.openBuffer()
+            val source = view.addNode()
+            val target = view.addNode()
+            val unrelated = view.addNode()
+            val edge = view.addEdge(source, target, ReferenceEnumerationFixture.SEMANTIC)
+            child.commit()
+            val retiring = listOf(child)
+            val roots = view.retirementRoots(retiring, emptySet(), setOf(edge))
+
+            val failure = assertFailsWith<IllegalStateException> { view.retire(retiring, roots) }
+
+            assertEquals("Only a holdable buffer can be retired", failure.message)
+            assertEquals(setOf(source, target, unrelated), view.nodeIDs)
+            assertEquals(setOf(edge), view.edgeIDs)
+            assertEquals(emptyList(), notices)
+            parent.discard()
+        }
+    }
+
     @Test
     fun `retirement keeps an addition only for a surviving edit or deletion`() {
         val flags = listOf(false, true)
