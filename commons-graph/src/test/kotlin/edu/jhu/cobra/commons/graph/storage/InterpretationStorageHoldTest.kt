@@ -20,7 +20,7 @@
  * - `commit_overlappingValuesCommitAndPublishConflicts` -- a lawful overwrite of a value a held buffer wrote commits;
  *   the later publication of the held buffer conflicts and leaves it held
  * - `retire_selectsCurrentWholeRecord` -- the selector receives the final image of a creation record, with the changes
- *   a retained buffer made to it after the retired buffer committed
+ *   a retained buffer made to it after the retired buffer committed, before an outside edit can retain its target
  * - `retire_selectsRequiredNodeRecord` -- a node creation record the selector requires stays with its supplier
  * - `cost_chargesEmittedClosureReferences` -- holding and retiring a two-edge chain ask 10 property, 4 tag and 7
  *   selector questions; each selector sees the complete retained set, and 2 reference IDs are emitted
@@ -594,7 +594,10 @@ internal class InterpretationStorageHoldTest {
         val codec =
             ReferenceEnumerationFixture(
                 selector = { record, kept ->
-                    record is EdgeRecord && record.src in kept && record.properties["p"] == StrVal("required")
+                    record is EdgeRecord && record.src in kept && when (record.tag) {
+                        FIXED -> record.properties["p"] == StrVal("required")
+                        else -> record.dst !in kept
+                    }
                 },
             )
         val parent = view.openBuffer(codec)
@@ -602,6 +605,7 @@ internal class InterpretationStorageHoldTest {
         val root = view.addNode(emptyMap())
         val target = view.addNode(emptyMap())
         val edge = view.addEdge(root, target, FIXED, mapOf("p" to StrVal("old")))
+        val other = view.addEdge(root, target, "before")
         child.commit()
         view.setEdgeProperties(edge, mapOf("p" to StrVal("required")))
 
@@ -611,6 +615,10 @@ internal class InterpretationStorageHoldTest {
             listOf(emptyList<WriteBuffer>(), true, true, StrVal("required")),
             listOf(emptied, view.containsNode(target), view.containsEdge(edge), view.getEdgeProperty(edge, "p")),
         )
+        assertEquals(true, view.containsEdge(other))
+        assertEquals(StrVal("required"), codec.selections.first { (record, _) ->
+            record is EdgeRecord && record.tag == FIXED
+        }.first.properties["p"])
         parent.discard()
     }
 

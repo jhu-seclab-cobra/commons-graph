@@ -4,6 +4,7 @@
  * - should publish the last parent write with the first before-image
  * - should release a middle child and publish surviving IDs
  * - should retain the creation edge and its endpoint
+ * - `retirement keeps an addition only for a surviving edit or deletion` checks both root sources and codecs.
  * - should enumerate equal content through its last writer
  * - should coalesce added edges into the first or stored edge
  * - should refuse a group until the referenced allocation joins it
@@ -27,6 +28,52 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 internal class PublicationRetirementTest {
+    @Test
+    fun `retirement keeps an addition only for a surviving edit or deletion`() {
+        val flags = listOf(false, true)
+        val pairs = flags.flatMap { first -> flags.map { second -> first to second } }
+        for ((indexed, enumerated) in pairs) {
+            for ((delete, together) in pairs) {
+                checkEditedEdge(indexed, enumerated, delete, together)
+            }
+        }
+    }
+
+    private fun checkEditedEdge(indexed: Boolean, enumerated: Boolean, delete: Boolean, together: Boolean) {
+        createGraphStorage().use { base ->
+            val view = InterpretationStorage(base, ::graphWriteMerge)
+            val parent = if (enumerated) view.openBuffer(ReferenceEnumerationFixture()) else view.openBuffer()
+            val creator = view.openBuffer()
+            val source = view.addNode()
+            val target = view.addNode()
+            val unrelated = view.addNode()
+            val edge = view.addEdge(source, target, ReferenceEnumerationFixture.SEMANTIC, mapOf("p" to IntVal(1)))
+            val required = view.addEdge(target, source, ReferenceEnumerationFixture.FIXED)
+            creator.commit()
+            val writer = view.openBuffer()
+            if (delete) view.deleteEdge(edge) else view.setEdgeProperties(edge, mapOf("p" to IntVal(2)))
+            writer.commit()
+
+            val retiring = if (together) listOf(creator, writer) else listOf(creator)
+            val roots = if (indexed) view.retirementRoots(retiring, emptySet()) else emptySet<Int>()
+            val released = view.retire(retiring, roots)
+
+            val case = "indexed=$indexed enumerated=$enumerated delete=$delete together=$together"
+            assertEquals(if (together) retiring.toSet() else emptySet(), released.toSet(), case)
+            assertFalse(view.containsNode(unrelated), case)
+            if (parent is HoldableBuffer) {
+                parent.hold()
+                view.publish(listOf(parent))
+            } else {
+                parent.commit()
+            }
+            assertEquals(if (together) emptySet() else setOf(source, target), view.nodeIDs, case)
+            assertEquals(enumerated && !together, view.containsEdge(required), case)
+            assertEquals(!delete && !together, view.containsEdge(edge), case)
+            if (!delete && !together) assertEquals(IntVal(2), view.getEdgeProperty(edge, "p"), case)
+        }
+    }
+
     @Test
     fun `only the completed child joins the enclosing buffer`() {
         val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)

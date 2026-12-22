@@ -6,13 +6,11 @@ package edu.jhu.cobra.commons.graph.storage
  * view, and the allocations a root still reaches stay with the fixed content and payload references they need.
  *
  * An allocation is reachable when a root names it, when the property of a reachable allocation or kept edge names it,
- * or when it is an endpoint of a kept edge. An edge of the superseded buffers is kept when a root names it or the
- * [ReferenceEnumeration.isRequiredContent] of its writing buffer selects its whole record given the allocations
- * retained so far, those outside the superseded buffers and those reached. Selection and reference closure repeat
- * until neither grows, so a record refused early is selected once a later reference retains its source. Every other
- * write of a superseded buffer is dropped: unreachable allocations, semantic edges, entity deletions, and changes to
- * entities the superseded buffers did not allocate. A metadata write stays while its buffer keeps some write and
- * every node it names survives.
+ * or when it is an endpoint of a kept edge. First select whole creation records under the roots until neither
+ * selection nor reference closure grows. A surviving edit or deletion then requires the original edge addition,
+ * even when the edge is no longer visible. Resume selection with its endpoints and typed references.
+ * The superseded segments lose all entity deletions and all changes to entities they did not allocate.
+ * Metadata stays in a submitted subtree that keeps a node or edge if every node the metadata names survives.
  *
  * @property stack The buffer stack the superseded buffers belong to.
  * @property view The reads that classify the retirement; they also show the nodes and edges held buffers added.
@@ -81,7 +79,7 @@ internal class Retirement(
         }
     }
 
-    // One fixed point, with selected original images and the same full mathematical selector set.
+    // A selector may depend on the absence of an endpoint, so finish selection before keeping outside edits.
     private fun mark(
         allocations: RetirementImages,
         roots: Collection<Int>,
@@ -97,6 +95,19 @@ internal class Retirement(
         if (inspect == null) roots.forEach(closure::reach)
         else inspect.filter(named::contains).forEach(closure::reach)
         val pending = creationRecords(allocations, closure, segments, indexed?.edges.orEmpty())
+        selectRequiredContent(closure, pending)
+        val dependencies = segments.addedEdges.filter { id ->
+            id !in closure.kept && index.references.hasOutsideReference(id, touched, edge = true)
+        }
+        if (dependencies.isNotEmpty()) {
+            for (id in dependencies) closure.keep(id, allocations.getAllocatedEdge(id))
+            pending.removeAll { it.edgeId in closure.kept }
+            selectRequiredContent(closure, pending)
+        }
+        return closure.marked to closure.kept
+    }
+
+    private fun selectRequiredContent(closure: Closure, pending: MutableList<Candidate>) {
         closure.drain()
         do {
             pending.removeAll { it.record is NodeRecord && it.record.id in closure.marked }
@@ -106,7 +117,6 @@ internal class Retirement(
             selected.forEach { it.keep() }
             closure.drain()
         } while (selected.isNotEmpty())
-        return closure.marked to closure.kept
     }
 
     private fun creationRecords(
@@ -124,7 +134,7 @@ internal class Retirement(
                 val (src, dst, tag) = edge.structure
                 val properties = edge.properties.mapValues { it.value.value }
                 val record = EdgeRecord(src, dst, tag, properties)
-                pending += Candidate(record, edge.owner) { closure.keep(id, edge) }
+                pending += Candidate(record, edge.owner, edgeId = id) { closure.keep(id, edge) }
             }
         }
         for (id in segments.addedNodes) {
@@ -205,9 +215,6 @@ internal class RetiredSegments(stack: BufferStack, buffers: Collection<WriteBuff
     val changedNodes: Set<Int> = ordered.flatMapTo(LinkedHashSet()) { it.nodes.changed.keys }
 }
 
-private fun enumerationOf(buffer: WriteBuffer): ReferenceEnumeration =
-    checkNotNull(buffer.enumeration) { "Only a holdable buffer can be retired" }
-
 // The reference closure of one retirement: the allocations a root or a kept record names, with the typed direct
 // references of each. `retained` is the allocation set the selector sees.
 private class Closure(
@@ -243,11 +250,10 @@ private class Closure(
         edge: AliveEdge<WrittenValue<PropertyValue>>,
     ) {
         kept += id
-        val references = enumerationOf(edge.owner)
         edge.properties.forEach { (name, write) ->
             reachProperty(name, write)
         }
-        reachReferences(edge.owner, references.inTag(edge.structure.tag))
+        edge.owner.enumeration?.inTag(edge.structure.tag)?.let { reachReferences(edge.owner, it) }
         reach(edge.structure.src)
         reach(edge.structure.dst)
     }
@@ -273,7 +279,12 @@ private class Closure(
 
 // A creation record of the superseded segments with its final image, the buffer whose codec reads it and what
 // keeping it retains.
-private class Candidate(val record: ContentRecord, val owner: WriteBuffer, val keep: () -> Unit)
+private class Candidate(
+    val record: ContentRecord,
+    val owner: WriteBuffer,
+    val edgeId: Int? = null,
+    val keep: () -> Unit,
+)
 
 // Keeps the marked allocations and the kept edges, with the changes to them, and drops every deletion.
 private fun Segment.keepOnly(

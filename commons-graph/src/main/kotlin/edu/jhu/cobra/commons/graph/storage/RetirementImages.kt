@@ -22,12 +22,20 @@ internal class RetirementImages(private val index: RetirementIndex, private val 
     fun lookupEdge(id: Int): AliveEdge<WrittenValue<PropertyValue>>? {
         if (id !in edges) {
             val key = EntityKey(true, id)
-            edges[id] = findLiveAllocator(key)?.let {
-                AliveEdge(it.structures.getValue(id), properties(key, index.getOrder(it)), it.owner)
-            }
+            edges[id] = findLiveAllocator(key)?.let { edgeImage(key, it) }
         }
         return edges[id]
     }
+
+    fun getAllocatedEdge(id: Int): AliveEdge<WrittenValue<PropertyValue>> {
+        lookupEdge(id)?.let { return it }
+        val key = EntityKey(edge = true, id)
+        val allocator = checkNotNull(index.rows.entries[key]?.allocator) { "Missing allocation for edited edge $id" }
+        return edgeImage(key, allocator)
+    }
+
+    private fun edgeImage(key: EntityKey, allocator: Segment): AliveEdge<WrittenValue<PropertyValue>> =
+        AliveEdge(allocator.structures.getValue(key.id), properties(key, index.getOrder(allocator)), allocator.owner)
 
     private fun findLiveAllocator(key: EntityKey): Segment? {
         val entry = index.rows.entries[key]
