@@ -19,7 +19,7 @@ A frame hands out its members one at a time. Each member is opened as a frame of
 
 - The stack holds the frames of the path from the root to the frame being worked on, one frame per open value.
 - A frame is pushed after the member that opened it was taken, so a parent never takes its next member before the frame of the previous member has finished and delivered its result.
-- One `open` and one `finish` run per frame, and one `accept` per frame except the root.
+- For F frames, `foldTree` calls `open` and `accept` F − 1 times each and `finish` F times.
 - The result returned is the result of the root, the last frame finished.
 
 ## Termination

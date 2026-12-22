@@ -34,8 +34,7 @@ Case 1 traverses a finite `owed` list once. Case 2 traverses a finite successor 
 
 ### Complexity
 
-- Case 1: O(K + M) expected time for K owed steps and M entries in `next` (one `position` call per owed step plus one
-  `prependSlots` copy of `next`).
+- Case 1 takes O(K + M + C) expected time for K owed steps, M entries in `next` and C successor entries copied across the K updates.
 - Case 2: O(D) time and space for D successors of `first`, making one shallow copy of the path per successor while
   sharing `next`.
 - Case 3: O(1) time and space for one `single()` check and one step comparison.

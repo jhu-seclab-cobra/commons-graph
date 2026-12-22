@@ -4,8 +4,7 @@
 
 - **Classes:** Public data class `RootPath<R, T>` holds one result; internal `RootVisit` holds one path in progress
   and is `@PublishedApi` because the inline function builds it.
-- **Relationships:** `rootPaths` creates its own stack and result per call and calls the five functions the caller
-  passes.
+- **Relationships:** `rootPaths` owns the stack and result and calls four caller functions.
 - **Abstract:** None.
 - **Exceptions:** No algorithm-specific exception type.
 - **Dependency roles:** Kotlin collections hold the stack and the result; the caller picks the value, key, root and
@@ -39,7 +38,7 @@ as a root and returns every such path, without ranking them. Algorithm steps and
 
 ### `rootPaths(start, keyOf, eligible, root, predecessors): Set<RootPath<R, T>>`
 
-- **Visibility:** Public inline; the five function parameters are inlined at the call site.
+- **Visibility:** Public inline with four function parameters.
 - **Responsibility:** Return every finite path from `start` along predecessors to a root.
 - **Behavior:** Walk depth first with a stack. A value that is not eligible, or whose key is among the keys of the
   values before it on its path, ends its path without a result. A value for which `root` returns a result ends its

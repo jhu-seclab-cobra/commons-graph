@@ -79,5 +79,4 @@ With `m` undone steps and constant expected hash cost for `IdentityHashMap` and 
 - Duplicate elements in `initialLabels` are deduplicated in first-occurrence order; recording an initial label sets
   `labelAdded = false`, so undoing that step leaves the label in `labels`.
 - Two distinct objects that compare equal by `equals` are distinct to `follow`; only reference identity matches.
-- Undoing steps removes their replaced values from `positions`, so a later `follow` of any value from the undone suffix
-  returns `false`.
+- After rollback to `v_j`, `follow(v_j)` succeeds immediately. Values `v_(j+1)` through `v_n` fail until recorded again.

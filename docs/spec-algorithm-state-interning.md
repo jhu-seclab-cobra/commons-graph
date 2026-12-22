@@ -40,8 +40,6 @@ expansion emits finitely many transitions.
 
 ### Complexity
 
-Time O(V + T) for V states and T transitions plus the cost of V expansions and V + T key calls; space O(V + T) for
-the lists and the index. One expansion per new state, one key call per root and per emission, no copy of a
-transition list. For `a → [c, b]`, `b → [c]` from root `a`, the states are `a, c, b`, the transitions of `a` go to
+For R root occurrences, V states and T transitions, count R + T key calls and V expansions. Expected work outside callbacks is O(R + V + T) and space O(V + T). For `a → [c, b]`, `b → [c]` from root `a`, the states are `a, c, b`, the transitions of `a` go to
 indices 1 and 2 with ranks 0 and 1, and the transition of `b` goes to index 1; expansion runs three times and the key
 four times.

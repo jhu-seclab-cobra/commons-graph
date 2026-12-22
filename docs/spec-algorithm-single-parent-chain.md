@@ -38,6 +38,5 @@ the walk gives again).
 
 ### Complexity
 
-Time O(L) for L the states given, with one parents call, one key call and one hash insertion per state; space O(L) for
-the met keys. For `0 → 1 → 2` with no parents of `2` the states are `0, 1, 2` and the end is `ROOT`; for `0 → 1 → 0`
+L yielded states cost O(L) time and space on exhaustion. Count one key test per sole parent and one for a counted start, including the final rejected repeat. For `0 → 1 → 2` with no parents of `2` the states are `0, 1, 2` and the end is `ROOT`. For `0 → 1 → 0`
 with a counted start they are `0, 1` and the end is `REPEATED`, and with an uncounted start `0, 1, 0` and `REPEATED`.

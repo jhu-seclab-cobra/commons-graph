@@ -19,7 +19,7 @@ A body has jumps (statements that name a target by a key) and targets (statement
 - **Behavior:** Reads the jumps once into the largest start of each key, then answers each target in the order of `targets`. The comparison is strict, a start equal to the target's start does not mark it, and a key no jump has gives false.
 - **Parameters:** `jumpKey`, the key a jump names; `targetKey`, the key a target answers to; `offset`, the start of a jump or a target.
 - **Output:** One Boolean for each target, in the order of `targets`.
-- **Cost:** One `jumpKey` and one `offset` call per jump, one `targetKey` and one `offset` call per target, one map entry per distinct jump key.
+- **Cost:** Call `jumpKey` and `offset` once per jump and `targetKey` once per target. Call `offset` on a target only if its key occurs among the jumps. Keep one map entry per distinct jump key.
 - **Errors:** None of its own.
 - **Verification:** `BackwardTargetsTest` covers a target before, after and at the start of a jump, a key with no jump, several jumps of one key, several targets of one key, and a body of 5,000 targets and 5,000 jumps.
 

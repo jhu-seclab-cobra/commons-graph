@@ -58,8 +58,7 @@ Step 2 reads each edge of the finite sequence once; steps 3 and 4 process each d
 
 ### Complexity
 
-Expected O(E + V log V) time and O(E + L) space for E edges, V distinct targets and L total distinct labels across
-targets.
+For E Edges, V distinct targets, L Label occurrences and U distinct target-Label pairs, expected time is O(E + L + V log V) and space O(V + U), assuming bounded key operations.
 
 ## Shared search
 

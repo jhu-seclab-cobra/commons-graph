@@ -15,7 +15,7 @@ The declaration lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 ### `readLevels(inputs: List<N>, seen: MutableSet<G>, expand: (List<N>) -> Iterable<N>, group: (N) -> G?, eligible: (N) -> Boolean, readBatch: (Set<N>) -> List<N>)`
 
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations, so the explicit API mode accepts it. The four function parameters are inlined into the caller, so a lambda of the caller may return from the caller.
-- **Responsibility:** Read the candidates a frontier reaches level by level, one batch per level, taking from each group the first candidate that is eligible.
+- **Responsibility:** Test only the first candidate of each unseen group and read a batch only when it is nonempty.
 - **Behavior:** The frontier starts as `inputs`. While it is not empty, `expand` gives its candidates in order. For each candidate, `group` gives its group; a candidate with no group is skipped. A group that is new to `seen` is added to `seen` at once, and then `eligible` is asked about the candidate; an eligible candidate joins the batch. A candidate whose group is already in `seen` is skipped without a call of `eligible`, so an ineligible first candidate of a group uses up the group. When the batch is empty the call ends; otherwise `readBatch` gives the next frontier.
 - **Input:** `seen` is owned by the caller and keeps its content after the call, so a later call with the same set reads no group again. `readBatch` receives the batch in the order of its candidates and may return values that `expand` turns into candidates; it is called once per nonempty batch. `G` has stable equality and hash code.
 - **Output:** None; the caller's functions carry the result.

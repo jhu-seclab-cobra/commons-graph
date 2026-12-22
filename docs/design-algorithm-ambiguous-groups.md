@@ -10,8 +10,7 @@
 - **Dependency roles:** Kotlin collections describe the input and output; the caller functions supply eligibility,
   the key and the acceptance test.
 
-An ambiguous group is a set of two or more eligible items that share one key and that the caller's acceptance test
-accepts item by item; its members are items a caller cannot tell apart by the key. The function needs no Graph,
+Use [Ambiguous group](glossary/glossary-graph.md#ambiguous-group) to identify items that the key alone cannot distinguish. The function needs no Graph,
 Storage or Node ID: items and keys are any types, so a caller can group Nodes by a bound name, declarations by a
 table key or any other items. Steps and bounds: [Ambiguous groups](spec-algorithm-ambiguous-groups.md).
 

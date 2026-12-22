@@ -10,8 +10,7 @@ requires no Graph or Storage instance.
 
 From a start value, list every finite path that follows predecessors and ends at a value the caller selects as a
 root. A path may not contain two values with the same key, and a value the caller marks not eligible cannot lie on a
-path. Each path carries the steps its predecessors add. Two paths that reach the same value are two results; the
-function does not merge paths, so the result can be exponentially large in the number of values.
+path. Each path carries the steps its predecessors add. The search explores distinct paths separately. Equal root and step lists produce one result at the first insertion position. The number of results can be exponential in the number of values.
 
 ### Steps
 

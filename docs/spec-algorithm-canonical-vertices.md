@@ -9,9 +9,7 @@ requires no Graph or Storage instance.
 ### Problem
 
 A caller holds alternative vertices of which several can stand for one value. A function of the caller gives the
-identity of a vertex, two vertices with equal identities being one value. Keep one vertex for each identity, the one
-with the lowest ID, so that the same alternatives in any order give the same vertices, and order the kept vertices by
-a text key of their identity so that the result has one order.
+identity of each vertex. Keep the first minimum-ID vertex per identity and sort by the identity’s text key. Permutation independence requires interchangeable minimum-ID ties and distinct order keys for distinct identities.
 
 ### Steps
 

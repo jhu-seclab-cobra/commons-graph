@@ -27,7 +27,7 @@ Each item enters the queue at most once because its key enters `seen` once; a fi
 
 ### Complexity
 
-Time O(N + E) for N new items and E neighbors read, with one `cancel` and one `neighbors` call per new item and one set insertion per neighbor read; space O(N) for the queue. For the neighbors `1 → 3`, `2 → 3`, `3 → 4`, `4 → 1`, the seeds `1, 1, 2` give `1, 2, 3, 4`, and a second call with seed `2` on the same set gives nothing.
+Expected time O(S + N + E) for S seed occurrences including repeats and already seen seeds, N new items and E neighbors read, with one `cancel` and one `neighbors` call per new item and one set insertion per neighbor read; space O(N) for the queue. For the neighbors `1 → 3`, `2 → 3`, `3 → 4`, `4 → 1`, the seeds `1, 1, 2` give `1, 2, 3, 4`, and a second call with seed `2` on the same set gives nothing.
 
 ## Walk over members with leaves
 
@@ -54,7 +54,7 @@ Each key is expanded once and each expansion pushes finitely many members, so th
 
 ### Complexity
 
-Time O(V + M) for V distinct vertices and M listed members, with one `members` call per distinct vertex; space O(V) for the visited set and O(M) for the stack. For the members `1 → 2, 3, 4` and the root `1`, the leaves are `4, 3, 2`.
+For R root occurrences, V distinct keys and M listed members, expected time and space are O(R + V + M). Read `members` once per distinct key. For the members `1 → 2, 3, 4` and the root `1`, the leaves are `4, 3, 2`.
 
 ## Backward search with a cache
 
@@ -67,13 +67,13 @@ For a start key, decide whether a key that `matches` accepts can be reached by f
 1. When `cache` holds the start key, return its answer.
 2. Record the start in the parent map with no parent and append it to the queue.
 3. While the queue is not empty and no match is found, remove the oldest key and read its predecessors.
-4. For each predecessor in the order given: skip it when it is in the parent map; record its parent as the removed key; take its answer from `cache` when it holds one, otherwise ask `matches`. An answer of `true` is the match and ends the walk; a cached `false` skips the predecessor; otherwise append the predecessor to the queue.
+4. Skip predecessors already in the parent map. For each new predecessor, record the removed key as its parent. Use its cached answer when present, otherwise call `matches`. On `true`, consume the rest of the current iterator without further key tests and stop expanding. Skip cached `false` answers and queue uncached nonmatches.
 5. With a match, store `true` under the match and each parent back to the start. Without one, store `false` under every key in the parent map. Return whether a match was found.
 
 ### Invariants
 
 - A key is expanded at most once per search, and `matches` runs at most once per key and never for a key with a cached answer or for the start.
-- The answer stored for a key equals the answer a search from that key alone would give: a stored `true` has a match behind it on the stored path, and a stored `false` means the search exhausted every predecessor behind it without a match.
+- A successful search caches the matching predecessor itself as true. A fresh search starting there skips its own test, so reuse requires compatible start and predecessor semantics. An exhausted search caches `false` for every key reached.
 - A key stored under `false` is not expanded by any later search that shares the cache, so the searches that find no match expand a key once in total.
 
 ### Termination

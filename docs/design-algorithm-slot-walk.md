@@ -78,10 +78,9 @@ import edu.jhu.cobra.commons.graph.algorithm.SlotWalk
 val path = SlotPath("a", mapOf("a" to setOf("b"), "b" to setOf<String?>(null)))
 val walk = SlotWalk<String, String, String>(path) { it }
 val found = mutableListOf<String>()
-walk.advance(listOf("x"), path.first) { found += it }
+walk.offer("x", checkNotNull(path.first))
 walk.drain { value, slot -> walk.advance(listOf("$value!"), slot) { found += it } }
 check(found == listOf("x!!"))
 ```
 
-The first `advance` queues `x` at `a`; the read of `x` at `a` finds `x!`, which is queued at `b`; the read of `x!` at
-`b` finds `x!!`, which reaches the end edge.
+The initial `offer` queues `x` at `a`. Reading `a` queues `x!` at `b`. Reading `b` delivers `x!!`.

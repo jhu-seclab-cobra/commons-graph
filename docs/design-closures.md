@@ -39,7 +39,7 @@ The functions live in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 - **Behavior:** The roots are pushed in order. A popped vertex whose key is visited is skipped; otherwise its key is marked and `members` runs once. An empty answer makes the vertex a leaf; otherwise the answer is pushed in the order given, so its last item is walked next.
 - **Input:** A finite structure; `K` has stable equality and hash code. A caller that wants its members walked in the order it lists them returns them reversed. A vertex that is replaced by another vertex returns that vertex alone.
 - **Output:** None; `leaf` receives each leaf of a distinct key once. The identity of the values the leaves stand for belongs to `leaf`: a caller that keeps one leaf per value holds its own set there.
-- **Cost:** One `members` call and one pop per distinct vertex, one mark insertion per popped vertex, one push per listed member; the mark set is the only collection allocated.
+- **Cost:** Allocate a stack and a mark set. Push, pop and attempt to mark each root and member occurrence once. Read members once per distinct key.
 - **Errors:** None for the documented input.
 - **Verification:** `MemberLeavesTest` covers the push order, a caller that reverses it, a vertex reached by two paths, a cycle, a root without members, leaves that share an identity, and a step to another vertex.
 

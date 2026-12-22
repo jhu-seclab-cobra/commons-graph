@@ -19,7 +19,7 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 - **Behavior:** Each target is stored as its own successor at distance 0 and queued in the order given. The queue is read from its front; for each node, each node of `incoming(node)` that has no successor yet gets the node as its successor and the node's distance plus one, and is queued.
 - **Input:** A finite structure; `N` has stable equality and hash code. The caller filters the targets to the nodes of its own node set, since a target that has no entry in `incoming` is still a target.
 - **Output:** A `NearestTargets` object. Distances are the smallest number of edges to any target; the successor of a node is the node of the queue that reached it first, so among shortest paths the one through the earlier node of the queue and the earlier entry of `incoming` wins.
-- **Cost:** One `incoming` call, one queue insertion and one map insertion per reached node, one successor lookup per incoming edge read; the two maps are the only collections allocated.
+- **Cost:** Allocate two maps and a queue. For non-null nodes, enqueue each target occurrence and each newly discovered non-target once and call `incoming` once per removal.
 - **Errors:** None for the documented input.
 - **Verification:** `NearestTargetsTest` covers a diamond with two shortest paths and a second target, and the number and order of `incoming` calls against a hand count.
 

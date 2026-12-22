@@ -4,7 +4,7 @@ Terms: [graph algorithms](glossary/glossary-algorithm.md). Input and output type
 
 ## Problem
 
-Input: a list of inputs, a set of groups already read, a function giving the candidates of a frontier, a function giving the group of a candidate, an eligibility test and a function that reads a batch of candidates and gives the next frontier. Effect: each group is read through at most one candidate, the first eligible candidate of the group in expansion order, and the read of a level is one call of the batch function.
+Input: a list of inputs, a set of groups already read, a function giving the candidates of a frontier, a function giving the group of a candidate, an eligibility test and a function that reads a batch of candidates and gives the next frontier. A group contributes its first candidate only if that candidate is eligible. Read each nonempty batch once.
 
 A candidate stands for its group: candidates of one group are copies of one thing, so reading one is reading all. A group is used up by its first candidate, eligible or not; a later candidate of the group is never asked about. A candidate with no group is not read.
 
@@ -21,7 +21,7 @@ A candidate stands for its group: candidates of one group are copies of one thin
 - A group is added to the seen set before the eligibility test, so each group is tested once and read at most once across the levels and across the calls that share the set.
 - The eligibility test runs only for a group new to the seen set, so the group test runs first.
 - The batch holds at most one candidate of each group, in expansion order.
-- One batch is read per nonempty level and none for an empty one.
+- A nonempty frontier may produce an empty batch. Only a nonempty batch triggers a read.
 
 ## Termination
 

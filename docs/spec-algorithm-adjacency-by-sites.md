@@ -24,8 +24,7 @@ each vertex key to the distinct target keys reachable through its sites.
 
 ### Invariants
 
-- Every vertex in `vertices` receives a key in `graph`, in first-encounter key order; a vertex with no site or only
-  empty target sequences maps to an empty set.
+- Each distinct key retains the targets of its last vertex at the position of its first occurrence. A last vertex with no targets contributes an empty set.
 - `cancel` is invoked once per vertex before `sites` is called for that vertex.
 - `sites` is called once per vertex and `targets` is called once per yielded site, both in encounter order; neither
   sequence is materialized into an intermediate list.
@@ -42,5 +41,4 @@ Each finite vertex, site and target sequence is consumed once in a single pass w
 ### Complexity
 
 For `V` vertices, `S` yielded sites and `D` yielded target occurrences, the projection executes `V` calls to `cancel`,
-`idOf` and `sites`, `S` calls to `targets`, and `O(V + S + D)` expected time with constant-time hashing. Auxiliary
-space beyond the returned `V`-entry map and distinct target sets is `O(1)`.
+`idOf` and `sites`, `S` calls to `targets`, and `O(V + S + D)` expected time with constant-time hashing. The map has one entry per distinct key. Peak space includes sets later replaced and the new set being built, O(V + D) overall.

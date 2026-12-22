@@ -16,7 +16,7 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 
 - **Responsibility:** One open value of the tree: it hands out its members, takes the result of each member after that member finished, and gives its own result.
 - **Methods:** `hasNext(): Boolean`; `next(): M`, called only after `hasNext` returned true; `accept(result: R)`, called after the frame of the member last returned by `next` finished; `finish(): R`, called once after `hasNext` returned false.
-- **Values:** `R` may be a nullable type; a frame that yields nothing finishes with null and its parent receives null.
+- **Values:** Each frame supplies its own `finish` result. A nullable `R` permits null, including at a leaf.
 - **Lifetime:** A frame is opened when its member is reached and dropped when it finishes.
 
 ## Function Specifications
@@ -25,7 +25,7 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 
 - **Visibility:** Public; not `inline`.
 - **Responsibility:** Fold a tree with an explicit stack of frames and return the result of the root.
-- **Behavior:** The stack starts with the root. The top frame is taken; when `hasNext` holds, `open(next())` is pushed. Otherwise the frame is removed, `finish` gives its result, and the new top frame receives the result by `accept`. A removed frame with no frame beneath it is the root, and its result is returned. One `open`, one `finish` and, except for the root, one `accept` run per frame.
+- **Behavior:** The stack starts with the root. The top frame is taken; when `hasNext` holds, `open(next())` is pushed. Otherwise the frame is removed, `finish` gives its result, and the new top frame receives the result by `accept`. A removed frame with no frame beneath it is the root, and its result is returned. Each frame finishes once. For each non-root frame, `open` runs once and the parent accepts its result once.
 - **Input:** A finite tree. A frame hands out its members in the order the caller wants them opened.
 - **Output:** The result of the last frame finished, which is the root.
 - **Cost:** O(frames); the stack holds one frame per open value on the current path, so no call recurses over the nesting depth.

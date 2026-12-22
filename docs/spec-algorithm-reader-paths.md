@@ -40,7 +40,6 @@ number of edges, each iterator is finite and each step consumes an edge from an 
 
 ### Complexity
 
-Time O(P · L) for P the trails and L the longest chain, plus one end test per arrival and one incoming read per
-arrival at a non-end node; the number of trails can be exponential in the number of edges and stays so. Space
+Count S starts and A iterator entries examined over all arrivals, including dead ends and skips. Expected work outside callbacks is O(S + A), even with no completed trail. The number of trails can be exponential in the number of edges. For maximum chain length L, allow
 O(L) for the chain, the marks and the iterators, with no copy of the chain. For `0 ← a(1), b(2)`, `1 ← c(3)`,
 `2 ← d(3)` with end `3`, the search from `0` gives `a c` and `b d`, with five end tests and three incoming reads.

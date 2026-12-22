@@ -32,7 +32,7 @@ A caller whose members are the targets of one edge tag reads them with [Adjacenc
 - **Behavior:** `members(of)` is read once. The first member equal to `source` gives `edgeId(of, source)` and its payload, and no transparent member is tested or read. Otherwise the members of `of` are taken in order; for each transparent one, `members` of it is read once and its first member equal to `source` gives `edgeId(that transparent member, source)` and its payload. When none holds `source`, the result is null.
 - **Input:** As `expandTransparentMembers`. `edgeId` builds the identity from the key that holds the edge and the member, so the caller owns the format.
 - **Output:** The identity and the payload of the edge; null for no edge.
-- **Cost:** One `members` call for `of` and one per transparent member tried, one `transparent` call per member of `of` reached before the edge is found, and one `edgeId` call.
+- **Cost:** Read the members of `of` once. A direct hit skips all transparency tests. Otherwise test each member reached and read the children of each transparent occurrence tried. Call `edgeId` once on success and never on a miss.
 - **Errors:** None for the documented input.
 - **Verification:** `TransparentMembersTest` covers the direct edge taken before a transparent member is tested, the first transparent member that holds the source, and an unknown source.
 

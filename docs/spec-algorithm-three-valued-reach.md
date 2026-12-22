@@ -24,7 +24,7 @@ tested as a goal only when a path returns to it.
 
 - The answer is `true` exactly when some state reachable by a path of at least one step is a goal.
 - The answer is `null` only when no goal is reachable and the start or a reached state is incomplete.
-- Each state is tested and asked for incompleteness at most once, and expanded at most once.
+- Test each distinct neighbor once. A non-goal start reached again gets a second incompleteness check.
 - A goal neighbor is not asked for incompleteness.
 
 ### Termination
@@ -33,6 +33,5 @@ As [positive-length search](spec-positive-search.md): each state is queued at mo
 
 ### Complexity
 
-Time O(V + A) for V states expanded and A neighbors read, with at most V goal tests and V + 1 incompleteness tests;
-space O(V). For `0 → 1 → 2` with goal `7` and `2` incomplete the search tests `1` and `2`, finds no goal and answers
+For D distinct neighbors among A entries read, make D goal tests and at most D + 1 incompleteness checks. Expected time is O(1 + A) and space O(1 + D). For `0 → 1 → 2` with goal `7` and `2` incomplete the search tests `1` and `2`, finds no goal and answers
 `null`; with no incomplete state it answers `false`.

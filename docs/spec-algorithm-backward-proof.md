@@ -27,7 +27,7 @@ that gives one unit per call and refuses when none is left. Start rule: the star
 - A goal point expands nothing, so the proof does not look behind a goal.
 - A `true` answer means every point reached was admitted, every non-goal point had known predecessors and at least one
   goal point was reached.
-- A `false` answer ends the search at the failing point; the points not yet taken are not spent.
+- Failure stops at a refused check or missing predecessor list, or follows exhaustion without a goal.
 - The last predecessor in a list is taken first.
 
 ### Termination
@@ -37,6 +37,5 @@ points and finite predecessor lists empties the stack. The budget ends it sooner
 
 ### Complexity
 
-Time O(V + A) for V distinct points and A predecessor entries, with one budget call, one check and one predecessor
-call per distinct point; space O(V). For `3 → [1, 2]`, `1 → [0]`, `2 → [0]` with goal `0` the points are taken in the
+For V distinct points and A predecessor entries, expected time and space are O(V + A) because repeated predecessors can coexist on the stack. Each new point costs one budget request and at most one admission and predecessor call. For `3 → [1, 2]`, `1 → [0]`, `2 → [0]` with goal `0` the points are taken in the
 order `3, 2, 0, 1` and the proof holds after four budget calls.

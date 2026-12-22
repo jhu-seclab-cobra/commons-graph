@@ -37,8 +37,7 @@ The loop takes each slot of a finite list once.
 
 ### Complexity
 
-O(S) expected time for S slots, after one copy of the map of the given path, which is O(M) for M map entries; the
-sets the loop changes are replaced by new sets, so no existing set is mutated. An empty list returns the given start
+For M map entries and S slots, expected time is O(M + S + C), where C sums the sizes of the successor sets copied at each update. Repeated slots can make C quadratic. Each update replaces a set without mutating it. An empty list returns the given start
 and a copy of the map. For `a, b` before the empty path, the start is `a`, `a` leads to `b`, and `b` has the end
 edge.
 

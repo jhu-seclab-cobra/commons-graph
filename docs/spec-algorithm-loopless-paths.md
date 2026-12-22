@@ -42,7 +42,7 @@ method of the k shortest loopless paths [@yen_finding_1971] with the partition o
 
 - A node not collected is reached by the backward search only through nodes outside the prefix, so no node of the
   prefix recurs on the path of step 4.
-- A node of distance d has an out-edge to a node of distance d - 1, so step 4 never fails.
+- Each reached node of positive distance d has an outgoing edge to a node at distance d − 1.
 - Each step of step 4 lowers the distance by one, so the returned path is shortest among the members.
 - The first edge in rank order at each step makes the returned path first in tie order among the shortest.
 
@@ -70,9 +70,7 @@ exists, and up to the count more loopless paths in tie order, together with the 
 2. While fewer than `extraPaths + 1` paths are kept, take the open set whose shortest member is first in tie order;
    stop when no set is open. Keep that member and remove the set from the open sets.
 3. Partition the removed set: let `n` be the length of its prefix and `p` its shortest member. One set has the same
-   prefix and the excluded edges plus edge `n` of `p`. For each `i` after `n` up to the length of `p`, one set has
-   the first `i` edges of `p` as prefix and edge `i` of `p` as the only excluded edge. Run a spur search for each of
-   these sets and add each non-empty result to the open sets; then return to step 2.
+   prefix and the excluded edges plus edge `n` of `p`. For each zero-based index `i` with `n < i < p.size`, use the first `i` edges as prefix and exclude only `p[i]`. Run a spur search for each set and add each nonempty result to the open sets. Return to step 2.
 4. Return the kept paths in the order kept and the open sets in the order added.
 
 ### Invariants

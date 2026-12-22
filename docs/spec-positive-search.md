@@ -37,7 +37,6 @@ Each node is queued at most once and a finite structure has finitely many nodes;
 
 ### Complexity
 
-Time O(V + A) for V nodes expanded and A neighbors read, with the test run at most V times; space O(V) for the mark set
-and the queue. For `0 → [1, 2]`, `1 → [3, 4]`, `2 → [5]` with `3` accepted, the search expands `0` and `1` and tests
+For D distinct neighbors among A entries read, make D tests. Expected time is O(1 + A) and space O(1 + D), including pending neighbors. For `0 → [1, 2]`, `1 → [3, 4]`, `2 → [5]` with `3` accepted, the search expands `0` and `1` and tests
 `1`, `2`, `3`. For `0 → [1]`, `1 → [0]` with `0` accepted it expands `0` and `1` and tests `1`, `0`, and the answer is
 `true`.

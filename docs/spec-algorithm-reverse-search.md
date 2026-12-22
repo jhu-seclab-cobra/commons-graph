@@ -31,4 +31,4 @@ Each key is pushed at most once besides the start, a finite structure has finite
 
 ## Complexity
 
-V is the number of visited keys and P the number of predecessors read. Hash operations are expected constant time. Time O(V + P) and space O(V) for the two sets and the stack. The stop test runs at most P times and the admit test at most P times. For `1 → [2, 3]`, `2 → [4]`, `3 → [4]` with the stop test accepting `3`, the search from `1` visits `2` and `4` and stops at `3`.
+V is the number of visited keys and P the number of predecessors read. Hash operations are expected constant time. With S distinct stopped keys, space is O(1 + V + S) and expected time O(1 + V + P). The stop test runs at most P times and the admit test at most P times. For `1 → [2, 3]`, `2 → [4]`, `3 → [4]` with the stop test accepting `3`, the search from `1` visits `2` and `4` and stops at `3`.

@@ -9,8 +9,7 @@ function; they require no Graph or Storage instance.
 ### Problem
 
 Given a key and a function that lists the members of a key, return the members of the key with each transparent
-member replaced by its own members. A transparent member stands in place of its own members. Replacement is one level
-deep: the members of a transparent member are not tested and not read.
+member replaced by its own members. Read the children once per transparent occurrence. Include them without testing or expanding them further.
 
 ### Steps
 
@@ -22,7 +21,7 @@ deep: the members of a transparent member are not tested and not read.
 
 ### Invariants
 
-- `members` runs once for `of` and once for each transparent key of `of`; `transparent` runs once per key of `of`
+- `members` runs once for `of` and once for each transparent occurrence in `of`. `transparent` runs once per occurrence in `of`
   and never on a key that a transparent member contributed.
 - After the first replacement each key appears once, at its first position, whichever member contributed it.
 - A transparent key never remains in the result at the first level; one that a transparent member contributed does.
@@ -30,7 +29,7 @@ deep: the members of a transparent member are not tested and not read.
 
 ### Termination
 
-The keys of one read are finite and each is visited once, so the loop ends after at most one read per key.
+The initial list is finite. Each occurrence causes at most one further read of a finite list.
 
 ### Complexity
 
@@ -60,7 +59,7 @@ transparent member that lists `source`.
 - The direct edge wins over every edge through a transparent member, and no transparent member is tested or read when
   a direct edge exists.
 - Among transparent members the earliest in the order of the first read wins; later ones are not read.
-- A transparent member is read at most once per call.
+- Read each transparent occurrence reached at most once. Repeated keys can cause repeated reads.
 
 ### Termination
 

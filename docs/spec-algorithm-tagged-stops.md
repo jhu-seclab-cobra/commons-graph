@@ -76,6 +76,5 @@ The pairs are drawn from the finite stored tag sets and each pair is expanded on
 
 ### Complexity
 
-Time O(P + T) for P visited pairs and T tags read; space O(P). One table lookup per pair, one source lookup per reader
-tag. For the stops in the example above and the root `c`, `v` visits `c`, `a` and `s`, reads the readers `a -> c` and
+Count R root occurrences and B root table entries examined. Expected work is O(R + B + P + T), with O(P + T + Q) space including peak queue Q. Here P counts visited pairs and T counts tags read. For the stops in the example above and the root `c`, `v` visits `c`, `a` and `s`, reads the readers `a -> c` and
 `s -> a`, and has the direct stop `s`.

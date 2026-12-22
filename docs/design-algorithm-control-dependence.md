@@ -32,8 +32,7 @@ for and the node that stands for a component on its side. Algorithm steps and bo
 ### `controlDependence(successors: Map<NodeID, List<NodeID>>, exit: NodeID, project: (NodeID) -> NodeID, exitRepresentative: (Set<NodeID>) -> NodeID): List<Pair<NodeID, NodeID>>`
 
 - **Visibility:** Public.
-- **Responsibility:** Return the control dependence pairs of a flow graph using the post-dominator tree of the
-  reverse graph rooted at `exit`.
+- **Responsibility:** Compute control dependence using the Dominator tree of the reversed graph rooted at exit.
 - **Behavior:** Adds an edge into `exit` from each node other than `exit` with no successor, and from the node
   `exitRepresentative` chooses in each strongly connected component that reaches no exit and that no edge leaves.
   Computes `immediateDominators(exit, reverse)` of the result. For each decision with at least two targets, builds one

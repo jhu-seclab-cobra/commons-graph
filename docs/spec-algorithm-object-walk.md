@@ -37,7 +37,6 @@ depth of the structure does not bound the walk by the JVM call stack.
 
 ### Complexity
 
-Expected O(V + E + I) time and O(V + I) auxiliary space for V distinct visited objects, E successor occurrences
-and I identifier occurrences, with constant-time identity hashing and identifier hashing. The frame stack holds at
+For S seed occurrences, V visited objects, E successor occurrences and I identifier occurrences, expected time is O(S + V + E + I) and space O(V + I). The frame stack holds at
 most V frames. An empty seed list returns an empty set without calling either function; for a seed that reaches
 itself, the walk visits it once. For `a → b → a` with identifiers `a: [x]`, `b: [y, x]`, the result is `x`, `y`.

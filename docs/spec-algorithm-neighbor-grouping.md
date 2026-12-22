@@ -24,7 +24,7 @@ caller supplies. A pair without a neighbor says that the source was reached and 
 ### Invariants
 
 - A source has an entry if and only if some pair held it with a neighbor.
-- The sources, and the neighbors of each source, are in the order of their first pair; none repeats.
+- Order sources by their first pair with a non-null neighbor. Keep neighbors in first occurrence order per source.
 - `category` is read once for each neighbor of each source, never for a null.
 
 ### Termination
@@ -61,5 +61,5 @@ The result ends when the finite sequence of sources and each finite neighbor seq
 
 ### Complexity
 
-Expected O(P) time and O(D) auxiliary space for P found pairs and D distinct pairs. For sources `x`, `y` with
+For S source occurrences, P pairs and D distinct pairs, expected time is O(S + P) and auxiliary space O(D). For sources `x`, `y` with
 neighbors `x: [1, 2]`, `y: [2, 1, 2]` the result is `(1,x) (2,x) (2,y) (1,y)`.

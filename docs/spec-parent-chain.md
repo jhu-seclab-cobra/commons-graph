@@ -32,7 +32,7 @@ Each step moves to the parent, and a finite chain ends at an item with no parent
 
 ### Complexity
 
-Time O(L) for L the number of items walked, with one decision, one parent step and one cache read per item and one cache write per walked key; space O(L) for the list of walked keys, none when the start key is cached. For the chain `4 → 3 → 2 → 1 → 0` with a decisive item `2`, a search from `4` stores the answer under `4`, `3` and `2`; a later search from `3` reads it from the cache.
+For L items walked, time and auxiliary space are O(L). Read the cache once per visited item. Decide and later store each uncached item. Read its parent only if undecided. For the chain `4 → 3 → 2 → 1 → 0` with a decisive item `2`, a search from `4` stores the answer under `4`, `3` and `2`; a later search from `3` reads it from the cache.
 
 ## Walks along a chain
 

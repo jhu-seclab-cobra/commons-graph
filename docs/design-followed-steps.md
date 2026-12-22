@@ -63,8 +63,7 @@ steps and bounds: [Followed steps](spec-followed-steps.md).
 - **Guarantees after return:**
   - When `follow(stored)` returns `true`, the followed value is identical (`===`) to `stored`. Every step after the
     position of `stored` has been popped newest first, removed from the identity map, counted in `undone`, passed once
-    to `onUndo`, and had its label removed from `labels` if and only if that step added it. No value replaced by an
-    undone step remains followable.
+    to `onUndo`, and had its label removed from `labels` if and only if that step added it. The restored value remains current. Only values strictly after it cease to be followable.
   - When `follow(stored)` returns `false`, the followed value, step stack, identity map, `labels` and `undone` are
     unchanged and `onUndo` is not called.
 - **Cost:** A hit (`stored === current`) performs one reference comparison, zero identity-map lookups, zero undo calls
