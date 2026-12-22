@@ -1,0 +1,74 @@
+# Indexed Retirement
+
+## Design Overview
+
+- **Classes:** internal `RetirementIndex`, `RetirementRows`, `RetirementReferences`, `RetirementImages`, `RetirementRoots` and `Retirement`, in `commons-graph`.
+- **Relationships:** `BufferStack` owns the original-write index for its view. `Retirement` uses selected final images and root membership to implement [Algorithm R](spec-publication.md#algorithm-r-retire). Plain/supplied point rows keep their existing visibility responsibility.
+- **Exceptions:** invalid buffer state, missing allocation for an outside edit or an unresolved reference at R9. Each fails before mutation.
+- **Dependency roles:** the index selects original records and reference memberships; the library computes reachability; writing buffers supply typed enumeration and whole-record selection.
+
+Each original write owns its reference enumeration. The final image of a live allocation takes each property from its last writer, including the codec of that writer. Retirement needs both views to check outside dependencies and follow the surviving content.
+
+## Class / Type Specifications
+
+### RetirementIndex
+
+`RetirementRows` records allocators, presence and property histories by logical ID. `RetirementReferences` indexes the names and edge dependencies of original segments. A hidden original write remains a dependency until its lifetime ends. An equal overwrite transfers provenance to its writer and a null property removes the corresponding reference.
+
+Hold, retirement and discard flush dirty original slots. Callers must flush under the storage lock before removing identities needed by a codec. Each codec must resolve every name at the flush. Later enumeration reuses captured logical IDs after registry removal.
+
+### RetirementImages
+
+Invocation-local selected images use the original directory. Ordinary selection reads live additions only. Base identities require no buffered traversal. Each selected property comes from the final writer after the relevant presence effect, retaining that writer's codec even for an equal value. A null final property stays absent. `RetiredSegments` describes one superseded ownership subset, its ordered writes, additions and changed-node subjects. Candidate discovery enumerates only additions in that subset; closure requests further identities on demand. No whole retained allocation map is reconstructed.
+
+For a dependency at R7a, `RetirementImages.getAllocatedEdge` reuses the live image. For a deleted edge it reads the allocator and structure from `RetirementRows` by edge ID and uses the same property histories starting at the addition. An edge added and deleted inside the request without an outside edit needs no property lookup. `Closure.keep` requires the creator's enumeration for explicit edge roots and selected creation records and follows both endpoints without it only at R7b. The creator enumerates the tag and each last writer enumerates its own surviving properties when it has an enumeration.
+
+The selector receives the entire mathematical retained set: allocations outside the superseded subset, named roots and the growing reached identities. Membership reads use the directory and reached set. A selector that explicitly enumerates this whole set receives the same set and pays for its requested enumeration; it is not given a reduced set to obtain a cheaper answer.
+
+### RetirementRoots
+
+`retirementRoots` flushes dirty references and selects the segments of the submitted subtrees. `RetirementRoots` combines explicit node IDs with `RetirementReferences.outsideNames` for those exclusions. Membership checks either set without copying their union. Iteration yields the distinct union, equivalent to `roots + retainedNames(superseded)`. Edge IDs occupy a separate set. The [retirement call](spec-buffer-ownership.md#retirement-call) passes this collection to `retire` once and filters the released buffers from its input.
+
+For either kind of roots, `RetirementReferences.hasOutsideReference` counts an editing or deleting segment once per edge. After the first empty selection, `Retirement` collects the unkept additions whose global count exceeds the count inside the request. It keeps those additions with their original owners and resumes selection on the remaining records. A buffer that keeps an addition stays under its parent or in its publication group. A later request reconsiders that addition only if it includes the allocating segment.
+
+For indexed outside roots, direct references of unchanged outside records are already roots. Initial closure therefore selects superseded additions and changed-node subjects that those roots name, plus explicit roots requiring superseded images. Unchanged outside allocations need no payload traversal: their direct references are already represented by the same outside-name membership. Outside identities and committed root IDs still appear in the full selector set. A root whose property was changed by a superseded write is not skipped; its selected final image can reach superseded allocations. R9 still refuses a dropped identity named by an original outside write.
+
+### Held registry
+
+Dropping a held buffer requires one owner lookup. Refresh requires one owner lookup per touched segment and rebuilds the selected entries in hold order. These counts exclude ordering, collection movement and pinning of before-images.
+
+## Function Specifications
+
+- Public `InterpretationStorage.flushPendingReferences(): Unit` captures dirty original references when holding is enabled.
+- Public `InterpretationStorage.retainedNames(superseded: Collection<WriteBuffer>): Set<Int>` flushes pending references, selects the excluded subtrees and materializes all node IDs named outside them, including committed nodes. It pays for all three operations.
+- Public `InterpretationStorage.retirementRoots(superseded: Collection<WriteBuffer>, roots: Collection<Int>, edges: Collection<Int> = emptySet()): Collection<Int>` supplies a single serial retirement of the same subset in the same view. It combines outside names with explicit node roots and keeps edge roots separate. [Algorithm R](spec-publication.md#algorithm-r-retire) defines the work of selection and release.
+- Public `InterpretationStorage.retire(superseded: Collection<WriteBuffer>, roots: Collection<Int>): List<WriteBuffer>` returns the released buffers, children first.
+
+## Exception / Error Types
+
+`IllegalStateException` precedes pruning and notification for invalid states, mismatched indexed roots, missing required creator enumeration, a missing allocator at R7b or an outside dependency at R9. The checks include endpoints, edits, deletions, properties, edge types and metadata. Work counters confer no permission to remove outside writes.
+
+## Caller Examples
+
+For a view, superseded buffers and separate sets of surviving node and edge IDs, pass the roots directly to the same view.
+
+```kotlin
+val roots = view.retirementRoots(previous, nodeIds, edgeIds)
+val released = view.retire(previous, roots)
+```
+
+The same retirement engine accepts an ordinary `Collection<Int>` when a caller supplies all its roots explicitly.
+
+## Open Gaps
+
+- **Separate retirement requests.** Under one parent, A adds e with p = 1 and B deletes e or changes p to 2. Retire A, then B alone with no roots. The second request removes B's edit and exposes A's p = 1. Committing the parent stores e. Retiring A and B together removes e. A request examines only the submitted subtrees, so an earlier retained allocator outside them is not reconsidered.
+- **Hidden references during ordinary commit.** Keep an unrelated empty held buffer. Under an open parent, A adds x and an edge whose ref names x. B clears ref, redirects it to a stored node or overwrites it with equal bytes under a codec that names no node. Retire A without explicit roots. The final edge image can omit x while A's original slot still names it. Ordinary admission checks that slot and can reject the parent commit. The same mismatch can occur with an internally deleted x and a retained node naming it.
+- **Binding after withdrawal.** With an unrelated held buffer, A registers a name. The parent writes a property naming it, commits a separator child, discards A and clears the property. B registers the spelling with a new ID. Retirement can drop B’s ID because the original slot captured A’s ID. Ordinary admission can then fail to resolve the spelling.
+- **Merge inputs after pruning.** Start with stored p = 0. Hold T writing 1. Under open P commit child A writing 2, publish T, write 3 in P, retire A, then hold P. P can publish 3 against 1. Holding P before retiring A instead preserves 0 and conflicts. Retiring a metadata-only writer can likewise remove a conflicting input when two held writers set an absent key to different values. Retirement preserves the surviving writes, without preserving the merge outcome of an omitted retirement.
+- **Admission:** an ordinary outermost commit can test every original outside segment for each replay segment, even when the named nodes are already known. [Algorithm H](spec-publication.md#algorithm-h-publish-a-group) bounds the checks. `StorageWork` omits these tests.
+- **Held discard:** `HeldBuffers.discard` checks the writes of every other held buffer against the additions it removes, enumerating their payloads. `StorageWork` does not count these visits, so no test measures them against the number of held buffers.
+- **Committed-child removal:** a retirement that releases a buffer removes it from the committed children of its parent by a scan of that list (`WriteBuffer.committed`), and `StorageWork` counts no visit of that scan, so no test measures it against the number of committed children of the parent.
+
+### Pending references at a forced flush
+
+A forced flush can precede creation of a referenced identity even if the caller later clears the slot. Capturing unresolved names across that boundary remains unsupported.

@@ -86,6 +86,8 @@
 | [design-storage-fields.md](design-storage-fields.md) | Registered fields, selected cells and captured payload boundaries |
 | [design-storage-graph-cache.md](design-storage-graph-cache.md) | Graph cache directory: lock, staged export, atomic replacement |
 | [design-storage-logging.md](design-storage-logging.md) | Whole-operation completion records and silent entity operations |
+| [design-storage-points.md](design-storage-points.md) | Point reads, relation selection and metadata visibility |
+| [design-storage-retirement.md](design-storage-retirement.md) | Original writes, selected images and retirement roots |
 | [design-storage-revert-cache.md](design-storage-revert-cache.md) | Revert-aware keyed result cache |
 | [design-storage.md](design-storage.md) | Compatibility and typed capabilities, ownership and implementation |
 | [design-supplied-edge-walk.md](design-supplied-edge-walk.md) | Lazy tag-filtered supplied edge walk with deferred contents reads |
@@ -155,6 +157,7 @@
 | [spec-positioned-tag-codec.md](spec-positioned-tag-codec.md) | Length-prefixed framing and positioned endpoint codec steps and bounds |
 | [spec-positive-search.md](spec-positive-search.md) | Positive-length search steps, call order and bounds |
 | [spec-property-merge-operations.md](spec-property-merge-operations.md) | Member merge and equal-result merge steps and bounds |
+| [spec-publication.md](spec-publication.md) | Retirement and group publication algorithms and costs |
 | [spec-qualified-keys.md](spec-qualified-keys.md) | Join, split and rename steps of a qualified tag |
 | [spec-ranked-merge.md](spec-ranked-merge.md) | Property merge by rank |
 | [spec-ranked-selection.md](spec-ranked-selection.md) | Ranked selection steps and invariants |
