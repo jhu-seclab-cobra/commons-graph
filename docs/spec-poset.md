@@ -1,6 +1,6 @@
 # Algorithm Specification — Poset Queries
 
-The [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) follows the [parent relation](model.md#relations) and [acyclicity invariant](model.md#invariants). Ancestor queries use a memoized closure. Parent and ancestor reads use a memo per label. [Carrier queries](spec-poset-label-index.md) use a separate index.
+The [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) follows the [parent relation](model.md#relations) and [acyclicity invariant](model.md#invariants). Ancestor queries use a memoized closure. Parent and ancestor reads use a memo of the parent edges of each label. [Carrier queries](spec-poset-label-index.md) use a separate index.
 
 ## Ancestor Closure (DAG reachability)
 
@@ -88,7 +88,8 @@ Rationale: [concept](concept.md#label-hierarchy-queries).
 Given a label `l`, return its named parents (`getParents`) or its ancestors in
 breadth-first order over the named parents (`getAncestors`). A read under a label
 asks both for the same label many times between two changes of the hierarchy, so
-a repeated read must not read storage again.
+a repeated read must not read storage again, and what it keeps must stay linear in
+the number of labels.
 
 ### Precondition
 
@@ -98,22 +99,28 @@ and by a storage revert. A freeze keeps the order of the edges of a node
 
 ### Steps
 
-1. `getParents(l)` returns the memoized map of `l`. With none, it reads the parent
-   edges of `l` in storage order, memoizes the read-only map and returns it.
-2. `getAncestors(l)` returns the memoized list of `l`. With none, it walks the
-   parent edges breadth-first from `l`, visits each label once, memoizes the list
-   and returns it.
-3. `setParents(l, parents)` that changes the parents of `l` discards the map and
-   the list of `l` before its first edge write. If `l` has a child label, it
-   discards every list, since each descendant of `l` lists the ancestors of `l`.
-4. A storage revert discards every map and every list.
+The memo holds one entry per label: the read-only map of its named parents and
+the node IDs of its parents in storage order.
+
+1. The entry of `l` is the memoized one. With none, one read of the parent edges
+   of `l` in storage order builds the entry and memoizes it.
+2. `getParents(l)` returns the map of the entry of `l`.
+3. `getAncestors(l)` walks breadth-first from `l` over the parent node IDs of the
+   entries, visits each label once, and returns the labels in visiting order in a
+   list of its own. The memo keeps no ancestor list.
+4. `setParents(l, parents)` that changes the parents of `l` removes the entry of
+   `l` before its first edge write. Every other entry holds the parent edges of
+   its own label, which the write leaves unchanged.
+5. A storage revert removes every entry, so no label of a node the revert removes
+   stays reachable from the memo.
 
 ### Invariants
 
-- A memoized map or list equals the answer a read of storage gives for the same
-  label, in content and in order.
+- A memoized entry equals what a read of storage gives for the parent edges of
+  the same label, in content and in order.
 - The memo is keyed by label node and lives under the same critical section as
   the label registry.
+- The memo holds at most one entry per label node of the storage.
 
 ### Termination
 
@@ -121,7 +128,11 @@ The walk marks each label when it enqueues it, so it visits each label once.
 
 ### Complexity
 
-- First `getParents(l)`: O(k) for `k` parent edges. First `getAncestors(l)`:
-  O(A + E_A) for `A` ancestors and their `E_A` parent edges.
-- Repeated read: O(1) expected, without a storage read.
-- Space: the sum of the sizes of the memoized answers, O(V · A) worst case.
+- `getParents(l)`: one read of the `k` parent edges of `l` at the first call, O(k);
+  O(1) expected at a repeated call, without a storage read.
+- `getAncestors(l)`: O(A + E_A) for `A` ancestors and their `E_A` parent edges at
+  every call, with one storage read per label among them that has no entry yet
+  and none once each has one.
+- Space: one entry per label read or walked through, about 240 bytes plus 60 bytes
+  per parent edge: O(V + E) for `V` label nodes and `E` parent edges, whatever the
+  depth of the hierarchy. A memo of ancestor lists would hold O(V · A) references.

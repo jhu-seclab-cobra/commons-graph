@@ -31,6 +31,7 @@ import kotlin.test.assertNull
  * - `getParents and getAncestors read after setParents give the new parents` -- the label's own entries
  * - `getAncestors of a descendant read after its ancestor is reparented gives the new ancestors` -- other entries
  * - `getParents and getAncestors read after a revert give the restored parents` -- every entry
+ * - `the memo holds one entry per label read and a write or a revert releases the stale ones` -- memo size, release
  */
 internal class PosetDftImplRevertTest {
     private val frozen = Label("frozen")
@@ -252,5 +253,29 @@ internal class PosetDftImplRevertTest {
 
         assertEquals(mapOf("orig" to frozenParent), poset.getParents(frozen))
         assertEquals(listOf(frozenParent), poset.getAncestors(frozen).toList())
+    }
+
+    @Test
+    fun `the memo holds one entry per label read and a write or a revert releases the stale ones`() {
+        val chain = (0 until CHAIN_LENGTH).map { Label("chain$it") }
+        poset.setParents(chain[0], mapOf("p" to frozen))
+        for (index in 1 until chain.size) poset.setParents(chain[index], mapOf("p" to chain[index - 1]))
+        for (label in chain) poset.getAncestors(label).toList()
+
+        // The chain, `frozen` and `frozenParent`: one entry each, although the walks listed 27 ancestors.
+        assertEquals(CHAIN_LENGTH + 2, memoEntries())
+        poset.setParents(chain.last(), mapOf("q" to other))
+        assertEquals(CHAIN_LENGTH + 1, memoEntries())
+        storage.atomic { storage.clearActiveLayer() }
+        assertEquals(0, memoEntries())
+    }
+
+    private fun memoEntries(): Int {
+        val field = PosetDftImpl::class.java.getDeclaredField("parentEdges").apply { isAccessible = true }
+        return (field.get(poset) as Map<*, *>).size
+    }
+
+    private companion object {
+        const val CHAIN_LENGTH = 6
     }
 }

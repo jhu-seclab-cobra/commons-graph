@@ -74,7 +74,7 @@ interface IPoset {
 
 **Constructor:** `PosetDftImpl(storage: IStorage)`
 
-When `storage` is an `IRevertibleStorage`, the constructor subscribes a `RevertListener`: a revert evicts the removed label nodes from the label↔`Int` caches and drops their closure rows; the other rows stay unless the notice shows a parent edge of a surviving label removed or exposed again, which discards the closure (`spec-poset.md` Maintain closure, `spec-storage.md` Revert). `getParents` and `getAncestors` answer a repeated read from a memo keyed by label node; `setParents` that changes the parents of a label discards the entries of that label and, when it has a child label, every ancestor list, and a revert discards every entry (`spec-poset.md` Parent and Ancestor Reads).
+When `storage` is an `IRevertibleStorage`, the constructor subscribes a `RevertListener`: a revert evicts the removed label nodes from the label↔`Int` caches and drops their closure rows; the other rows stay unless the notice shows a parent edge of a surviving label removed or exposed again, which discards the closure (`spec-poset.md` Maintain closure, `spec-storage.md` Revert). `getParents` and `getAncestors` read the parent edges of a label from storage once and then from a memo keyed by label node, which holds one entry per label (its parent map and parent node IDs) and no ancestor list; `setParents` that changes the parents of a label removes the entry of that label, and a revert removes every entry (`spec-poset.md` Parent and Ancestor Reads).
 
 The poset store uses auto-generated `Int` IDs:
 

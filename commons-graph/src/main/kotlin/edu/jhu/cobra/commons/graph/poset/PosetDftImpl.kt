@@ -24,11 +24,12 @@ internal const val LABEL_PROP = "label"
  * the other rows, unless the revert notice shows a parent edge of a surviving label
  * removed or exposed again: then the table is discarded.
  *
- * [getParents] and [getAncestors] read the parent edges of a label once and answer later calls
- * from a memo keyed by the label's node, until [setParents] changes the parents of the label
- * or of a label it descends from, or the storage reverts. The label nodes and their parent
- * edges are written only through this instance, and a freeze of the storage keeps the order
- * of a node's edges. All caching state is private.
+ * [getParents] and [getAncestors] read the parent edges of a label from storage once and answer
+ * later calls from a memo of parent edges keyed by the label's node, one entry per label and no
+ * ancestor list, until [setParents] changes the parents of the label or the storage reverts.
+ * [getAncestors] walks the memoized parent edges on every call. The label nodes and their
+ * parent edges are written only through this instance, and a freeze of the storage keeps the
+ * order of a node's edges. All caching state is private.
  * Consumers interact only through the [IPoset] interface.
  *
  * Every public operation runs inside [criticalSection] on [storage] — the same
@@ -48,21 +49,32 @@ public class PosetDftImpl(
     private var ancestorClosure: MutableMap<Int, Set<Int>>? = null
 
     /**
-     * The answers of [getParents] and [getAncestors], keyed by the label's node ID. Each holds what the read of the
-     * parent edges returned. The parent edges of a label node have two writers, and each discards what it makes
-     * stale: [setParents] with changed parents discards the label's own two entries and, when the label has a child
-     * label, every ancestor entry; a storage revert discards every entry.
+     * The parent edges of the labels read so far, keyed by the label's node ID: what one read of the label's parent
+     * edges returned. [getParents] returns the map of an entry and [getAncestors] walks the entries.
+     *
+     * Size: one entry per label whose parents were read or walked through, about 240 bytes plus 60 bytes per parent,
+     * so at most `L * (240 + 60 * P)` bytes for the `L` label nodes of the storage with `P` parents each, whatever
+     * the depth of the hierarchy. No ancestor list is kept; a list per label would hold `L * A` references for `A`
+     * ancestors each.
+     *
+     * Release: the parent edges of a label node have two writers, and each removes what it makes stale. [setParents]
+     * with changed parents removes the entry of its label before its first edge write. A storage revert removes every
+     * entry, so no label of a node the revert removes stays reachable from the memo.
      */
-    private val parentsMemo = HashMap<Int, Map<String, Label>>()
-    private val ancestorsMemo = HashMap<Int, List<Label>>()
+    private val parentEdges = HashMap<Int, ParentEdges>()
+
+    // [byName] is the read-only map of the named parent labels; [nodeIds] lists the parent nodes in edge order.
+    private class ParentEdges(
+        val byName: Map<String, Label>,
+        val nodeIds: IntArray,
+    )
 
     init {
         (storage as? IRevertibleStorage)?.addRevertListener(::onRevert)
     }
 
     private fun onRevert(notice: RevertNotice) {
-        parentsMemo.clear()
-        ancestorsMemo.clear()
+        parentEdges.clear()
         val stale = ancestorClosure != null && parentEdgesChanged(notice)
         for (nodeId in notice.removed.nodes) {
             ancestorClosure?.remove(nodeId)
@@ -203,18 +215,24 @@ public class PosetDftImpl(
     override fun getParents(label: Label): Map<String, Label> =
         storage.criticalSection {
             val storageId = cachedLabelId(label) ?: return@criticalSection emptyMap()
-            parentsMemo.getOrPut(storageId) { readParents(storageId) }
+            parentsOf(storageId).byName
         }
 
+    private fun parentsOf(labelId: Int): ParentEdges = parentEdges.getOrPut(labelId) { readParentEdges(labelId) }
+
     // The memo hands one map to every caller, so the map is read-only.
-    private fun readParents(storageId: Int): Map<String, Label> {
-        val result = LinkedHashMap<String, Label>()
-        for (edgeId in storage.getOutgoingEdges(storageId)) {
+    private fun readParentEdges(labelId: Int): ParentEdges {
+        val edgeIds = storage.getOutgoingEdges(labelId)
+        val byName = LinkedHashMap<String, Label>()
+        val nodeIds = IntArray(edgeIds.size)
+        var next = 0
+        for (edgeId in edgeIds) {
             val (_, parentInt, name) = storage.getEdgeStructure(edgeId)
-            val parentLabelCore = intToLabel[parentInt] ?: continue
-            result[name] = Label(parentLabelCore)
+            nodeIds[next++] = parentInt
+            val parentLabelCore = intToLabel[parentInt]
+            if (parentLabelCore != null) byName[name] = Label(parentLabelCore)
         }
-        return Collections.unmodifiableMap(result)
+        return ParentEdges(Collections.unmodifiableMap(byName), nodeIds)
     }
 
     override fun setParents(
@@ -227,8 +245,9 @@ public class PosetDftImpl(
             val storageId = existingId ?: ensureLabelNode(label)
             // A label without incoming edges has no descendant row to update.
             val hasDescendants = existingId != null && storage.getIncomingEdges(storageId).isNotEmpty()
-            // Before the first edge write, so a write that fails halfway leaves no answer of the old edges.
-            discardMemo(storageId, hasDescendants)
+            // Before the first edge write, so a write that fails halfway leaves no entry of the old edges. The entries
+            // of the other labels hold their own parent edges, which this write leaves unchanged.
+            parentEdges.remove(storageId)
             for (edgeId in storage.getOutgoingEdges(storageId).toList()) {
                 storage.deleteEdge(edgeId)
             }
@@ -238,16 +257,6 @@ public class PosetDftImpl(
                 }
             extendOrDiscardClosure(storageId, parentIds, hasDescendants)
         }
-
-    // The parents of [labelId] changed. Its ancestors changed with them, and so did the ancestors of every label that
-    // reaches it; such a label exists only when [labelId] has a child label.
-    private fun discardMemo(
-        labelId: Int,
-        hasDescendants: Boolean,
-    ) {
-        parentsMemo.remove(labelId)
-        if (hasDescendants) ancestorsMemo.clear() else ancestorsMemo.remove(labelId)
-    }
 
     /** True when [labelId] already holds exactly [parents], by name and by label. */
     private fun parentsUnchanged(
@@ -286,26 +295,26 @@ public class PosetDftImpl(
     override fun getAncestors(label: Label): Sequence<Label> =
         storage.criticalSection {
             val startId = cachedLabelId(label) ?: return@criticalSection emptySequence()
-            ancestorsMemo.getOrPut(startId) { readAncestors(startId) }.asSequence()
+            walkAncestors(startId).asSequence()
         }
 
-    // Breadth-first over the parent edges; the list is never changed after it is built.
-    private fun readAncestors(startId: Int): List<Label> {
+    // Breadth-first over the memoized parent edges: one lookup per ancestor and a storage read only for a label
+    // whose parent edges no earlier call read. The list belongs to the call; the memo keeps no ancestor list.
+    private fun walkAncestors(startId: Int): List<Label> {
         val visited = hashSetOf(startId)
         val queue = ArrayDeque<Int>()
-        for (edgeId in storage.getOutgoingEdges(startId)) {
-            val parentInt = storage.getEdgeStructure(edgeId).dst
+        for (parentInt in parentsOf(startId).nodeIds) {
             if (visited.add(parentInt)) queue.add(parentInt)
         }
         val result = mutableListOf<Label>()
         while (queue.isNotEmpty()) {
             val currentId = queue.removeFirst()
             val labelCore = intToLabel[currentId]
-            if (labelCore == null) continue
-            result.add(Label(labelCore))
-            for (edgeId in storage.getOutgoingEdges(currentId)) {
-                val parentInt = storage.getEdgeStructure(edgeId).dst
-                if (visited.add(parentInt)) queue.add(parentInt)
+            if (labelCore != null) {
+                result.add(Label(labelCore))
+                for (parentInt in parentsOf(currentId).nodeIds) {
+                    if (visited.add(parentInt)) queue.add(parentInt)
+                }
             }
         }
         return result
