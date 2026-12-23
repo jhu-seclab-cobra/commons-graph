@@ -24,8 +24,8 @@ import edu.jhu.cobra.commons.graph.GraphWrite
  * @param anchor The new anchor members from the old ones, used only when the cell was absent; null writes no anchor.
  * @param onNewCell Runs after the write of an absent cell; null runs nothing.
  */
-@Suppress("LongParameterList") // Each caller rule is its own function; a holder of them would allocate per call.
 context(scope: GraphWrite<*>)
+@Suppress("LongParameterList") // Each caller rule is its own function; a holder of them would allocate per call.
 public fun <T : Any, M> ContentAccess.publishCell(
     id: Int,
     family: IndexedPropertyKey<T>,
