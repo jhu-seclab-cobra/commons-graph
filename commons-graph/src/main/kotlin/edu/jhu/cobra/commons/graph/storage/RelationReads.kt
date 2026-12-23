@@ -57,11 +57,11 @@ internal class RelationReads(
         base.criticalSection {
             if (!nodes.contains(id)) throw EntityNotExistException(id)
             val storedId = nodeIds.baseOf(id)
-            val stored =
+            val stored: MutableSet<Int> =
                 when {
-                    storedId == null -> emptySet()
-                    direction == EdgeDirection.INCOMING -> edgeIds.logicalSet(base.getIncomingEdges(storedId, group))
-                    else -> edgeIds.logicalSet(base.getOutgoingEdges(storedId, group))
+                    storedId == null -> LinkedHashSet()
+                    direction == EdgeDirection.INCOMING -> edgeIds.logicalCopy(base.getIncomingEdges(storedId, group))
+                    else -> edgeIds.logicalCopy(base.getOutgoingEdges(storedId, group))
                 }
             foldRelations(stored, points.relationEffects.relations(direction.key(id, group))) {}
         }
@@ -79,7 +79,7 @@ internal class RelationReads(
             if (presence != false) return@criticalSection logical
             return@criticalSection between(src, dst, tag).firstOrNull()
         }
-        foldRelations(emptySet(), points.relationEffects.relations(EdgeRelationKey(src, dst, tag))) {}.firstOrNull()
+        foldRelations(LinkedHashSet(), points.relationEffects.relations(EdgeRelationKey(src, dst, tag))) {}.firstOrNull()
     }
 
     fun between(
@@ -96,17 +96,18 @@ internal class RelationReads(
         }
 }
 
-// The same physical pair selection serves plain and supplied projections.
+// The same physical pair selection serves plain and supplied projections. The result is a new set the caller owns:
+// the one copy of the stored IDs, translated in the same pass, to which the fold applies the buffered effects.
 internal fun IStorage.storedEdgesBetween(
     src: Int,
     dst: Int,
     tag: String?,
     nodeIds: LogicalIds,
     edgeIds: LogicalIds,
-): Set<Int> {
+): MutableSet<Int> {
     val source = nodeIds.baseOf(src)
     val target = nodeIds.baseOf(dst)
-    return if (source == null || target == null) emptySet() else edgeIds.logicalSet(getEdges(source, target, tag))
+    return if (source == null || target == null) LinkedHashSet() else edgeIds.logicalCopy(getEdges(source, target, tag))
 }
 
 internal enum class EdgeDirection {
@@ -124,15 +125,15 @@ internal enum class EdgeDirection {
         }
 }
 
-// Plain and supplied reads translate the same physical adjacency into logical edge IDs.
+// Plain and supplied reads translate the same physical adjacency into logical edge IDs, in a new set the caller owns.
 internal fun IStorage.storedAdjacency(
     id: Int,
     groups: Set<String>?,
     direction: EdgeDirection,
     nodeIds: LogicalIds,
     edgeIds: LogicalIds,
-): Set<Int> {
-    val storedId = nodeIds.baseOf(id) ?: return emptySet()
+): MutableSet<Int> {
+    val storedId = nodeIds.baseOf(id) ?: return LinkedHashSet()
     val stored =
         when (direction) {
             EdgeDirection.INCOMING ->
@@ -140,12 +141,13 @@ internal fun IStorage.storedAdjacency(
             EdgeDirection.OUTGOING ->
                 if (groups == null) getOutgoingEdges(storedId) else getOutgoingEdges(storedId, groups)
         }
-    return edgeIds.logicalSet(stored)
+    return edgeIds.logicalCopy(stored)
 }
 
-// Each view supplies its buckets and segment order. Both fold the same selected edge effects.
+// Each view supplies its buckets and segment order. Both fold the same selected edge effects into [stored], the
+// caller's own copy of the stored IDs.
 internal inline fun foldAdjacency(
-    stored: Set<Int>,
+    stored: MutableSet<Int>,
     groups: Set<String>?,
     relations: (String?) -> Collection<RelationBlock>,
     noinline order: (Segment) -> Long,

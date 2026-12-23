@@ -62,7 +62,7 @@ Property and adjacency reads examine at most two layers. A write updates only th
 ### Complexity
 
 - A named read of an in-memory row with P properties costs O(P), since the row scans its own names; sparse promoted-edge edits add expected O(1) map access and at most one family-anchor lookup, whose string work depends on the property and declaration lengths.
-- Adjacency resolution costs O(A + F) time and result space for A Active layer and F Frozen layer incident edge IDs.
+- Adjacency resolution costs O(A + F) time and result space for A Active layer and F Frozen layer incident edge IDs: one result set receives the visible Frozen layer IDs and then the Active layer IDs, each ID inserted once, for the full read and for a read of selected tag groups alike.
 - For Freeze, N counts physical Node and Edge rows across both layers, P counts property entries, edits, metadata and deletion markers examined, and T covers payload conversion, backend operations, index construction and clearing allocated tables. Expected time is O(1 + N + P + T). Auxiliary space is O(1 + N + P + B) for ID maps and temporary rows, with B the peak additional workspace for conversion, backend and index operations. Peak live space also includes the old and replacement Storage.
 - For revert, A counts active Nodes, active Edges and Edge tombstones, and L counts listeners. Expected time is O(1 + A + L + U), where U includes clearing allocated tables, repairing pair and exact indexes and all listener work, including incident Edge enumeration, owner and label reads and closure invalidation. Auxiliary space is O(1 + A + H) for the notice plus peak repair and listener workspace H.
 

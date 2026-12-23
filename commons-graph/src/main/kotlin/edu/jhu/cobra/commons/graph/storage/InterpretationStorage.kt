@@ -536,7 +536,7 @@ public class InterpretationStorage(
         val exact = base as ExactAdjacencyReads
         val stored = nodeIds.baseOf(source)?.let { exact.getExactOutgoingEdges(it, kinds, key) }.orEmpty()
         val selected = kinds.map { stack.points.relationEffects.relations(ExactRelationKey(source, it, key)) }
-        foldExactRelations(edgeIds.logicalSet(stored), selected, Segment::pointOrder) {}
+        foldExactRelations(edgeIds.logicalCopy(stored), selected, Segment::pointOrder) {}
     }
 
     override fun getIncomingEdges(id: Int): Set<Int> = relations.incoming(id)

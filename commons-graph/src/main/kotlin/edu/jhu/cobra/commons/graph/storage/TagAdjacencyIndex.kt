@@ -40,6 +40,33 @@ internal class TagAdjacencyIndex(
     fun outgoing(node: Int, groups: Set<String>): Set<Int> =
         mergeEdgeIds(groups.map { outgoing.snapshot(node, it) }, outgoingOrder)
 
+    // The four functions below append to [target] the IDs the read of the same node and groups returns, in its
+    // order, so a caller that already owns a result set receives them without a set of their own.
+    fun incomingInto(target: MutableSet<Int>, node: Int, group: String): Unit = incoming.copyTo(target, node, group)
+
+    fun outgoingInto(target: MutableSet<Int>, node: Int, group: String): Unit = outgoing.copyTo(target, node, group)
+
+    fun incomingInto(target: MutableSet<Int>, node: Int, groups: Set<String>): Unit =
+        selectInto(target, incoming, groups, incomingOrder, node)
+
+    fun outgoingInto(target: MutableSet<Int>, node: Int, groups: Set<String>): Unit =
+        selectInto(target, outgoing, groups, outgoingOrder, node)
+
+    // One group is its own merge and needs no snapshot; several groups merge their snapshots into the target.
+    private fun selectInto(
+        target: MutableSet<Int>,
+        table: GroupTable,
+        groups: Set<String>,
+        order: (Int) -> Int,
+        node: Int,
+    ) {
+        if (groups.size == 1) {
+            table.copyTo(target, node, groups.first())
+        } else {
+            mergeEdgeIdsInto(target, groups.map { table.snapshot(node, it) }, order)
+        }
+    }
+
     fun clear() {
         incoming.clear()
         outgoing.clear()
@@ -87,15 +114,22 @@ internal class TagAdjacencyIndex(
         fun snapshot(node: Int, group: String): Set<Int> {
             val slot = slot(node, group)
             if (groups[slot] == null) return emptySet()
-            val result = LinkedHashSet<Int>()
+            return LinkedHashSet<Int>().also { copySlot(slot, it) }
+        }
+
+        fun copyTo(target: MutableSet<Int>, node: Int, group: String) {
+            val slot = slot(node, group)
+            if (groups[slot] != null) copySlot(slot, target)
+        }
+
+        private fun copySlot(slot: Int, target: MutableSet<Int>) {
             onRead(firstIds[slot])
-            result.add(firstIds[slot])
-            val more = moreIds[slot] ?: return result
+            target.add(firstIds[slot])
+            val more = moreIds[slot] ?: return
             for (index in 1..more[0]) {
                 onRead(more[index])
-                result.add(more[index])
+                target.add(more[index])
             }
-            return result
         }
 
         private fun closeCluster(deleted: Int) {
@@ -229,19 +263,20 @@ internal class TagAdjacencyIndex(
 
 // Each of the fixed number of selected groups contributes one head; no unselected ID is read. One selected group is
 // its own merge. Each emitted ID costs one pass over the K heads and no allocation.
-internal fun mergeEdgeIds(selected: List<Set<Int>>, order: (Int) -> Int): Set<Int> {
-    if (selected.size == 1) return selected[0]
+internal fun mergeEdgeIds(selected: List<Set<Int>>, order: (Int) -> Int): Set<Int> =
+    if (selected.size == 1) selected[0] else LinkedHashSet<Int>().also { mergeEdgeIdsInto(it, selected, order) }
+
+// The merge of [mergeEdgeIds], appended to a set the caller owns.
+internal fun mergeEdgeIdsInto(target: MutableSet<Int>, selected: List<Set<Int>>, order: (Int) -> Int) {
     val iterators = selected.map { it.iterator() }
     val heads = arrayOfNulls<Int>(iterators.size)
     for (index in heads.indices) if (iterators[index].hasNext()) heads[index] = iterators[index].next()
-    val result = LinkedHashSet<Int>()
     while (true) {
         val index = leastHead(heads) { order(it).toLong() }
         if (index < 0) break
-        result.add(checkNotNull(heads[index]))
+        target.add(checkNotNull(heads[index]))
         heads[index] = if (iterators[index].hasNext()) iterators[index].next() else null
     }
-    return result
 }
 
 /**

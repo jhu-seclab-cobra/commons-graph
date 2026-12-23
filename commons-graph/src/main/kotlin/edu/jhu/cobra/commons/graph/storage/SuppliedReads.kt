@@ -117,7 +117,7 @@ public class SuppliedReads internal constructor(
         val exact = base as edu.jhu.cobra.commons.graph.storage.ExactAdjacencyReads
         val stored = nodeIds.baseOf(source)?.let { exact.getExactOutgoingEdges(it, kinds, key) }.orEmpty()
         val selected = kinds.map { stack.points.relationEffects.suppliedRelations(ExactRelationKey(source, it, key)) }
-        foldExactRelations(edgeIds.logicalSet(stored), selected, Segment::suppliedOrder, observe)
+        foldExactRelations(edgeIds.logicalCopy(stored), selected, Segment::suppliedOrder, observe)
     }
 
 }
@@ -145,13 +145,13 @@ internal fun EdgeStructure.toLogical(nodeIds: LogicalIds) =
     EdgeStructure(nodeIds.logicalOf(src), nodeIds.logicalOf(dst), tag)
 
 // Only the K selected bucket heads and their selected record heads participate in chronological merging.
+// [result] holds the stored IDs; the fold owns it, applies the effects to it in place and returns it.
 internal fun foldExactRelations(
-    stored: Set<Int>,
+    result: MutableSet<Int>,
     selected: List<Collection<RelationBlock>>,
     order: (Segment) -> Long,
     observe: (Segment) -> Unit,
 ): Set<Int> {
-    val result = LinkedHashSet(stored)
     val blocks = selected.map { it.iterator() }
     val heads = blocks.map { it.nextOrNull() }.toMutableList()
     while (true) {
@@ -193,12 +193,12 @@ private fun orderedRecords(segment: Segment, records: List<Set<Int>>): Sequence<
 private fun <T> Iterator<T>.nextOrNull(): T? = if (hasNext()) next() else null
 
 // Selected additions precede effective deletions in each chronological block, including canceled pairs.
+// [result] holds the stored IDs; the fold owns it, applies the effects to it in place and returns it.
 internal inline fun foldRelations(
-    stored: Set<Int>,
+    result: MutableSet<Int>,
     effects: Collection<RelationBlock>,
     observe: (Segment) -> Unit,
 ): Set<Int> {
-    val result = LinkedHashSet(stored)
     for (block in effects) {
         val segment = block.segment
         for (id in block.records) if (id in segment.edges.added) {

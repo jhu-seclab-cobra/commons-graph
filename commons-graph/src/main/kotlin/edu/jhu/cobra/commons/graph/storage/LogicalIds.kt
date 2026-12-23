@@ -25,6 +25,10 @@ internal class LogicalIds {
     fun logicalSet(baseIds: Set<Int>): Set<Int> =
         if (isIdentity) baseIds else baseIds.mapTo(LinkedHashSet(), ::logicalOf)
 
+    // A new set of the logical IDs of [baseIds] in their order; the caller owns it and applies its effects in place.
+    fun logicalCopy(baseIds: Set<Int>): MutableSet<Int> =
+        if (isIdentity) LinkedHashSet(baseIds) else baseIds.mapTo(LinkedHashSet(), ::logicalOf)
+
     fun bind(
         logical: Int,
         base: Int,

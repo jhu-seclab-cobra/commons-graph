@@ -479,11 +479,9 @@ public class LayeredStorageImpl(
     ): Set<Int> =
         read {
             if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-            copyAdjacency(
-                id,
-                active.tagAdjacency.incoming(id, group),
-                layers.frozen?.incomingEdges(id, group)?.let(layers::withoutTombstones),
-            )
+            groupAdjacency(layers.frozen?.incomingEdges(id, group)?.let(layers::withoutTombstones)) {
+                active.tagAdjacency.incomingInto(it, id, group)
+            }
         }
 
     override fun getOutgoingEdges(
@@ -492,11 +490,9 @@ public class LayeredStorageImpl(
     ): Set<Int> =
         read {
             if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-            copyAdjacency(
-                id,
-                active.tagAdjacency.outgoing(id, group),
-                layers.frozen?.outgoingEdges(id, group)?.let(layers::withoutTombstones),
-            )
+            groupAdjacency(layers.frozen?.outgoingEdges(id, group)?.let(layers::withoutTombstones)) {
+                active.tagAdjacency.outgoingInto(it, id, group)
+            }
         }
 
     override fun getIncomingEdges(
@@ -505,11 +501,9 @@ public class LayeredStorageImpl(
     ): Set<Int> =
         read {
             if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-            copyAdjacency(
-                id,
-                active.tagAdjacency.incoming(id, groups),
-                layers.frozen?.incomingEdges(id, groups)?.let(layers::withoutTombstones),
-            )
+            groupAdjacency(layers.frozen?.incomingEdges(id, groups)?.let(layers::withoutTombstones)) {
+                active.tagAdjacency.incomingInto(it, id, groups)
+            }
         }
 
     override fun getOutgoingEdges(
@@ -518,11 +512,9 @@ public class LayeredStorageImpl(
     ): Set<Int> =
         read {
             if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
-            copyAdjacency(
-                id,
-                active.tagAdjacency.outgoing(id, groups),
-                layers.frozen?.outgoingEdges(id, groups)?.let(layers::withoutTombstones),
-            )
+            groupAdjacency(layers.frozen?.outgoingEdges(id, groups)?.let(layers::withoutTombstones)) {
+                active.tagAdjacency.outgoingInto(it, id, groups)
+            }
         }
 
     override fun getEdges(
@@ -601,7 +593,19 @@ public class LayeredStorageImpl(
         frozenEdges: Set<Int>?,
     ): Set<Int> {
         if (activeEdges == null && frozenEdges == null) throw EntityNotExistException(id.toString())
-        return java.util.Collections.unmodifiableSet(LinkedHashSet(UnionSet(frozenEdges.orEmpty(), activeEdges.orEmpty())))
+        return groupAdjacency(frozenEdges) { result -> if (activeEdges != null) result.addAll(activeEdges) }
+    }
+
+    // The one result set of an adjacency read: the visible frozen IDs first, then the active IDs [addActive] appends
+    // to the same set; an ID both layers hold keeps its frozen position.
+    private inline fun groupAdjacency(
+        frozenEdges: Set<Int>?,
+        addActive: (MutableSet<Int>) -> Unit,
+    ): Set<Int> {
+        val result = LinkedHashSet<Int>()
+        if (frozenEdges != null) result.addAll(frozenEdges)
+        addActive(result)
+        return java.util.Collections.unmodifiableSet(result)
     }
 
     // ============================================================================
