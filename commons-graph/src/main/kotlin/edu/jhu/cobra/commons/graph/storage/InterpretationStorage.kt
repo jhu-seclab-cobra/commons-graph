@@ -389,20 +389,62 @@ public class InterpretationStorage(
     ): PropertyValue? {
         val image = retiredImages.restoredImage(id, restoredEdges)
         if (image != null) return image.properties[name]?.value
-        val family = propertyFamilies
-        return if (family == null) {
-            edges.property(id, name)
+        val family = propertyFamilies ?: return edges.property(id, name)
+        return familyValue(id, name, readableTag(id)?.let { family.anchor(it, name) })
+    }
+
+    // The tag of the newest buffered structure of edge [id], else of the stored edge; null when neither exists.
+    private fun readableTag(id: Int): String? =
+        stack.points.segment(true, id, null)?.structures?.get(id)?.tag
+            ?: edgeIds.baseOf(id)?.takeIf(base::containsEdge)?.let { base.getEdgeStructure(it).tag }
+
+    // A member of a family whose [anchor] the active layer holds reads the active layer alone.
+    private fun familyValue(
+        id: Int,
+        name: String,
+        anchor: String?,
+    ): PropertyValue? =
+        if (anchor != null && hasActiveEdgeProperty(id, anchor)) {
+            getEdgeContent(id, name, StorageLayer.ACTIVE)
         } else {
-            val presence = stack.points.segment(true, id, null)
-            val tag =
-                presence?.structures?.get(id)?.tag
-                    ?: edgeIds.baseOf(id)?.takeIf(base::containsEdge)?.let { base.getEdgeStructure(it).tag }
-            val anchor = tag?.let { family.anchor(it, name) }
-            if (anchor != null && hasActiveEdgeProperty(id, anchor)) {
-                getEdgeContent(id, name, StorageLayer.ACTIVE)
-            } else {
-                edges.property(id, name)
-            }
+            edges.property(id, name)
+        }
+
+    /**
+     * A reader of the properties of edge [id] for a run of reads that no write and no change of the restored-edge
+     * read scope separates, such as the entries of the labels of one edge. Its first read resolves what
+     * [getEdgeProperty] resolves for every name (the restored image of the edge, the bound property family and the
+     * tag of the edge) and the later reads use it; a reader that is never called reads nothing. Each read returns
+     * what [getEdgeProperty] returns for the same name, and throws what it throws.
+     */
+    internal fun edgeProperties(id: Int): (String) -> IValue? = EdgePropertyRun(id)
+
+    private inner class EdgePropertyRun(
+        private val id: Int,
+    ) : (String) -> IValue? {
+        private var resolved = false
+        private var image: AliveEdge<WrittenValue<PropertyValue>>? = null
+        private var family: EdgePropertyFamilies? = null
+        private var tag: String? = null
+
+        override fun invoke(name: String): IValue? {
+            if (!resolved) resolve()
+            val image = image
+            val family = family
+            val value =
+                when {
+                    image != null -> image.properties[name]?.value
+                    family == null -> edges.property(id, name)
+                    else -> familyValue(id, name, tag?.let { family.anchor(it, name) })
+                }
+            return value?.snapshot()
+        }
+
+        private fun resolve() {
+            image = retiredImages.restoredImage(id, restoredEdges)
+            family = if (image == null) propertyFamilies else null
+            tag = if (family == null) null else readableTag(id)
+            resolved = true
         }
     }
 

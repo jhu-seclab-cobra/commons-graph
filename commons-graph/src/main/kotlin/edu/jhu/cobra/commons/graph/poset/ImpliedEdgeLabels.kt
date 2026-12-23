@@ -10,6 +10,7 @@ import edu.jhu.cobra.commons.graph.storage.StorageLayer
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 import edu.jhu.cobra.commons.graph.storage.edgeContents
 import edu.jhu.cobra.commons.graph.storage.edgeProperty
+import edu.jhu.cobra.commons.graph.storage.edgePropertyRun
 import edu.jhu.cobra.commons.graph.storage.labelsOf
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
@@ -24,7 +25,9 @@ import edu.jhu.cobra.commons.value.StrVal
  * A graph's edge type calls the readers from `labels`, `indexedLabels`, `asMap` and the layer reads; the graph
  * overrides [PosetTrait.addEdge] and [PosetTrait.delEdge] and calls the writers inside `storage.criticalSection`.
  * Every reader and writer costs what the entries it reads cost: one property read per stored label and one
- * `setEdgeProperties` batch per change.
+ * `setEdgeProperties` batch per change. The property reads of one call go through one reader of the edge, so a
+ * storage with an interpretation view resolves the edge (its restored image, its property family and its tag)
+ * once per call and not once per label.
  *
  * @param O The caller's origin type of the histories.
  * @property storage The storage whose rows hold the edges and whose critical section guards each operation.
@@ -39,7 +42,7 @@ public class ImpliedEdgeLabels<O>(
     private val implies: (tag: String) -> Boolean,
 ) {
     /** The history the composed row of [edge] stores, read through its stored labels. */
-    public fun entries(edge: AbcEdge): LabelHistory<O> = codec.decode(edge.storedLabels, { storage.getEdgeProperty(edge.storageId, it) })
+    public fun entries(edge: AbcEdge): LabelHistory<O> = codec.decode(edge.storedLabels, storage.edgePropertyRun(edge.storageId))
 
     /** The labels [edge] is visible under: its stored labels and, when its tag implies entries, the implied ones. */
     public fun labels(edge: AbcEdge): Set<Label> =
@@ -111,7 +114,7 @@ public class ImpliedEdgeLabels<O>(
         edge: AbcEdge,
         before: LabelHistory<O>,
         updated: LabelHistory<O>,
-        property: (String) -> IValue? = { storage.getEdgeProperty(edge.storageId, it) },
+        property: (String) -> IValue? = storage.edgePropertyRun(edge.storageId),
         fresh: Boolean = false,
     ) {
         scope.checkWrite()
