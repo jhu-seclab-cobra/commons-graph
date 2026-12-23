@@ -13,6 +13,10 @@ internal class StorageAccessGuard(private val lock: Lock) {
 
     val mutationLock: Lock = object : HoldCountingLock, Lock by lock {
         override fun holdsOfCurrentThread(): Int = lock.holdsOfCurrentThread()
+        override fun checkHeldEntry() {
+            checkWritable()
+            checkOpen()
+        }
         override fun lock() { acquire { lock.lock(); true } }
         override fun lockInterruptibly() { acquire { lock.lockInterruptibly(); true } }
         override fun tryLock(): Boolean = acquire { lock.tryLock() }

@@ -26,6 +26,8 @@ import kotlin.test.assertTrue
  * - `thread-safe storages expose their write lock` -- same WriteLock instance on every read
  * - `criticalSection holds the storage lock` -- held by the calling thread inside the action
  * - `nested criticalSection on the same storage proceeds` -- reentrant
+ * - `a nested section takes no hold of its own` -- the hold count stays 1 at every nesting depth
+ * - `another thread waits for the outer section while and after a nested one runs` -- exclusion without a nested hold
  * - `criticalSection makes a read-modify-write atomic` -- concurrent increments lose no update
  * - `revert listeners run while the storage lock is held` -- clearActiveLayer and clear
  * - `an overflow through nested sections releases the lock` -- every level of a deep recursion
@@ -75,6 +77,50 @@ internal class StorageCriticalSectionTest {
         for (storage in threadSafeStorages()) {
             val id = storage.criticalSection { storage.criticalSection { storage.addNode() } }
             assertTrue(storage.containsNode(id))
+        }
+    }
+
+    @Test
+    fun `a nested section takes no hold of its own`() {
+        for (storage in threadSafeStorages()) {
+            val lock = storage.criticalSectionLock as ReentrantReadWriteLock.WriteLock
+            val holds = mutableListOf<Int>()
+            storage.criticalSection {
+                holds.add(lock.holdCount)
+                storage.criticalSection {
+                    holds.add(lock.holdCount)
+                    storage.criticalSection { holds.add(lock.holdCount) }
+                    holds.add(lock.holdCount)
+                }
+                holds.add(lock.holdCount)
+            }
+            holds.add(lock.holdCount)
+            assertEquals(listOf(1, 1, 1, 1, 1, 0), holds)
+        }
+    }
+
+    @Test
+    fun `another thread waits for the outer section while and after a nested one runs`() {
+        for (storage in threadSafeStorages()) {
+            val lock = storage.criticalSectionLock!!
+            val executor = Executors.newSingleThreadExecutor()
+            // Whether the other thread gets the lock within the wait; it releases a lock it got.
+            val otherThreadEnters = {
+                executor.submit<Boolean> {
+                    lock.tryLock(OTHER_THREAD_WAIT_MS, TimeUnit.MILLISECONDS).also { if (it) lock.unlock() }
+                }.get(30, TimeUnit.SECONDS)
+            }
+            try {
+                val entered = mutableListOf<Boolean>()
+                storage.criticalSection {
+                    storage.criticalSection { entered.add(otherThreadEnters()) }
+                    entered.add(otherThreadEnters())
+                }
+                entered.add(otherThreadEnters())
+                assertEquals(listOf(false, false, true), entered)
+            } finally {
+                executor.shutdownNow()
+            }
         }
     }
 
@@ -285,5 +331,6 @@ internal class StorageCriticalSectionTest {
 
     private companion object {
         const val OVERFLOW_PADS = 600
+        const val OTHER_THREAD_WAIT_MS = 200L
     }
 }
