@@ -5,13 +5,14 @@
 ## Quick Start
 
 ```kotlin
-import edu.jhu.cobra.commons.graph.GraphWrite
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.IEntity
+import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.value.StrVal
 
-context(scope: GraphWrite<*>) fun setColor(entity: IEntity): StrVal? {
+fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
     entity["color"] = StrVal("red")
-    return entity["color"] as? StrVal
+    entity["color"] as? StrVal
 }
 ```
 
@@ -50,21 +51,21 @@ context(scope: GraphWrite<*>) fun setColor(entity: IEntity): StrVal? {
 - **`val eTag: String`** -- Edge tag.
 - **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
 - **`val storedLabels: Set<Label>`** — Read the assigned labels.
-- **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Use `graph.setLabels(edge, edge.storedLabels + label)` to update stored labels.
+- **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Add a stored label with `graph.storage.atomic { graph.setLabels(edge, edge.storedLabels + label) }`.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
 - **`val type: IEntity.Type`** — An Edge subclass can narrow the inherited property to `AbcEdge.Type`.
 
 ## Configuration
 
 - Create bound Entities through a Graph; entity subclasses supply their type and optional property delegates.
-- Set delegate defaults in the subclass; the example operation accepts an already bound `IEntity`.
+- Set delegate defaults in the subclass. Pass `setColor` the Storage to which the Entity is bound.
 
 ## Gotchas
 
 - Never instantiate `AbcNode` or `AbcEdge` subclasses directly. The graph layer calls `bind()` to inject storage and identity.
 - `AbcNode` filters reserved properties (`__nid__`, `__owners__`) from all user-facing APIs (`get`, `set`, `contains`, `asMap`, `update`). Setting a reserved property raises `IllegalArgumentException`.
 - `AbcNode.equals` compares by `NodeID`. `AbcEdge.equals` compares by `(srcNid, dstNid, eTag)` triple.
-- `EntityType` delegate persists the enum name as a `StrVal` property. Renaming enum entries breaks deserialization.
-- `EntityProperty` nullable delegate propagates `null` to `IEntity.set(name, null)`, which removes the property.
+- `EntityType` reads the enum name from a `StrVal` and returns the default if the name is unknown.
+- The nullable `EntityProperty` delegate reads a missing property as `null`. Remove a property with `graph.storage.atomic { entity[name] = null }`.
 - Property reads and writes go directly to storage. No local caching in the entity object.
-- Each `entity["key"]` read and write is atomic on a thread-safe storage. A read-modify-write is not: wrap `entity["n"] = next(entity["n"])` in `graph.storage.atomic { }`.
+- Keep the read and write together with `graph.storage.atomic { entity["n"] = next(entity["n"]) }`.

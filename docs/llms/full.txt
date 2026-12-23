@@ -200,16 +200,20 @@
 ## Quick Start
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.IEntity
+import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.value.StrVal
 
-fun setColor(entity: IEntity): StrVal? {
+fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
     entity["color"] = StrVal("red")
-    return entity["color"] as? StrVal
+    entity["color"] as? StrVal
 }
 ```
 
 ## API
+
+- Declare `context(scope: GraphWrite<*>)` for `set`, indexed assignment and `update`, or call them inside `graph.storage.atomic { … }`. Read delegated fields as `val`.
 
 ### `IEntity` (sealed interface)
 
@@ -224,9 +228,9 @@ fun setColor(entity: IEntity): StrVal? {
 ### `AbcEntity` (sealed class, implements `IEntity`)
 
 - **`inline fun <reified T : IValue> getTypeProp(name: String): T?`** -- Type-safe property retrieval. Returns `null` on type mismatch.
-- **`protected inline fun <reified T : IValue> EntityProperty(optName: String? = null, default: T): ReadWriteProperty<IEntity, T>`** -- Delegate for non-nullable typed property with default.
-- **`protected inline fun <reified T : IValue?> EntityProperty(optName: String? = null): ReadWriteProperty<IEntity, T?>`** -- Delegate for nullable typed property.
-- **`protected inline fun <reified T : IEntity.Type> EntityType(optName: String? = null, default: T): ReadWriteProperty<IEntity, T>`** -- Delegate for enum-based `IEntity.Type` property.
+- **`protected inline fun <reified T : IValue> EntityProperty(optName: String? = null, default: T): ReadOnlyProperty<IEntity, T>`** -- Delegate for non-nullable typed property with default.
+- **`protected inline fun <reified T : IValue?> EntityProperty(optName: String? = null): ReadOnlyProperty<IEntity, T?>`** -- Delegate for nullable typed property.
+- **`protected inline fun <reified T : IEntity.Type> EntityType(optName: String? = null, default: T): ReadOnlyProperty<IEntity, T>`** -- Delegate for enum-based `IEntity.Type` property.
 
 ### `AbcNode` (abstract class, extends `AbcEntity`)
 
@@ -241,25 +245,25 @@ fun setColor(entity: IEntity): StrVal? {
 - **`val dstNid: NodeID`** -- Destination node ID.
 - **`val eTag: String`** -- Edge tag.
 - **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
-- **`var storedLabels: Set<Label>`** — Read the assigned labels. The setter is internal.
-- **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Use `graph.setLabels(edge, edge.storedLabels + label)` to update stored labels.
+- **`val storedLabels: Set<Label>`** — Read the assigned labels.
+- **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Add a stored label with `graph.storage.atomic { graph.setLabels(edge, edge.storedLabels + label) }`.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
 - **`val type: IEntity.Type`** — An Edge subclass can narrow the inherited property to `AbcEdge.Type`.
 
 ## Configuration
 
 - Create bound Entities through a Graph; entity subclasses supply their type and optional property delegates.
-- Set delegate defaults in the subclass; the example operation accepts an already bound `IEntity`.
+- Set delegate defaults in the subclass. Pass `setColor` the Storage to which the Entity is bound.
 
 ## Gotchas
 
 - Never instantiate `AbcNode` or `AbcEdge` subclasses directly. The graph layer calls `bind()` to inject storage and identity.
 - `AbcNode` filters reserved properties (`__nid__`, `__owners__`) from all user-facing APIs (`get`, `set`, `contains`, `asMap`, `update`). Setting a reserved property raises `IllegalArgumentException`.
 - `AbcNode.equals` compares by `NodeID`. `AbcEdge.equals` compares by `(srcNid, dstNid, eTag)` triple.
-- `EntityType` delegate persists the enum name as a `StrVal` property. Renaming enum entries breaks deserialization.
-- `EntityProperty` nullable delegate propagates `null` to `IEntity.set(name, null)`, which removes the property.
+- `EntityType` reads the enum name from a `StrVal` and returns the default if the name is unknown.
+- The nullable `EntityProperty` delegate reads a missing property as `null`. Remove a property with `graph.storage.atomic { entity[name] = null }`.
 - Property reads and writes go directly to storage. No local caching in the entity object.
-- Each `entity["key"]` read and write is atomic on a thread-safe storage. A read-modify-write is not: wrap `entity["n"] = next(entity["n"])` in `graph.storage.criticalSection { }`.
+- Keep the read and write together with `graph.storage.atomic { entity["n"] = next(entity["n"]) }`.
 # Graph & Base Classes
 
 > Typed directed graph API with abstract base classes for multi-edge and simple-edge graphs.
@@ -277,6 +281,8 @@ fun connect(graph: IGraph<*, *>): String {
 ```
 
 ## API
+
+- Import `edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic`. Use `graph.storage.atomic { … }` for claims, deletion, typed insertion and promotion. Reads, `addNode` and three-argument `addEdge` require no context.
 
 ### `IGraph<N : AbcNode, E : AbcEdge>`
 
@@ -307,7 +313,7 @@ fun connect(graph: IGraph<*, *>): String {
 
 ### `AbcMultipleGraph<N, E>` (implements `IGraph` and `GraphMergeLaws`)
 
-- `claimTyped(from, type, typeProperty)` atomically claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
+- `graph.storage.atomic { graph.claimTyped(from, type, typeProperty) }` claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
 - `edgeTagsOf(types, unset)` in the Graph package collects the enum names except the supplied default.
 - **`abstract val storage: IStorage`** -- Graph data storage backend.
 - **`protected abstract fun newNodeObj(): N`** -- Factory for an unbound node instance.
@@ -362,13 +368,13 @@ fun connect(graph: IGraph<*, *>): String {
 
 ### Typed Edges
 
-- **`TypedEdgeKind<E : AbcEdge, T : IEntity.Type>(fromType: IEntity.Type, toType: IEntity.Type, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>, nodeTypeName: (AbcNode) -> String?)`** — Supply endpoint types, an Edge type and the properties used for [typed Edges](../design-typed-edges.md).
+- **`TypedEdgeKind<E : AbcEdge, T : IEntity.Type>(fromType: IEntity.Type, toType: IEntity.Type, edgeType: T, edgeTypeProperty: TypeProperty<E, T>, nodeTypeName: (AbcNode) -> String?)`** — Supply endpoint types, an Edge type and the properties used for [typed Edges](../design-typed-edges.md).
 - **`requireNodeType(node: AbcNode, expected: IEntity.Type, typeNameOf: (AbcNode) -> String?): Unit`** — Raises `IllegalArgumentException` if the type name differs from `expected.name`.
 - **`AbcMultipleGraph<N, E>.addTypedEdge(from: AbcNode, to: AbcNode, kind: TypedEdgeKind<E, T>, validate: () -> Unit = {}, record: (E) -> Unit = {}): E`** — Check both endpoints and validate the payload before adding or reusing the Edge and calling `record`.
-- **`raiseProperty(entity: X, property: KMutableProperty1<X, C>, value: C, order: Comparator<in C>): Boolean`** — Write and return `true` only for a higher value.
-- **`AbcMultipleGraph<N, E>.getTypedChildren(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>): Sequence<N>`** — List children in outgoing Edge order for the requested type.
+- **`raiseProperty(entity: X, property: TypeProperty<X, C>, value: C, order: Comparator<in C>): Boolean`** — Write and return `true` only for a higher value.
+- **`AbcMultipleGraph<N, E>.getTypedChildren(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: TypeProperty<E, T>): Sequence<N>`** — List children in outgoing Edge order for the requested type.
 - **`AbcMultipleGraph<N, E>.getSelectedTargets(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, label: Label, select: (NodeID, Label) -> Iterable<E>): Set<N>`** — Return distinct targets in selection order. A missing target raises `IllegalStateException`.
-- **`AbcMultipleGraph<N, E>.getSelectedSources(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>, label: Label, select: (NodeID, Label) -> Iterable<E>): Sequence<N>`** — Return sources of incoming Edges of the requested type under the label selection.
+- **`AbcMultipleGraph<N, E>.getSelectedSources(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: TypeProperty<E, T>, label: Label, select: (NodeID, Label) -> Iterable<E>): Sequence<N>`** — Return sources of incoming Edges of the requested type under the label selection.
 - **`AbcMultipleGraph<N, E>.requireTypedEdge(edge: E, kind: TypedEdgeKind<E, T>): Unit`** — [Check an existing Edge](../design-typed-edge-check.md) without writing. A wrong type or missing endpoint raises `IllegalArgumentException`.
 
 ### Walks and checks
@@ -409,7 +415,7 @@ fun connect(graph: IGraph<*, *>): String {
 - The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
 - `rebuild()` must be called after re-opening a previously populated storage to restore in-memory indexes.
 - `AbcMultipleGraph` queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
-- On a thread-safe storage, individual Graph and Label hierarchy operations are atomic; labeled traversal sequences are lazy and their whole iteration is not. A group of calls is not atomic: wrap `if (!graph.containNode(id)) graph.addNode(id)` and every other check-then-act in `graph.storage.criticalSection { }`.
+- On thread-safe Storage, individual Graph and Label hierarchy operations are atomic. A lazy labeled traversal can span several operations. Keep each check and its action together as in `graph.storage.atomic { if (!graph.containNode(id)) graph.addNode(id) }`.
 - Entities in a snapshot read storage live. On an entity that another thread has deleted, property access raises `EntityNotExistException`.
 - Share a graph across threads only when its storage is thread-safe (`graph.storage.criticalSectionLock != null`); its Label hierarchy Storage must be thread-safe or externally synchronized. Concurrent-use constraints: [Storage Gotchas](storage.md#gotchas).
 # commons-graph API pages — caller contracts
@@ -438,6 +444,8 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 ```
 
 ## API
+
+- Call labeled `addEdge` and `delEdge`, `setLabels`, `visitLabeledEdgesSince`, `relabel` and `copyLabel` inside `graph.storage.atomic { … }`. Import `edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic`. `setParents` obtains its own context.
 
 ### `Label` (inline value class)
 
@@ -545,6 +553,8 @@ fun nodeIds(reader: GraphReader): Set<Int> =
 
 ## API
 
+- Import `edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic`. Use `access.atomic { access.writer.write { write -> write.deleteEdge(id) } }` for deletion. Keep property, cell and content writes in the same pair of callbacks.
+
 ### `StorageReadScope`
 
 - **`getNodeInt(id: Int, key: PropertyKey<Int>): Int`** — Raises `IllegalStateException` for an absent required value.
@@ -596,6 +606,7 @@ fun nodeIds(reader: GraphReader): Set<Int> =
 ## Quick Start
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.strVal
@@ -604,10 +615,12 @@ val storage = NativeStorageImpl()
 val nodeA = storage.addNode(mapOf("name" to "foo".strVal))
 val nodeB = storage.addNode()
 val edgeId = storage.addEdge(nodeA, nodeB, "calls")
-storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
+storage.atomic { storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5))) }
 ```
 
 ## API
+
+- Use `storage.atomic { … }` for property updates, deletion, `clearActiveLayer` and `GraphWriter.write`. The context expires on return or failure. It cannot be used on another thread. Earlier writes survive failure.
 
 ### `IStorage` (extends `Flushable`)
 
@@ -766,7 +779,7 @@ storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - Use scopes, iterators and cell readers only on the entering thread during the callback. Expired or cross-thread use raises `IllegalStateException`. Immutable payloads, fixed maps and ID snapshots can escape.
 - Reacquire IDs after `clear`. Use registered keys only with a matching schema. See [field errors](../design-storage-fields.md#exception--error-types) and [cell errors](../design-storage-families.md#exception--error-types).
 - Share one storage instance across threads only when `storage.criticalSectionLock != null`. `criticalSection` does not guard a single-threaded storage; two threads on one corrupt it.
-- Each single `IStorage` call on a thread-safe storage is atomic. A sequence of calls is not. Wrap every check-then-add, read-modify-write, or read that decides a write in one `storage.criticalSection { }`.
+- On thread-safe Storage, each `IStorage` call is atomic. Put the entire check-then-add or read-modify-write in one `storage.atomic { … }`, including any read that decides the write. `criticalSection` alone supplies no write context.
 - For lazy traversals, thread-safe Storage makes individual calls atomic. Follow the [traversal lifetime](label.md#gotchas) for a consistent read.
 - Never call a `suspend` function inside `criticalSection`. The coroutine can resume on another thread, which does not own the lock.
 - Never wait inside `criticalSection` for another thread that uses the same storage (`Future.get()`, `CountDownLatch.await()`, `Thread.join()`, `runBlocking`, `awaitAll`). Both threads block forever.

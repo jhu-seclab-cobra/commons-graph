@@ -178,7 +178,7 @@ storage.atomic { storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - Use scopes, iterators and cell readers only on the entering thread during the callback. Expired or cross-thread use raises `IllegalStateException`. Immutable payloads, fixed maps and ID snapshots can escape.
 - Reacquire IDs after `clear`. Use registered keys only with a matching schema. See [field errors](../design-storage-fields.md#exception--error-types) and [cell errors](../design-storage-families.md#exception--error-types).
 - Share one storage instance across threads only when `storage.criticalSectionLock != null`. `criticalSection` does not guard a single-threaded storage; two threads on one corrupt it.
-- Each single `IStorage` call on a thread-safe storage is atomic. A sequence of calls is not. Wrap every check-then-add, read-modify-write, or read that decides a write in one `storage.criticalSection { }`.
+- On thread-safe Storage, each `IStorage` call is atomic. Put the entire check-then-add or read-modify-write in one `storage.atomic { … }`, including any read that decides the write. `criticalSection` alone supplies no write context.
 - For lazy traversals, thread-safe Storage makes individual calls atomic. Follow the [traversal lifetime](label.md#gotchas) for a consistent read.
 - Never call a `suspend` function inside `criticalSection`. The coroutine can resume on another thread, which does not own the lock.
 - Never wait inside `criticalSection` for another thread that uses the same storage (`Future.get()`, `CountDownLatch.await()`, `Thread.join()`, `runBlocking`, `awaitAll`). Both threads block forever.

@@ -47,7 +47,7 @@ fun connect(graph: IGraph<*, *>): String {
 
 ### `AbcMultipleGraph<N, E>` (implements `IGraph` and `GraphMergeLaws`)
 
-- `claimTyped(from, type, typeProperty)` atomically claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
+- `graph.storage.atomic { graph.claimTyped(from, type, typeProperty) }` claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
 - `edgeTagsOf(types, unset)` in the Graph package collects the enum names except the supplied default.
 - **`abstract val storage: IStorage`** -- Graph data storage backend.
 - **`protected abstract fun newNodeObj(): N`** -- Factory for an unbound node instance.
@@ -149,6 +149,6 @@ fun connect(graph: IGraph<*, *>): String {
 - The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
 - `rebuild()` must be called after re-opening a previously populated storage to restore in-memory indexes.
 - `AbcMultipleGraph` queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
-- On a thread-safe storage, individual Graph and Label hierarchy operations are atomic; labeled traversal sequences are lazy and their whole iteration is not. A group of calls is not atomic: wrap `if (!graph.containNode(id)) graph.addNode(id)` and every other check-then-act in `graph.storage.atomic { }`.
+- On thread-safe Storage, individual Graph and Label hierarchy operations are atomic. A lazy labeled traversal can span several operations. Keep each check and its action together as in `graph.storage.atomic { if (!graph.containNode(id)) graph.addNode(id) }`.
 - Entities in a snapshot read storage live. On an entity that another thread has deleted, property access raises `EntityNotExistException`.
 - Share a graph across threads only when its storage is thread-safe (`graph.storage.criticalSectionLock != null`); its Label hierarchy Storage must be thread-safe or externally synchronized. Concurrent-use constraints: [Storage Gotchas](storage.md#gotchas).
