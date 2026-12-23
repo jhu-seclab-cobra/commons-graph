@@ -180,11 +180,11 @@ private fun foldExactSegment(
 
 private fun orderedRecords(segment: Segment, records: List<Set<Int>>): Sequence<Int> = sequence {
     val iterators = records.map { it.iterator() }
-    val heads = iterators.map { it.nextOrNull() }.toMutableList()
+    val heads = arrayOfNulls<Int>(iterators.size)
+    for (index in heads.indices) heads[index] = iterators[index].nextOrNull()
     while (true) {
-        val index = heads.indices.filter { heads[it] != null }.minByOrNull {
-            segment.relationMembership.getValue(checkNotNull(heads[it])).ordinal
-        } ?: break
+        val index = leastHead(heads) { segment.relationMembership.getValue(it).ordinal }
+        if (index < 0) break
         yield(checkNotNull(heads[index]))
         heads[index] = iterators[index].nextOrNull()
     }

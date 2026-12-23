@@ -541,13 +541,13 @@ public class InterpretationStorage(
 
     override fun getIncomingEdges(id: Int): Set<Int> = relations.incoming(id)
 
-    override fun getIncomingEdges(id: Int, group: String): Set<Int> = relations.incoming(id, setOf(group))
+    override fun getIncomingEdges(id: Int, group: String): Set<Int> = relations.incoming(id, group)
 
     override fun getIncomingEdges(id: Int, groups: Set<String>): Set<Int> = relations.incoming(id, groups)
 
     override fun getOutgoingEdges(id: Int): Set<Int> = relations.outgoing(id)
 
-    override fun getOutgoingEdges(id: Int, group: String): Set<Int> = relations.outgoing(id, setOf(group))
+    override fun getOutgoingEdges(id: Int, group: String): Set<Int> = relations.outgoing(id, group)
 
     override fun getOutgoingEdges(id: Int, groups: Set<String>): Set<Int> = relations.outgoing(id, groups)
 

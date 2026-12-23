@@ -227,15 +227,46 @@ internal class TagAdjacencyIndex(
     }
 }
 
-// Each of the fixed number of selected groups contributes one head; no unselected ID is read.
+// Each of the fixed number of selected groups contributes one head; no unselected ID is read. One selected group is
+// its own merge. Each emitted ID costs one pass over the K heads and no allocation.
 internal fun mergeEdgeIds(selected: List<Set<Int>>, order: (Int) -> Int): Set<Int> {
+    if (selected.size == 1) return selected[0]
     val iterators = selected.map { it.iterator() }
-    val heads = iterators.map { if (it.hasNext()) it.next() else null }.toMutableList()
+    val heads = arrayOfNulls<Int>(iterators.size)
+    for (index in heads.indices) if (iterators[index].hasNext()) heads[index] = iterators[index].next()
     val result = LinkedHashSet<Int>()
     while (true) {
-        val index = heads.indices.filter { heads[it] != null }.minByOrNull { order(checkNotNull(heads[it])) } ?: break
+        val index = leastHead(heads) { order(it).toLong() }
+        if (index < 0) break
         result.add(checkNotNull(heads[index]))
         heads[index] = if (iterators[index].hasNext()) iterators[index].next() else null
     }
     return result
+}
+
+/**
+ * The index of the head of [heads] with the least [rank], the first among equal ranks, or -1 when every head is null.
+ * A single remaining head is taken without asking its rank.
+ */
+internal inline fun leastHead(heads: Array<Int?>, rank: (Int) -> Long): Int {
+    var best = -1
+    var bestRank = 0L
+    var ranked = false
+    for (index in heads.indices) {
+        val head = heads[index]
+        if (head != null && best < 0) {
+            best = index
+        } else if (head != null) {
+            if (!ranked) {
+                bestRank = rank(checkNotNull(heads[best]))
+                ranked = true
+            }
+            val candidate = rank(head)
+            if (candidate < bestRank) {
+                best = index
+                bestRank = candidate
+            }
+        }
+    }
+    return best
 }

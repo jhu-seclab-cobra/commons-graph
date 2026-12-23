@@ -2,6 +2,8 @@
  * Buffered relation order and index maintenance.
  * - `middle held incoming cancellation retires in place with original suppliers and callback image` restores order.
  * - `relation maintenance is per fresh edge and parent tail reuse leaves no dead handles` checks index cleanup.
+ * - `a one-group read equals the read of its singleton group set through buffered additions and deletions` compares
+ *   the two group overloads of the view on stored, buffered, deleted and discarded edges.
  */
 package edu.jhu.cobra.commons.graph.storage
 
@@ -110,6 +112,41 @@ internal class BufferedRelationTest {
         }
     }
 
+    @Test
+    fun `a one-group read equals the read of its singleton group set through buffered additions and deletions`() {
+        val grouping: (String) -> String = { it.substringBefore('@') }
+        val base = StorageAccess(LayeredStorageImpl(StorageSchema(emptyList()), tagGroup = grouping))
+        val view = InterpretationStorage(base, ::graphWriteMerge)
+        val source = view.addNode()
+        val target = view.addNode()
+        fun groupReads(group: String): List<List<Int>> {
+            val outgoing = view.getOutgoingEdges(source, group).toList()
+            val incoming = view.getIncomingEdges(target, group).toList()
+            assertEquals(view.getOutgoingEdges(source, setOf(group)).toList(), outgoing)
+            assertEquals(view.getIncomingEdges(target, setOf(group)).toList(), incoming)
+            return listOf(outgoing, incoming)
+        }
+        val stored = view.addEdge(source, target, "bind@1", emptyMap())
+        val other = view.addEdge(source, target, "other", emptyMap())
+        assertEquals(listOf(listOf(stored), listOf(stored)), groupReads("bind"))
+
+        val buffer = view.openBuffer()
+        val second = view.addEdge(source, target, "bind@2", emptyMap())
+        val third = view.addEdge(source, target, "bind@3", emptyMap())
+        val fresh = view.addNode()
+        val fromFresh = view.addEdge(fresh, target, "bind@4", emptyMap())
+        view.atomic { view.deleteEdge(second) }
+        assertEquals(listOf(listOf(stored, third), listOf(stored, third, fromFresh)), groupReads("bind"))
+        assertEquals(listOf(fromFresh), view.getOutgoingEdges(fresh, "bind").toList())
+        view.atomic { view.deleteEdge(stored) }
+        assertEquals(listOf(listOf(third), listOf(third, fromFresh)), groupReads("bind"))
+        assertEquals(listOf(listOf(other), listOf(other)), groupReads("other"))
+        assertEquals(listOf(emptyList(), emptyList()), groupReads("missing"))
+
+        buffer.discard()
+        assertEquals(listOf(listOf(stored), listOf(stored)), groupReads("bind"))
+        assertFailsWith<EntityNotExistException> { view.getOutgoingEdges(fresh, "bind") }
+    }
 }
 
 internal data class RelationSnapshotKey(val supplied: Boolean, val key: RelationKey, val original: Segment)

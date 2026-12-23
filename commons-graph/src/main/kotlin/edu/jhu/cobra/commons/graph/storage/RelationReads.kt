@@ -20,6 +20,16 @@ internal class RelationReads(
         groups: Set<String>? = null,
     ): Set<Int> = adjacent(id, groups, EdgeDirection.OUTGOING)
 
+    fun incoming(
+        id: Int,
+        group: String,
+    ): Set<Int> = adjacent(id, group, EdgeDirection.INCOMING)
+
+    fun outgoing(
+        id: Int,
+        group: String,
+    ): Set<Int> = adjacent(id, group, EdgeDirection.OUTGOING)
+
     private fun adjacent(
         id: Int,
         groups: Set<String>?,
@@ -35,6 +45,25 @@ internal class RelationReads(
                 order = Segment::pointOrder,
                 observe = {},
             )
+        }
+
+    // One group has one bucket of effects in segment order, so its read needs neither the merge of several stored
+    // groups nor the chronological merge of several buckets; the result equals the read of the singleton group set.
+    private fun adjacent(
+        id: Int,
+        group: String,
+        direction: EdgeDirection,
+    ): Set<Int> =
+        base.criticalSection {
+            if (!nodes.contains(id)) throw EntityNotExistException(id)
+            val storedId = nodeIds.baseOf(id)
+            val stored =
+                when {
+                    storedId == null -> emptySet()
+                    direction == EdgeDirection.INCOMING -> edgeIds.logicalSet(base.getIncomingEdges(storedId, group))
+                    else -> edgeIds.logicalSet(base.getOutgoingEdges(storedId, group))
+                }
+            foldRelations(stored, points.relationEffects.relations(direction.key(id, group))) {}
         }
 
     // Re-read the physical first row every time; only a deleted first row needs the O(M) matching snapshot.
