@@ -3,6 +3,7 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.PROP_OWNERS
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
 import edu.jhu.cobra.commons.graph.GraphFixtures.permutations
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.IValue
@@ -104,10 +105,10 @@ internal class NodeOwnersMergeTest {
         val ccg = ownerChange(frozen, ownerSet("ast", "ccg"))
 
         val merged = ownerLaw.merge(frozen, listOf(adg, ccg))
-        storage.setNodeProperties(node.storageId, mapOf(PROP_OWNERS to merged))
+        storage.atomic { storage.setNodeProperties(node.storageId, mapOf(PROP_OWNERS to merged)) }
 
         assertEquals(ownerSet("ast", "adg", "ccg"), storage.getNodeProperty(node.storageId, PROP_OWNERS))
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         assertEquals(ownerSet("ast"), storage.getNodeProperty(node.storageId, PROP_OWNERS))
     }
 }

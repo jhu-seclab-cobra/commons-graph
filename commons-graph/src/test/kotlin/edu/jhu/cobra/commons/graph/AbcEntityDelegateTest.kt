@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
@@ -65,7 +66,7 @@ internal class AbcEntityDelegateTest {
         val sid = storage.addNode()
         val node = PropNode().also { it.bind(storage, sid, "p") }
 
-        node.label = "updated".strVal
+        storage.atomic { node["label"] = "updated".strVal }
 
         assertEquals("updated", node.label.core)
     }
@@ -75,7 +76,7 @@ internal class AbcEntityDelegateTest {
         val sid = storage.addNode()
         val node = PropNode().also { it.bind(storage, sid, "p") }
 
-        node.custom = "val".strVal
+        storage.atomic { node["customKey"] = "val".strVal }
 
         assertEquals("val", (node["customKey"] as? StrVal)?.core)
     }
@@ -93,7 +94,7 @@ internal class AbcEntityDelegateTest {
         val sid = storage.addNode()
         val node = PropNode().also { it.bind(storage, sid, "p") }
 
-        node.opt = "hello".strVal
+        storage.atomic { node["opt"] = "hello".strVal }
 
         assertEquals("hello", node.opt?.core)
     }
@@ -103,7 +104,7 @@ internal class AbcEntityDelegateTest {
         val sid = storage.addNode()
         val node = PropNode().also { it.bind(storage, sid, "p") }
 
-        node.opt = null
+        storage.atomic { node["opt"] = null }
 
         assertNull(node.opt)
         assertFalse("opt" in node)
@@ -126,7 +127,7 @@ internal class AbcEntityDelegateTest {
         val sid = storage.addNode()
         val node = TypeNode().also { it.bind(storage, sid, "t") }
 
-        node.kind = Kind.SINK
+        storage.atomic { kindField.set(node, Kind.SINK) }
 
         assertEquals(Kind.SINK, node.kind)
     }
@@ -136,7 +137,7 @@ internal class AbcEntityDelegateTest {
         val sid = storage.addNode()
         val node = TypeNode().also { it.bind(storage, sid, "t") }
 
-        node.namedKind = Kind.SINK
+        storage.atomic { namedKind.set(node, Kind.SINK) }
 
         assertEquals("SINK", (node["myKind"] as? StrVal)?.core)
     }
@@ -146,7 +147,7 @@ internal class AbcEntityDelegateTest {
         val sid = storage.addNode()
         val node = TypeNode().also { it.bind(storage, sid, "t") }
 
-        node.kind = Kind.SINK
+        storage.atomic { kindField.set(node, Kind.SINK) }
 
         assertEquals("SINK", (node["typenode_kind"] as? StrVal)?.core)
     }
@@ -155,7 +156,7 @@ internal class AbcEntityDelegateTest {
     fun `EntityType delegate returns default on unknown stored value`() {
         val sid = storage.addNode()
         val node = TypeNode().also { it.bind(storage, sid, "t") }
-        node["myKind"] = "INVALID_VALUE".strVal
+        storage.atomic { node["myKind"] = "INVALID_VALUE".strVal }
 
         assertEquals(Kind.SOURCE, node.namedKind)
     }
@@ -164,7 +165,7 @@ internal class AbcEntityDelegateTest {
     fun `EntityType delegates of two wrappers hold no per-class state`() {
         val nodes = (0 until 2).map { TypeNode().also { n -> n.bind(storage, storage.addNode(), "t$it") } }
         nodes.forEach {
-            it.kind = Kind.SINK
+            storage.atomic { kindField.set(it, Kind.SINK) }
             assertEquals(Kind.SINK, it.kind)
         }
 
@@ -196,12 +197,12 @@ internal class AbcEntityDelegateTest {
     @Test
     fun `EntityType delegate unknown stored value of a second wrapper resolves like the first`() {
         val nodes = (0 until 2).map { TypeNode().also { n -> n.bind(storage, storage.addNode(), "t$it") } }
-        nodes[0].kind = Kind.SINK
-        nodes[1]["typenode_kind"] = "NO_SUCH_CONSTANT".strVal
+        storage.atomic { kindField.set(nodes[0], Kind.SINK) }
+        storage.atomic { nodes[1]["typenode_kind"] = "NO_SUCH_CONSTANT".strVal }
 
         assertEquals(Kind.SINK, nodes[0].kind)
         assertEquals(Kind.SOURCE, nodes[1].kind)
-        nodes[1].kind = Kind.SINK
+        storage.atomic { kindField.set(nodes[1], Kind.SINK) }
         assertEquals("SINK", (nodes[1]["typenode_kind"] as? StrVal)?.core)
     }
 
@@ -212,7 +213,7 @@ internal class AbcEntityDelegateTest {
             object : AbcNode.Type {
                 override val name = "NullableTest"
             }
-        var optProp: IValue? by EntityProperty<IValue>("opt_prop")
+        val optProp: IValue? by EntityProperty<IValue>("opt_prop")
     }
 
     @Test
@@ -220,10 +221,10 @@ internal class AbcEntityDelegateTest {
         val storage = NativeStorageImpl()
         val node = NullableTestNode()
         node.bind(storage, storage.addNode(), "test-node")
-        node.optProp = StrVal("hello")
+        storage.atomic { node["opt_prop"] = StrVal("hello") }
         assertTrue("opt_prop" in node)
 
-        node.optProp = null
+        storage.atomic { node["opt_prop"] = null }
 
         assertFalse("opt_prop" in node)
         assertNull(node.optProp)

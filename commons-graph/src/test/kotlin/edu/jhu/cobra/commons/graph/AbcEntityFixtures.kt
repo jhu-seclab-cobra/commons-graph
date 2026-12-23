@@ -10,9 +10,9 @@ internal class PropNode : AbcNode() {
         object : AbcNode.Type {
             override val name = "PropNode"
         }
-    var label: StrVal by EntityProperty(default = "default".strVal)
-    var custom: StrVal by EntityProperty("customKey", default = "d".strVal)
-    var opt: StrVal? by EntityProperty()
+    val label: StrVal by EntityProperty(default = "default".strVal)
+    val custom: StrVal by EntityProperty("customKey", default = "d".strVal)
+    val opt: StrVal? by EntityProperty()
 }
 
 internal enum class Kind : IEntity.Type {
@@ -25,6 +25,9 @@ internal class TypeNode : AbcNode() {
         object : AbcNode.Type {
             override val name = "TypeNode"
         }
-    var kind: Kind by EntityType(default = Kind.SOURCE)
-    var namedKind: Kind by EntityType("myKind", default = Kind.SOURCE)
+    val kind: Kind by EntityType(default = Kind.SOURCE)
+    val namedKind: Kind by EntityType("myKind", default = Kind.SOURCE)
 }
+
+internal val namedKind = TypeProperty<TypeNode, Kind>("myKind", Kind.SOURCE)
+internal val kindField = TypeProperty<TypeNode, Kind>("typenode_kind", Kind.SOURCE)

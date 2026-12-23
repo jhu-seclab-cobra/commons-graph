@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.IntVal
@@ -55,7 +56,7 @@ internal class AbcEntityTest {
 
     @Test
     fun `get returns value when property exists`() {
-        testNode["name"] = "alice".strVal
+        storage.atomic { testNode["name"] = "alice".strVal }
 
         val result = testNode["name"]
 
@@ -70,16 +71,16 @@ internal class AbcEntityTest {
 
     @Test
     fun `set stores value`() {
-        testNode["age"] = 30.intVal
+        storage.atomic { testNode["age"] = 30.intVal }
 
         assertEquals(30L, (testNode["age"] as IntVal).core)
     }
 
     @Test
     fun `set null removes property`() {
-        testNode["name"] = "alice".strVal
+        storage.atomic { testNode["name"] = "alice".strVal }
 
-        testNode["name"] = null
+        storage.atomic { testNode["name"] = null }
 
         assertNull(testNode["name"])
         assertFalse("name" in testNode)
@@ -87,7 +88,7 @@ internal class AbcEntityTest {
 
     @Test
     fun `contains returns true when property exists`() {
-        testNode["name"] = "alice".strVal
+        storage.atomic { testNode["name"] = "alice".strVal }
 
         assertTrue("name" in testNode)
     }
@@ -104,8 +105,8 @@ internal class AbcEntityTest {
 
     @Test
     fun `asMap returns all properties as snapshot`() {
-        testNode["a"] = "x".strVal
-        testNode["b"] = 1.intVal
+        storage.atomic { testNode["a"] = "x".strVal }
+        storage.atomic { testNode["b"] = 1.intVal }
 
         val map = testNode.asMap()
 
@@ -116,12 +117,14 @@ internal class AbcEntityTest {
 
     @Test
     fun `update sets multiple properties`() {
-        testNode.update(
-            mapOf(
-                "name" to "alice".strVal,
-                "age" to 25.intVal,
-            ),
-        )
+        storage.atomic {
+            testNode.update(
+                mapOf(
+                    "name" to "alice".strVal,
+                    "age" to 25.intVal,
+                ),
+            )
+        }
 
         assertEquals("alice", (testNode["name"] as StrVal).core)
         assertEquals(25L, (testNode["age"] as IntVal).core)
@@ -129,10 +132,10 @@ internal class AbcEntityTest {
 
     @Test
     fun `update null values remove properties`() {
-        testNode["name"] = "alice".strVal
-        testNode["age"] = 25.intVal
+        storage.atomic { testNode["name"] = "alice".strVal }
+        storage.atomic { testNode["age"] = 25.intVal }
 
-        testNode.update(mapOf("name" to null, "age" to 30.intVal))
+        storage.atomic { testNode.update(mapOf("name" to null, "age" to 30.intVal)) }
 
         assertNull(testNode["name"])
         assertEquals(30L, (testNode["age"] as IntVal).core)
@@ -140,9 +143,9 @@ internal class AbcEntityTest {
 
     @Test
     fun `update with empty map is no-op`() {
-        testNode["name"] = "alice".strVal
+        storage.atomic { testNode["name"] = "alice".strVal }
 
-        testNode.update(emptyMap())
+        storage.atomic { testNode.update(emptyMap()) }
 
         assertEquals(1, testNode.asMap().size)
     }
@@ -167,7 +170,7 @@ internal class AbcEntityTest {
 
     @Test
     fun `getTypeProp returns typed value when type matches`() {
-        testNode["name"] = "alice".strVal
+        storage.atomic { testNode["name"] = "alice".strVal }
 
         val result: StrVal? = testNode.getTypeProp("name")
 
@@ -177,7 +180,7 @@ internal class AbcEntityTest {
 
     @Test
     fun `getTypeProp returns null when type mismatches`() {
-        testNode["age"] = 25.intVal
+        storage.atomic { testNode["age"] = 25.intVal }
 
         val result: StrVal? = testNode.getTypeProp<StrVal>("age")
 
@@ -199,8 +202,8 @@ internal class AbcEntityTest {
     fun `EntityProperty nullable delegate returns null when storage value is null`() {
         val sid = storage.addNode()
         val node = PropNode().also { it.bind(storage, sid, "p") }
-        node.opt = "temp".strVal
-        node["opt"] = null
+        storage.atomic { node["opt"] = "temp".strVal }
+        storage.atomic { node["opt"] = null }
 
         assertNull(node.opt)
     }
@@ -209,14 +212,14 @@ internal class AbcEntityTest {
     fun `EntityType delegate returns default when stored value is non-StrVal type`() {
         val sid = storage.addNode()
         val node = TypeNode().also { it.bind(storage, sid, "t") }
-        node["myKind"] = 42.intVal
+        storage.atomic { node["myKind"] = 42.intVal }
 
         assertEquals(Kind.SOURCE, node.namedKind)
     }
 
     @Test
     fun `getTypeProp returns null when property exists but wrong type`() {
-        testNode["count"] = 100.intVal
+        storage.atomic { testNode["count"] = 100.intVal }
 
         val result: StrVal? = testNode.getTypeProp("count")
 
@@ -227,9 +230,9 @@ internal class AbcEntityTest {
     fun `EntityType delegate set same value is no-op`() {
         val sid = storage.addNode()
         val node = TypeNode().also { it.bind(storage, sid, "t") }
-        node.namedKind = Kind.SINK
+        storage.atomic { namedKind.set(node, Kind.SINK) }
 
-        node.namedKind = Kind.SINK
+        storage.atomic { namedKind.set(node, Kind.SINK) }
 
         assertEquals(Kind.SINK, node.namedKind)
     }

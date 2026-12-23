@@ -6,6 +6,7 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_3
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeConcurStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
@@ -73,7 +74,7 @@ internal class AbcMultipleGraphSharedStorageTest {
     fun `claimNode registers existing storage row`() {
         val original = graphA.addNode(NODE_ID_1)
 
-        val claimed = graphB.claimNode(original)
+        val claimed = graphB.storage.atomic { graphB.claimNode(original) }
 
         assertEquals(NODE_ID_1, claimed.id)
         assertTrue(graphB.containNode(NODE_ID_1))
@@ -82,9 +83,9 @@ internal class AbcMultipleGraphSharedStorageTest {
     @Test
     fun `claimNode already claimed returns existing node`() {
         val original = graphA.addNode(NODE_ID_1)
-        graphB.claimNode(original)
+        graphB.storage.atomic { graphB.claimNode(original) }
 
-        val second = graphB.claimNode(original)
+        val second = graphB.storage.atomic { graphB.claimNode(original) }
 
         assertEquals(NODE_ID_1, second.id)
         assertEquals(1, graphB.nodeIDs.size)
@@ -93,11 +94,13 @@ internal class AbcMultipleGraphSharedStorageTest {
     @Test
     fun `claimNode shares properties with original graph`() {
         val original = graphA.addNode(NODE_ID_1)
-        original["color"] =
-            edu.jhu.cobra.commons.value
-                .StrVal("red")
+        storage.atomic {
+            original["color"] =
+                edu.jhu.cobra.commons.value
+                    .StrVal("red")
+        }
 
-        val claimed = graphB.claimNode(original)
+        val claimed = graphB.storage.atomic { graphB.claimNode(original) }
 
         assertEquals("red", (claimed["color"] as edu.jhu.cobra.commons.value.StrVal).core)
     }
@@ -151,7 +154,7 @@ internal class AbcMultipleGraphSharedStorageTest {
     fun `claimNode marks the claimer next to the adder`() {
         val original = graphA.addNode(NODE_ID_1)
 
-        val claimed = graphB.claimNode(original)
+        val claimed = graphB.storage.atomic { graphB.claimNode(original) }
 
         assertEquals(setOf("GraphA", "GraphB"), ownersOf(claimed.storageId))
     }
@@ -159,10 +162,10 @@ internal class AbcMultipleGraphSharedStorageTest {
     @Test
     fun `claimNode of an owned node leaves the owner set unchanged`() {
         val original = graphA.addNode(NODE_ID_1)
-        graphB.claimNode(original)
+        graphB.storage.atomic { graphB.claimNode(original) }
 
-        graphB.claimNode(original)
-        graphA.claimNode(original)
+        graphB.storage.atomic { graphB.claimNode(original) }
+        graphA.storage.atomic { graphA.claimNode(original) }
 
         assertEquals(setOf("GraphA", "GraphB"), ownersOf(original.storageId))
     }
@@ -170,9 +173,9 @@ internal class AbcMultipleGraphSharedStorageTest {
     @Test
     fun `claimNode of a node whose row was deleted raises EntityNotExistException`() {
         val original = graphA.addNode(NODE_ID_1)
-        graphA.delNode(NODE_ID_1)
+        graphA.storage.atomic { graphA.delNode(NODE_ID_1) }
 
-        assertFailsWith<EntityNotExistException> { graphB.claimNode(original) }
+        assertFailsWith<EntityNotExistException> { graphB.storage.atomic { graphB.claimNode(original) } }
         assertFalse(graphB.containNode(NODE_ID_1))
     }
 
@@ -183,7 +186,7 @@ internal class AbcMultipleGraphSharedStorageTest {
         val original = adder.addNode(NODE_ID_1)
         layered.freeze()
 
-        val claimed = TestMultipleGraph(layered, "GraphB").claimNode(original)
+        val claimed = layered.atomic { TestMultipleGraph(layered, "GraphB").claimNode(original) }
 
         val owners = layered.getNodeProperty(claimed.storageId, AbcMultipleGraph.PROP_OWNERS) as SetVal
         assertEquals(setOf("GraphA", "GraphB"), owners.core.map { (it as StrVal).core }.toSet())
@@ -192,10 +195,10 @@ internal class AbcMultipleGraphSharedStorageTest {
     @Test
     fun `a later claim grows the owner set and keeps every earlier mark`() {
         val original = graphA.addNode(NODE_ID_1)
-        graphB.claimNode(original)
+        graphB.storage.atomic { graphB.claimNode(original) }
         val graphC = TestMultipleGraph(storage, "GraphC")
 
-        graphC.claimNode(original)
+        graphC.storage.atomic { graphC.claimNode(original) }
 
         assertEquals(setOf("GraphA", "GraphB", "GraphC"), ownersOf(original.storageId))
         for (id in listOf("GraphA", "GraphB", "GraphC")) {
@@ -207,8 +210,8 @@ internal class AbcMultipleGraphSharedStorageTest {
     @Test
     fun `the owner set and the node ID stay out of the node property API`() {
         val original = graphA.addNode(NODE_ID_1)
-        original["name"] = "kept".strVal
-        val claimed = graphB.claimNode(original)
+        storage.atomic { original["name"] = "kept".strVal }
+        val claimed = graphB.storage.atomic { graphB.claimNode(original) }
 
         assertEquals(setOf("name"), claimed.asMap().keys)
         assertFalse(claimed.contains(AbcMultipleGraph.PROP_OWNERS))
@@ -223,13 +226,13 @@ internal class AbcMultipleGraphSharedStorageTest {
         val claimer = TestMultipleGraph(layered, "GraphB")
         val original = adder.addNode(NODE_ID_1)
         layered.freeze()
-        claimer.claimNode(original)
+        claimer.storage.atomic { claimer.claimNode(original) }
 
-        layered.clearActiveLayer()
+        layered.atomic { layered.clearActiveLayer() }
 
         assertFalse(claimer.containNode(NODE_ID_1))
         assertEquals(setOf("GraphA"), layeredOwnersOf(layered, original.storageId))
-        claimer.claimNode(original)
+        claimer.storage.atomic { claimer.claimNode(original) }
         assertTrue(claimer.containNode(NODE_ID_1))
         assertEquals(setOf("GraphA", "GraphB"), layeredOwnersOf(layered, original.storageId))
         assertEquals(setOf(NODE_ID_1), TestMultipleGraph(layered, "GraphB").apply { doRebuild() }.nodeIDs)
@@ -242,11 +245,11 @@ internal class AbcMultipleGraphSharedStorageTest {
         layered.freeze()
         val claimerB = TestMultipleGraph(layered, "GraphB")
         val claimerC = TestMultipleGraph(layered, "GraphC")
-        claimerB.claimNode(original)
-        claimerC.claimNode(original)
+        claimerB.storage.atomic { claimerB.claimNode(original) }
+        claimerC.storage.atomic { claimerC.claimNode(original) }
         assertEquals(setOf("GraphA", "GraphB", "GraphC"), layeredOwnersOf(layered, original.storageId))
 
-        layered.clearActiveLayer()
+        layered.atomic { layered.clearActiveLayer() }
 
         assertFalse(claimerB.containNode(NODE_ID_1))
         assertFalse(claimerC.containNode(NODE_ID_1))
@@ -259,9 +262,9 @@ internal class AbcMultipleGraphSharedStorageTest {
         val owner = TestMultipleGraph(layered, "GraphA")
         val node = owner.addNode(NODE_ID_1)
         layered.freeze()
-        node["color"] = "red".strVal
+        layered.atomic { node["color"] = "red".strVal }
 
-        layered.clearActiveLayer()
+        layered.atomic { layered.clearActiveLayer() }
 
         assertTrue(owner.containNode(NODE_ID_1))
         assertEquals(setOf("GraphA"), layeredOwnersOf(layered, node.storageId))
@@ -273,12 +276,12 @@ internal class AbcMultipleGraphSharedStorageTest {
         val layered = LayeredStorageImpl()
         val original = TestMultipleGraph(layered, "GraphA").addNode(NODE_ID_1)
         val claimer = TestMultipleGraph(layered, "GraphB")
-        claimer.claimNode(original)
+        claimer.storage.atomic { claimer.claimNode(original) }
         layered.freeze()
-        original["color"] = "red".strVal
-        TestMultipleGraph(layered, "GraphC").claimNode(original)
+        layered.atomic { original["color"] = "red".strVal }
+        layered.atomic { TestMultipleGraph(layered, "GraphC").claimNode(original) }
 
-        layered.clearActiveLayer()
+        layered.atomic { layered.clearActiveLayer() }
 
         assertTrue(claimer.containNode(NODE_ID_1))
         assertEquals(setOf("GraphA", "GraphB"), layeredOwnersOf(layered, original.storageId))
@@ -331,8 +334,8 @@ internal class AbcMultipleGraphSharedStorageTest {
                     workers.submit {
                         start.await()
                         for (node in originals) {
-                            head.claimNode(node)
-                            tail.claimNode(node)
+                            head.storage.atomic { head.claimNode(node) }
+                            tail.storage.atomic { tail.claimNode(node) }
                         }
                     }
                 }
@@ -348,7 +351,7 @@ internal class AbcMultipleGraphSharedStorageTest {
         val concur = NativeConcurStorageImpl()
         val original = TestMultipleGraph(concur, "GraphA").addNode(NODE_ID_1)
 
-        TestMultipleGraph(concur, "GraphB").claimNode(original)
+        concur.atomic { TestMultipleGraph(concur, "GraphB").claimNode(original) }
 
         assertEquals(setOf("GraphA", "GraphB"), concurrentOwnersOf(concur, original.storageId))
         assertEquals(setOf(NODE_ID_1), TestMultipleGraph(concur, "GraphA").apply { doRebuild() }.nodeIDs)
@@ -384,7 +387,7 @@ internal class AbcMultipleGraphSharedStorageTest {
     @Test
     fun `rebuild restores a claimed node in both owners`() {
         val original = graphA.addNode(NODE_ID_1)
-        graphB.claimNode(original)
+        graphB.storage.atomic { graphB.claimNode(original) }
 
         val freshA = TestMultipleGraph(storage, "GraphA").apply { doRebuild() }
         val freshB = TestMultipleGraph(storage, "GraphB").apply { doRebuild() }
@@ -410,7 +413,7 @@ internal class AbcMultipleGraphSharedStorageTest {
     fun `rebuild clears stale node entries`() {
         graphA.addNode(NODE_ID_1)
         graphA.addNode(NODE_ID_2)
-        graphA.delNode(NODE_ID_2)
+        graphA.storage.atomic { graphA.delNode(NODE_ID_2) }
 
         val fresh = TestMultipleGraph(storage, "GraphA")
         fresh.doRebuild()
@@ -429,7 +432,7 @@ internal class AbcMultipleGraphSharedStorageTest {
         val n2 = graphA.addNode(NODE_ID_2)
         graphA.addEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
 
-        graphB.claimNode(n1)
+        graphB.storage.atomic { graphB.claimNode(n1) }
 
         assertEquals(0, graphB.getAllEdges().count())
     }
@@ -440,7 +443,7 @@ internal class AbcMultipleGraphSharedStorageTest {
         graphA.addNode(NODE_ID_2)
         graphA.addEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
 
-        graphB.claimNode(n1)
+        graphB.storage.atomic { graphB.claimNode(n1) }
 
         assertEquals(0, graphB.getOutgoingEdges(NODE_ID_1).count())
     }
@@ -451,7 +454,7 @@ internal class AbcMultipleGraphSharedStorageTest {
         val n2 = graphA.addNode(NODE_ID_2)
         graphA.addEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
 
-        graphB.claimNode(n2)
+        graphB.storage.atomic { graphB.claimNode(n2) }
 
         assertEquals(0, graphB.getIncomingEdges(NODE_ID_2).count())
     }
@@ -464,8 +467,8 @@ internal class AbcMultipleGraphSharedStorageTest {
         graphA.addEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
         graphA.addEdge(NODE_ID_1, NODE_ID_3, EDGE_TAG_2)
 
-        graphB.claimNode(n1)
-        graphB.claimNode(graphA.getNode(NODE_ID_2)!!)
+        graphB.storage.atomic { graphB.claimNode(n1) }
+        graphB.storage.atomic { graphB.claimNode(graphA.getNode(NODE_ID_2)!!) }
 
         val children = graphB.getChildren(NODE_ID_1).map { it.id }.toSet()
         assertEquals(setOf(NODE_ID_2), children)
@@ -479,8 +482,8 @@ internal class AbcMultipleGraphSharedStorageTest {
         graphA.addEdge(NODE_ID_1, NODE_ID_3, EDGE_TAG_1)
         graphA.addEdge(NODE_ID_2, NODE_ID_3, EDGE_TAG_2)
 
-        graphB.claimNode(n3)
-        graphB.claimNode(graphA.getNode(NODE_ID_1)!!)
+        graphB.storage.atomic { graphB.claimNode(n3) }
+        graphB.storage.atomic { graphB.claimNode(graphA.getNode(NODE_ID_1)!!) }
 
         val parents = graphB.getParents(NODE_ID_3).map { it.id }.toSet()
         assertEquals(setOf(NODE_ID_1), parents)

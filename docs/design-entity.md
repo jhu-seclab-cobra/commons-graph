@@ -8,7 +8,7 @@
 - **Exceptions**: `EntityNotExistException` raised by storage layer on missing entity
 - **Dependency roles**: Data holders: `InternalID` (typealias for `Int`), `NodeID` (typealias for `String`). Orchestrator: `AbcNode` / `AbcEdge` (bridge identity to storage-backed property access). Helpers: `AbcEntity` (property delegate utilities).
 
-The bound [Storage](design-storage.md#istorage) owns Entity properties. Each Entity reads and writes them through `IStorage`.
+The bound [Storage](design-storage.md#istorage) owns Entity properties. Reads need no context. Both property writes require a [live write context](design-graph.md#graphwrite) even through an interface, a callback or a property accessor.
 
 See `model.md` for entity identity rules, edge identity semantics, and existence conditions.
 
@@ -50,10 +50,10 @@ sealed interface IEntity {
     val id: String
     val type: Type
     operator fun get(name: String): IValue?
-    operator fun set(name: String, value: IValue?)
+    context(scope: GraphWrite<*>) operator fun set(name: String, value: IValue?)
     operator fun contains(name: String): Boolean
     fun asMap(): Map<String, IValue>
-    fun update(props: Map<String, IValue?>)
+    context(scope: GraphWrite<*>) fun update(props: Map<String, IValue?>)
 }
 ```
 
@@ -71,7 +71,7 @@ sealed interface IEntity {
 
 **Responsibility:** Sealed base class providing property delegate utilities (`EntityProperty`, `EntityType`) and a typed accessor `getTypeProp<T>(name)`.
 
-Delegates call `get`/`set` internally, so all reads/writes go through storage.
+Both overloads of `EntityProperty` and the enum delegate `EntityType` return `ReadOnlyProperty`. They use `get` and retain the declared default or nullable result. Use [TypeProperty](design-edge-type-property.md#typeproperty) for a shared enum reader and writer.
 
 ---
 
@@ -116,7 +116,8 @@ abstract class AbcEdge : AbcEntity() {
     // Inherits val type: IEntity.Type
     open val labels: Set<Label>                // default: storedLabels
     open val indexedLabels: Set<Label>         // default: storedLabels
-    var storedLabels: Set<Label>               // setter internal
+    val storedLabels: Set<Label>
+    context(scope: GraphWrite<*>) internal fun recordStoredLabels(values: Set<Label>)
     internal fun isStored(): Boolean
 }
 ```
@@ -124,7 +125,7 @@ abstract class AbcEdge : AbcEntity() {
 - `storageId` -- the storage-internal `Int` ID, injected via `bind()`
 - `srcNid` / `dstNid` -- source and destination `NodeID`s, injected at bind time
 - `eTag` -- the edge tag, injected at bind time
-- `storedLabels` -- the set of `Label` values, backed by a `ListVal` storage property named `"labels"`; the setter is `internal` so assignments go through `PosetTrait` (see `design-label.md`)
+- `storedLabels` -- the set of `Label` values, backed by a `ListVal` storage property named `"labels"`; the internal write is coordinated by `PosetTrait` (see `design-label.md`)
 - `labels` -- the visibility labels; `storedLabels` unless the edge type overrides it with labels its graph implies (see `design-label.md`)
 - `indexedLabels` -- the labels the graph's label index lists the edge under and checks a carrier by; `storedLabels` unless the edge type overrides it with labels its storage keeps beyond the stored ones (see `design-label.md`)
 - `isStored()` -- whether the bound storage still contains `storageId`
@@ -143,6 +144,7 @@ abstract class AbcEdge : AbcEntity() {
 ## Caller Examples
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph
 import edu.jhu.cobra.commons.graph.AbcNode
@@ -152,7 +154,7 @@ import edu.jhu.cobra.commons.value.StrVal
 class NamedNode : AbcNode() {
     enum class Kind : AbcNode.Type { DEFAULT }
     override val type = Kind.DEFAULT
-    var name: StrVal by EntityProperty(default = StrVal())
+    val name: StrVal by EntityProperty(default = StrVal())
 }
 class NamedEdge : AbcEdge() {
     enum class Kind : AbcEdge.Type { DEFAULT }
@@ -166,6 +168,6 @@ class NamedGraph : AbcMultipleGraph<NamedNode, NamedEdge>() {
 }
 val graph = NamedGraph()
 val node = graph.addNode("a")
-node.name = StrVal("alice")
+graph.storage.atomic { node["name"] = StrVal("alice") }
 check(node.name.core == "alice")
 ```

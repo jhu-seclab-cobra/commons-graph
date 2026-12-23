@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -60,7 +61,7 @@ internal class BufferRunsTest {
         assertFailsWith<IllegalStateException> {
             scope.nested(thrower) {
                 named = view.addNode()
-                scope.nested(inner) { view.setNodeProperties(named, mapOf("p" to IntVal(1L))) }
+                scope.nested(inner) { view.atomic { view.setNodeProperties(named, mapOf("p" to IntVal(1L))) } }
                 view.addNode()
                 error("callee failed")
             }

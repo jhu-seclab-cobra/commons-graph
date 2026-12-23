@@ -15,6 +15,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.refs
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.IntVal
@@ -58,7 +59,7 @@ internal class RequiredContentTest {
                 val p = view.openBuffer(codec)
                 view.addNode(mapOf("name" to StrVal("y")))
                 val effectChild = if (nested) view.openBuffer() else null
-                view.setEdgeProperties(edge, mapOf("p" to StrVal("v1")))
+                view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) }
                 effectChild?.commit()
                 if (publish) p.hold()
                 val scope = Refusal(listOfNotNull(a, child, p, effectChild), open = if (publish) null else p)
@@ -99,7 +100,7 @@ internal class RequiredContentTest {
                 val p = view.openBuffer(codec)
                 view.addNode(mapOf("name" to StrVal("y")))
                 val child = if (nested) view.openBuffer() else null
-                view.setNodeProperties(required, mapOf("p" to StrVal("v1")))
+                view.atomic { view.setNodeProperties(required, mapOf("p" to StrVal("v1"))) }
                 child?.commit()
                 if (publish) p.hold()
                 val scope = Refusal(listOfNotNull(a, p, child), open = if (publish) null else p)
@@ -124,7 +125,7 @@ internal class RequiredContentTest {
         })
         val p = view.openBuffer(codec)
         view.addNode(mapOf("name" to StrVal("y")))
-        view.setEdgeProperties(edge, mapOf("p" to StrVal("v1")))
+        view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) }
         p.hold()
         val outside = view.openBuffer(codec)
         view.addNode(mapOf("ref" to refs(source)))
@@ -152,7 +153,7 @@ internal class RequiredContentTest {
         val edge = view.addEdge(source, target, "fixed", mapOf("p" to StrVal("v0")))
         val p = view.openBuffer(ReferenceEnumerationFixture())
         view.addNode(mapOf("name" to StrVal("y")))
-        view.setEdgeProperties(edge, mapOf("p" to StrVal("v1")))
+        view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) }
         p.hold()
         val outside = view.openBuffer()
         view.addEdge(source, anchor, "semantic", emptyMap())
@@ -181,7 +182,7 @@ internal class RequiredContentTest {
         val root = view.addNode(emptyMap())
         val leaf = view.addNode(emptyMap())
         child.commit()
-        view.setNodeProperties(root, mapOf("bref" to refs(leaf)))
+        view.atomic { view.setNodeProperties(root, mapOf("bref" to refs(leaf))) }
         assertEquals(listOf(leaf), writer.inProperty("bref", refs(leaf)))
         assertEquals(emptyList(), allocator.inProperty("bref", refs(leaf)))
         assertEquals(emptyList(), view.retire(listOf(child), listOf(root)))
@@ -200,7 +201,7 @@ internal class RequiredContentTest {
         val leaf = view.addNode(emptyMap())
         val edge = view.addEdge(root, root, "fixed", emptyMap())
         child.commit()
-        view.setEdgeProperties(edge, mapOf("bref" to refs(leaf)))
+        view.atomic { view.setEdgeProperties(edge, mapOf("bref" to refs(leaf))) }
 
         assertEquals(emptyList(), view.retire(listOf(child), listOf(root)))
 
@@ -218,7 +219,7 @@ internal class RequiredContentTest {
         val leaf = view.addNode(emptyMap())
         val root = view.addNode(mapOf("aref" to refs(leaf)))
         child.commit()
-        view.setNodeProperties(root, mapOf("aref" to refs(leaf)))
+        view.atomic { view.setNodeProperties(root, mapOf("aref" to refs(leaf))) }
 
         assertEquals(emptyList(), view.retire(listOf(child), listOf(root)))
 
@@ -239,7 +240,7 @@ internal class RequiredContentTest {
         val child = view.openBuffer(ReferenceEnumerationFixture(propertyNames = setOf("aref")))
         val root = view.addNode(emptyMap())
         child.commit()
-        view.setNodeProperties(root, mapOf("bref" to refs(leaf)))
+        view.atomic { view.setNodeProperties(root, mapOf("bref" to refs(leaf))) }
         parent.hold()
         val notices = mutableListOf<RevertNotice>()
         view.addRevertListener { notices += it }
@@ -266,8 +267,8 @@ internal class RequiredContentTest {
             val childCodec = ReferenceEnumerationFixture(propertyNames = setOf("payload"), metaNames = setOf("payload"))
             val child = view.openBuffer(childCodec)
             when (kind) {
-                "node" -> view.setNodeProperties(stored, mapOf("payload" to refs(x)))
-                "edge" -> view.setEdgeProperties(edge, mapOf("payload" to refs(x)))
+                "node" -> view.atomic { view.setNodeProperties(stored, mapOf("payload" to refs(x))) }
+                "edge" -> view.atomic { view.setEdgeProperties(edge, mapOf("payload" to refs(x))) }
                 else -> view.setMeta("payload", refs(x))
             }
             child.commit()
@@ -295,8 +296,8 @@ internal class RequiredContentTest {
 
         fun write(value: IValue?) {
             when (kind) {
-                "node" -> view.setNodeProperties(stored, mapOf("payload" to value))
-                "edge" -> view.setEdgeProperties(edge, mapOf("payload" to value))
+                "node" -> view.atomic { view.setNodeProperties(stored, mapOf("payload" to value)) }
+                "edge" -> view.atomic { view.setEdgeProperties(edge, mapOf("payload" to value)) }
                 "meta" -> view.setMeta("payload", value)
                 else -> error("Unknown stored payload kind: $kind")
             }

@@ -2,7 +2,6 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.criticalSection
-import kotlin.reflect.KMutableProperty1
 
 /**
  * Checks that [node] carries the type [expected], as [typeNameOf] reads it. One read, no write.
@@ -29,6 +28,7 @@ public fun requireNodeType(
  * @throws IllegalArgumentException if an end carries another type; whatever [validate] throws.
  * @throws EntityNotExistException if an end is not a Node of this Graph and the types matched.
  */
+context(scope: GraphWrite<*>)
 public fun <N : AbcNode, E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<N, E>.addTypedEdge(
     from: AbcNode,
     to: AbcNode,
@@ -36,6 +36,7 @@ public fun <N : AbcNode, E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<N, E>.a
     validate: () -> Unit = {},
     record: (E) -> Unit = {},
 ): E {
+    scope.checkWrite()
     requireNodeType(from, kind.fromType, kind.nodeTypeName)
     requireNodeType(to, kind.toType, kind.nodeTypeName)
     validate()
@@ -55,15 +56,18 @@ public fun <N : AbcNode, E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<N, E>.a
  *
  * @return whether [property] changed.
  */
-public fun <X : IEntity, C> raiseProperty(
+context(scope: GraphWrite<*>)
+public fun <X : IEntity, C : IEntity.Type> raiseProperty(
     entity: X,
-    property: KMutableProperty1<X, C>,
+    property: TypeProperty<X, C>,
     value: C,
     order: Comparator<in C>,
 ): Boolean {
-    if (order.compare(property.get(entity), value) >= 0) return false
+    scope.checkWrite()
+    val previous = property.get(entity)
+    if (order.compare(previous, value) >= 0) return false
     property.set(entity, value)
-    return true
+    return previous != value
 }
 
 /**
@@ -78,7 +82,7 @@ public fun <N : AbcNode, E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<N, E>.g
     ofType: IEntity.Type,
     nodeTypeName: (AbcNode) -> String?,
     edgeType: T,
-    edgeTypeProperty: KMutableProperty1<E, T>,
+    edgeTypeProperty: TypeProperty<E, T>,
 ): Sequence<N> {
     requireNodeType(of, ofType, nodeTypeName)
     return getChildren(of.id) { edgeTypeProperty.get(it) == edgeType }
@@ -120,7 +124,7 @@ public fun <N : AbcNode, E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<N, E>.g
     ofType: IEntity.Type,
     nodeTypeName: (AbcNode) -> String?,
     edgeType: T,
-    edgeTypeProperty: KMutableProperty1<E, T>,
+    edgeTypeProperty: TypeProperty<E, T>,
     label: Label,
     select: (NodeID, Label) -> Iterable<E>,
 ): Sequence<N> {

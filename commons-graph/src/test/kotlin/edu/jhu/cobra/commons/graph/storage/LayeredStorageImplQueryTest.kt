@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
@@ -43,7 +44,7 @@ internal class LayeredStorageImplQueryTest {
     fun `node property overlay returns active value over frozen`() {
         val node = storage.addNode(mapOf("key" to "frozen".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("key" to "active".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("key" to "active".strVal)) }
         assertEquals("active", (storage.getNodeProperty(node, "key") as StrVal).core)
     }
 
@@ -60,7 +61,7 @@ internal class LayeredStorageImplQueryTest {
         val n2 = storage.addNode()
         val edge = storage.addEdge(n1, n2, "rel", mapOf("x" to "frozen".strVal))
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("x" to "active".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("x" to "active".strVal)) }
         assertEquals("active", (storage.getEdgeProperty(edge, "x") as StrVal).core)
     }
 
@@ -77,7 +78,7 @@ internal class LayeredStorageImplQueryTest {
     fun `getNodeProperties merges keys from both layers`() {
         val node = storage.addNode(mapOf("a" to "frozen_a".strVal, "b" to "frozen_b".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("a" to "active_a".strVal, "c" to "active_c".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("a" to "active_a".strVal, "c" to "active_c".strVal)) }
         val props = storage.getNodeProperties(node)
         assertEquals(3, props.size)
         assertEquals("active_a", (props["a"] as StrVal).core)
@@ -91,7 +92,7 @@ internal class LayeredStorageImplQueryTest {
         val n2 = storage.addNode()
         val edge = storage.addEdge(n1, n2, "rel", mapOf("x" to "frozen".strVal, "y" to "frozen_y".strVal))
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("x" to "active".strVal, "z" to "active_z".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("x" to "active".strVal, "z" to "active_z".strVal)) }
         val props = storage.getEdgeProperties(edge)
         assertEquals(3, props.size)
         assertEquals("active", (props["x"] as StrVal).core)

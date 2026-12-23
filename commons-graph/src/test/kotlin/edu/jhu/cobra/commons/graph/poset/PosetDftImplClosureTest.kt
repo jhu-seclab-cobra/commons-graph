@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import kotlin.random.Random
 import kotlin.test.BeforeTest
@@ -144,7 +145,7 @@ internal class PosetDftImplClosureTest {
                 insertedAtFreeze = inserted.toSet()
             }
             if (step == 140) {
-                storage.layered.clearActiveLayer()
+                storage.layered.atomic { storage.layered.clearActiveLayer() }
                 // The revert restores the hierarchy of step 80, so only its parent labels have children.
                 usedAsParent = HashSet(usedAtFreeze)
                 assertSameOrder(labels)

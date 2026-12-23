@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -52,12 +53,12 @@ internal class Neo4jStorageImplGuardTest {
 
     @Test
     fun `deleteNode nonexistent throws EntityNotExistException`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(-1) } }
     }
 
     @Test
     fun `deleteEdge nonexistent throws EntityNotExistException`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteEdge(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteEdge(-1) } }
     }
 
     @Test

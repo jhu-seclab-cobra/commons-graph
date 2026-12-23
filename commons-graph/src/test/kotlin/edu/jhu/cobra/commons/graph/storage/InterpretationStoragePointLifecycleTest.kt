@@ -9,6 +9,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.BeforeTest
@@ -34,7 +35,7 @@ internal class InterpretationStoragePointLifecycleTest {
     @Test
     fun hold_pointIndexTracksProjectionRetirementAndPublication() {
         val change = view.openBuffer(references)
-        view.setEdgeProperties(link, mapOf("p" to StrVal("changed")))
+        view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("changed"))) }
         assertEquals(StrVal("changed"), view.getEdgeProperty(link, "p"))
         change.hold()
         assertEquals(StrVal("base"), view.getEdgeProperty(link, "p"))
@@ -77,7 +78,7 @@ internal class InterpretationStoragePointLifecycleTest {
                 if (index == 0) {
                     root = storage.addNode(named("kept"))
                 } else {
-                    storage.setNodeProperties(root, mapOf("name" to StrVal("updated")))
+                    storage.atomic { storage.setNodeProperties(root, mapOf("name" to StrVal("updated"))) }
                 }
                 child.commit()
                 selected += child

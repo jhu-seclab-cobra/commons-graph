@@ -17,6 +17,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.BeforeTest
@@ -64,7 +65,7 @@ internal class InterpretationStorageTest {
         val announced = mutableListOf<Set<Int>>()
         view.addRevertListener { notice -> announced += notice.removed.nodes }
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(listOf(setOf(id)) to false, announced to view.containsNode(id))
     }
@@ -74,7 +75,7 @@ internal class InterpretationStorageTest {
         val stored = view.addNode(properties)
         view.openBuffer()
 
-        assertFailsWith<IllegalStateException> { view.deleteNode(stored) }
+        assertFailsWith<IllegalStateException> { view.atomic { view.deleteNode(stored) } }
     }
 
     @Test
@@ -99,7 +100,7 @@ internal class InterpretationStorageTest {
             }
         val pointView = InterpretationStorage(counted, ::graphWriteMerge)
         pointView.openBuffer()
-        pointView.setEdgeProperties(id, mapOf("other" to StrVal("change")))
+        pointView.atomic { pointView.setEdgeProperties(id, mapOf("other" to StrVal("change"))) }
 
         val selected = pointView.getEdgeProperty(id, "kind")
 
@@ -154,7 +155,7 @@ internal class InterpretationStorageTest {
             val outer = pointView.openBuffer()
             repeat(width) { index ->
                 val child = pointView.openBuffer()
-                pointView.setEdgeProperties(id, mapOf("other-$index" to StrVal("changed")))
+                pointView.atomic { pointView.setEdgeProperties(id, mapOf("other-$index" to StrVal("changed"))) }
                 child.commit()
             }
             rowReads = 0
@@ -162,7 +163,7 @@ internal class InterpretationStorageTest {
             presenceReads = 0
 
             assertEquals(StrVal("old"), pointView.getEdgeProperty(id, "kind"))
-            pointView.setEdgeProperties(id, mapOf("kind" to StrVal("new")))
+            pointView.atomic { pointView.setEdgeProperties(id, mapOf("kind" to StrVal("new"))) }
             assertEquals(StrVal("new"), pointView.getEdgeProperty(id, "kind"))
             costs += Triple(rowReads, pointReads, presenceReads)
             outer.discard()
@@ -177,7 +178,7 @@ internal class InterpretationStorageTest {
         base.freeze()
         val outer = view.openBuffer()
         val child = view.openBuffer()
-        view.setEdgeProperties(id, mapOf("kind" to null, "other" to StrVal("added")))
+        view.atomic { view.setEdgeProperties(id, mapOf("kind" to null, "other" to StrVal("added"))) }
         assertEquals(null, view.getEdgeProperty(id, "kind"))
         assertEquals(mapOf("other" to StrVal("added")), view.getEdgeProperties(id))
         child.commit()
@@ -185,8 +186,8 @@ internal class InterpretationStorageTest {
         child.discard()
         assertEquals(StrVal("old"), view.getEdgeProperty(id, "kind"))
 
-        view.setEdgeProperties(id, mapOf("kind" to StrVal("new")))
-        view.deleteEdge(id)
+        view.atomic { view.setEdgeProperties(id, mapOf("kind" to StrVal("new"))) }
+        view.atomic { view.deleteEdge(id) }
         assertFailsWith<EntityNotExistException> { view.getEdgeProperty(id, "kind") }
         outer.discard()
         assertEquals(StrVal("old"), view.getEdgeProperty(id, "kind"))

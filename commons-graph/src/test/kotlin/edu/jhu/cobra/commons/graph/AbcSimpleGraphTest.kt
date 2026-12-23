@@ -4,6 +4,7 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_3
 import edu.jhu.cobra.commons.graph.GraphFixtures.createTestSimpleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import kotlin.test.BeforeTest
@@ -103,7 +104,7 @@ internal class AbcSimpleGraphTest {
         graph.addNode(NODE_ID_1)
         graph.addNode(NODE_ID_2)
         graph.addEdge(NODE_ID_1, NODE_ID_2, "old")
-        graph.delEdge(NODE_ID_1, NODE_ID_2, "old")
+        graph.storage.atomic { graph.delEdge(NODE_ID_1, NODE_ID_2, "old") }
 
         val edge = graph.addEdge(NODE_ID_1, NODE_ID_2, "new")
 
@@ -121,7 +122,7 @@ internal class AbcSimpleGraphTest {
         graph.addNode(NODE_ID_2)
         val label = Label("v1")
 
-        val edge = graph.addEdge(NODE_ID_1, NODE_ID_2, "rel", label)
+        val edge = graph.storage.atomic { graph.addEdge(NODE_ID_1, NODE_ID_2, "rel", label) }
 
         assertNotNull(edge)
         assertTrue(label in edge.labels)
@@ -133,9 +134,9 @@ internal class AbcSimpleGraphTest {
         graph.addNode(NODE_ID_2)
         val label1 = Label("v1")
         val label2 = Label("v2")
-        graph.addEdge(NODE_ID_1, NODE_ID_2, "rel", label1)
+        graph.storage.atomic { graph.addEdge(NODE_ID_1, NODE_ID_2, "rel", label1) }
 
-        val edge = graph.addEdge(NODE_ID_1, NODE_ID_2, "rel", label2)
+        val edge = graph.storage.atomic { graph.addEdge(NODE_ID_1, NODE_ID_2, "rel", label2) }
 
         assertTrue(label1 in edge.labels)
         assertTrue(label2 in edge.labels)
@@ -145,10 +146,10 @@ internal class AbcSimpleGraphTest {
     fun `addEdge with label different tag throws EntityAlreadyExistException`() {
         graph.addNode(NODE_ID_1)
         graph.addNode(NODE_ID_2)
-        graph.addEdge(NODE_ID_1, NODE_ID_2, "typeA", Label("v1"))
+        graph.storage.atomic { graph.addEdge(NODE_ID_1, NODE_ID_2, "typeA", Label("v1")) }
 
         assertFailsWith<EntityAlreadyExistException> {
-            graph.addEdge(NODE_ID_1, NODE_ID_2, "typeB", Label("v2"))
+            graph.storage.atomic { graph.addEdge(NODE_ID_1, NODE_ID_2, "typeB", Label("v2")) }
         }
     }
 

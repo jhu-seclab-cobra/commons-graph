@@ -84,10 +84,12 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
         return storage.getNodeProperty(storageId, name)
     }
 
+    context(scope: GraphWrite<*>)
     override fun set(
         name: String,
         value: IValue?,
     ) {
+        scope.checkWrite()
         require(name !in RESERVED_NODE_PROPS) { "Cannot set reserved property: $name" }
         storage.setNodeProperties(storageId, mapOf(name to value))
     }
@@ -99,7 +101,9 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
 
     override fun asMap(): Map<String, IValue> = storage.getNodeProperties(storageId) - RESERVED_NODE_PROPS
 
+    context(scope: GraphWrite<*>)
     override fun update(props: Map<String, IValue?>) {
+        scope.checkWrite()
         val reserved = props.keys.intersect(RESERVED_NODE_PROPS)
         require(reserved.isEmpty()) { "Cannot set reserved property: ${reserved.joinToString()}" }
         storage.setNodeProperties(storageId, props)

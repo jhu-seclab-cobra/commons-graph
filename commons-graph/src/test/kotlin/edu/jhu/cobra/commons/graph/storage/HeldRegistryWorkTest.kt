@@ -6,6 +6,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.refs
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
@@ -60,11 +61,11 @@ internal class HeldRegistryWorkTest {
             val codec = ReferenceEnumerationFixture()
             heldBuffers(view, codec, count) { mapOf(ReferenceEnumerationFixture.REFERENCE to refs(first, second)) }
             val buffer = view.openBuffer(codec)
-            view.setNodeProperties(first, mapOf("p" to StrVal("v1")))
+            view.atomic { view.setNodeProperties(first, mapOf("p" to StrVal("v1"))) }
             val child = view.openBuffer()
             view.addNode(emptyMap())
             child.commit()
-            view.setNodeProperties(second, mapOf("p" to StrVal("v1")))
+            view.atomic { view.setNodeProperties(second, mapOf("p" to StrVal("v1"))) }
             val before = view.workSnapshot().payloadReferenceDecodes
             buffer.commit()
             assertEquals(0L, view.workSnapshot().payloadReferenceDecodes - before, "admission decodes with $count held buffers")
@@ -87,7 +88,7 @@ internal class HeldRegistryWorkTest {
             view.addNode(mapOf(ReferenceEnumerationFixture.REFERENCE to refs(source)))
             relying.hold()
             val buffer = view.openBuffer(codec)
-            view.setEdgeProperties(edge, mapOf("p" to StrVal("v1")))
+            view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) }
             assertFailsWith<IllegalStateException> { buffer.commit() }
             assertEquals(StrVal("v0"), base.getEdgeProperty(edge, "p"))
             assertTrue(codec.selections.any { (_, retained) -> source in retained })

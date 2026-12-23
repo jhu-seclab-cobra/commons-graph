@@ -2,7 +2,7 @@
 
 ## Design Overview
 
-- **Classes:** None. One public extension of `AbcEdge` in `edu.jhu.cobra.commons.graph`, `setEdgeType`, in the file `EdgeTypeProperty.kt` beside `TypedEdges.kt`.
+- **Classes:** Public `TypeProperty<X : IEntity, T : IEntity.Type>` and the public `AbcEdge.setEdgeType` extension live in `TypeProperty.kt` and `EdgeTypeProperty.kt` in `edu.jhu.cobra.commons.graph`.
 - **Relationships:** `setEdgeType` writes the property that holds the edge type of an [Edge](glossary/glossary-graph.md#edge), the property that `TypedEdgeKind.edgeTypeProperty` names in [typed edges](design-typed-edges.md). It reads the tag of the Edge and the stored property, and writes through `AbcEdge.set`.
 - **Abstract:** None.
 - **Exceptions:** `IllegalArgumentException` when the value does not name the group of the tag.
@@ -10,11 +10,20 @@
 
 Steps and bounds: [Edge type property](spec-edge-type-property.md).
 
+## Class / Type Specifications
+
+### TypeProperty
+
+A field binds a key and an enum default to one name table for both operations. Construction rejects a non-enum default. Each operation validates its receiver with the supplied check.
+
+- `get(entity)` reads without a context. A missing key returns the default. Non-text and unknown names go to the optional malformed-value function or yield the default.
+- `set(entity, value)` checks the [write context](design-graph.md#graphwrite) first and rejects a constant outside that table with `IllegalArgumentException`. With a grouping function it requires an Edge and delegates to `setEdgeType`. Otherwise it writes the name unless the stored text already matches.
+
 ## Function Specifications
 
 ### `setEdgeType(key, value, unset, groupOf)`
 
-- **Visibility:** Public extension of `AbcEdge`.
+- **Visibility:** Public extension of `AbcEdge` requiring `GraphWrite<*>` before either branch.
 - **Responsibility:** Write the edge type property of an Edge so that the stored name always names the group of the Edge tag.
 - **Behavior:** When `value` equals `unset`, remove the property `key`. Otherwise require that `value.name` equals `groupOf(eTag)`, then write `value.name` as a string value unless the property already holds that name.
 - **Input:** `key` the property name; `unset` the value that stands for no type; `groupOf` returns the group name of a tag and is called once per assigned value other than `unset`.
@@ -24,15 +33,10 @@ Steps and bounds: [Edge type property](spec-edge-type-property.md).
 ## Caller Examples
 
 ```kotlin
-import edu.jhu.cobra.commons.graph.AbcEdge
-import edu.jhu.cobra.commons.graph.setEdgeType
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.graph.TypeProperty
 
-// Tags are the link type name, then an optional position after an at sign.
-private fun groupOf(tag: String): String = tag.substringBefore('@')
-
-abstract class MyEdge : AbcEdge() {
-    var link: Link
-        get() = decode(this["link"])
-        set(value) = setEdgeType("link", value, Link.UNDEFINED, ::groupOf)
-}
+val link = TypeProperty<MyEdge, Link>("link", Link.UNDEFINED, groupOf = { it.substringBefore('@') })
+graph.storage.atomic { link.set(edge, Link.CALLS) }
+check(link.get(edge) == Link.CALLS)
 ```

@@ -1,6 +1,7 @@
 /* Backend group defaults: plain and concurrent reads equal full filters through deletion, re-addition and clear. */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -22,11 +23,11 @@ internal class JgraphtTagGroupTest {
         store.addEdge(source, target, "other")
         store.addEdge(source, target, "wanted")
         checkReads(store, source, target)
-        store.deleteEdge(first)
+        store.atomic { store.deleteEdge(first) }
         checkReads(store, source, target)
         store.addEdge(source, target, "wanted")
         checkReads(store, source, target)
-        store.deleteNode(target)
+        store.atomic { store.deleteNode(target) }
         assertEquals(emptySet(), store.getOutgoingEdges(source, "wanted"))
         store.clear()
         assertEquals(null, store.findEdge(source, target, "wanted"))

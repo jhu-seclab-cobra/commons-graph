@@ -16,6 +16,8 @@ fun connect(graph: IGraph<*, *>): String {
 
 ## API
 
+- Import `edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic`. Use `graph.storage.atomic { … }` for claims, deletion, typed insertion and promotion. Reads, `addNode` and three-argument `addEdge` require no context.
+
 ### `IGraph<N : AbcNode, E : AbcEdge>`
 
 - **`val nodeIDs: Set<NodeID>`** -- All node IDs in the graph.
@@ -100,13 +102,13 @@ fun connect(graph: IGraph<*, *>): String {
 
 ### Typed Edges
 
-- **`TypedEdgeKind<E : AbcEdge, T : IEntity.Type>(fromType: IEntity.Type, toType: IEntity.Type, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>, nodeTypeName: (AbcNode) -> String?)`** — Supply endpoint types, an Edge type and the properties used for [typed Edges](../design-typed-edges.md).
+- **`TypedEdgeKind<E : AbcEdge, T : IEntity.Type>(fromType: IEntity.Type, toType: IEntity.Type, edgeType: T, edgeTypeProperty: TypeProperty<E, T>, nodeTypeName: (AbcNode) -> String?)`** — Supply endpoint types, an Edge type and the properties used for [typed Edges](../design-typed-edges.md).
 - **`requireNodeType(node: AbcNode, expected: IEntity.Type, typeNameOf: (AbcNode) -> String?): Unit`** — Raises `IllegalArgumentException` if the type name differs from `expected.name`.
 - **`AbcMultipleGraph<N, E>.addTypedEdge(from: AbcNode, to: AbcNode, kind: TypedEdgeKind<E, T>, validate: () -> Unit = {}, record: (E) -> Unit = {}): E`** — Check both endpoints and validate the payload before adding or reusing the Edge and calling `record`.
-- **`raiseProperty(entity: X, property: KMutableProperty1<X, C>, value: C, order: Comparator<in C>): Boolean`** — Write and return `true` only for a higher value.
-- **`AbcMultipleGraph<N, E>.getTypedChildren(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>): Sequence<N>`** — List children in outgoing Edge order for the requested type.
+- **`raiseProperty(entity: X, property: TypeProperty<X, C>, value: C, order: Comparator<in C>): Boolean`** — Write and return `true` only for a higher value.
+- **`AbcMultipleGraph<N, E>.getTypedChildren(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: TypeProperty<E, T>): Sequence<N>`** — List children in outgoing Edge order for the requested type.
 - **`AbcMultipleGraph<N, E>.getSelectedTargets(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, label: Label, select: (NodeID, Label) -> Iterable<E>): Set<N>`** — Return distinct targets in selection order. A missing target raises `IllegalStateException`.
-- **`AbcMultipleGraph<N, E>.getSelectedSources(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: KMutableProperty1<E, T>, label: Label, select: (NodeID, Label) -> Iterable<E>): Sequence<N>`** — Return sources of incoming Edges of the requested type under the label selection.
+- **`AbcMultipleGraph<N, E>.getSelectedSources(of: AbcNode, ofType: IEntity.Type, nodeTypeName: (AbcNode) -> String?, edgeType: T, edgeTypeProperty: TypeProperty<E, T>, label: Label, select: (NodeID, Label) -> Iterable<E>): Sequence<N>`** — Return sources of incoming Edges of the requested type under the label selection.
 - **`AbcMultipleGraph<N, E>.requireTypedEdge(edge: E, kind: TypedEdgeKind<E, T>): Unit`** — [Check an existing Edge](../design-typed-edge-check.md) without writing. A wrong type or missing endpoint raises `IllegalArgumentException`.
 
 ### Walks and checks
@@ -147,6 +149,6 @@ fun connect(graph: IGraph<*, *>): String {
 - The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
 - `rebuild()` must be called after re-opening a previously populated storage to restore in-memory indexes.
 - `AbcMultipleGraph` queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
-- On a thread-safe storage, individual Graph and Label hierarchy operations are atomic; labeled traversal sequences are lazy and their whole iteration is not. A group of calls is not atomic: wrap `if (!graph.containNode(id)) graph.addNode(id)` and every other check-then-act in `graph.storage.criticalSection { }`.
+- On a thread-safe storage, individual Graph and Label hierarchy operations are atomic; labeled traversal sequences are lazy and their whole iteration is not. A group of calls is not atomic: wrap `if (!graph.containNode(id)) graph.addNode(id)` and every other check-then-act in `graph.storage.atomic { }`.
 - Entities in a snapshot read storage live. On an entity that another thread has deleted, property access raises `EntityNotExistException`.
 - Share a graph across threads only when its storage is thread-safe (`graph.storage.criticalSectionLock != null`); its Label hierarchy Storage must be thread-safe or externally synchronized. Concurrent-use constraints: [Storage Gotchas](storage.md#gotchas).

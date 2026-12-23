@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.intVal
 import java.util.concurrent.CopyOnWriteArrayList
@@ -111,7 +112,9 @@ internal class NativeConcurStorageImplConcurrencyTest {
                 try {
                     repeat(opsPerThread) {
                         val current = storage.getNodeProperties(node)["counter"] as IntVal
-                        storage.setNodeProperties(node, mapOf("counter" to (current.core.toInt() + 1).intVal))
+                        storage.atomic {
+                            storage.setNodeProperties(node, mapOf("counter" to (current.core.toInt() + 1).intVal))
+                        }
                     }
                 } catch (e: Exception) {
                     errors.add(e)

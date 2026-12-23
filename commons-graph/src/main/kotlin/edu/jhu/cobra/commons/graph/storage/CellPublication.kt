@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite
+
 /**
  * Publishes one cell of an indexed family of edge [id], with its membership anchor when the cell is new.
  *
@@ -23,6 +25,7 @@ package edu.jhu.cobra.commons.graph.storage
  * @param onNewCell Runs after the write of an absent cell; null runs nothing.
  */
 @Suppress("LongParameterList") // Each caller rule is its own function; a holder of them would allocate per call.
+context(scope: GraphWrite<*>)
 public fun <T : Any, M> ContentAccess.publishCell(
     id: Int,
     family: IndexedPropertyKey<T>,
@@ -33,6 +36,7 @@ public fun <T : Any, M> ContentAccess.publishCell(
     anchor: ((List<String>) -> List<String>)? = null,
     onNewCell: (() -> Unit)? = null,
 ) {
+    scope.checkWrite()
     val stored = getEdgeContent(id, cell, StorageLayer.ACTIVE)?.get(family)
     val entry = membership(stored)
     val updated = prepare(stored, entry)

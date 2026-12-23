@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.InvalidPropNameException
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -67,7 +68,7 @@ internal class Neo4jStorageImplTest {
     @Test
     fun `deleteNode removes from node mapping cache`() {
         val n = storage.addNode()
-        storage.deleteNode(n)
+        storage.atomic { storage.deleteNode(n) }
         assertFalse(storage.containsNode(n))
         assertEquals(0, storage.nodeIDs.size)
     }
@@ -88,7 +89,7 @@ internal class Neo4jStorageImplTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertFalse(storage.containsEdge(e))
         assertEquals(0, storage.edgeIDs.size)
     }
@@ -102,7 +103,7 @@ internal class Neo4jStorageImplTest {
         val e13 = storage.addEdge(n1, n3, "e13")
         val e23 = storage.addEdge(n2, n3, "e23")
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         assertFalse(storage.containsEdge(e12))
         assertFalse(storage.containsEdge(e13))
@@ -115,7 +116,7 @@ internal class Neo4jStorageImplTest {
     fun `writeTx rolls back on exception`() {
         val n = storage.addNode(mapOf("before" to "original".strVal))
         assertFailsWith<InvalidPropNameException> {
-            storage.setNodeProperties(n, mapOf("__meta_id__" to "hack".strVal))
+            storage.atomic { storage.setNodeProperties(n, mapOf("__meta_id__" to "hack".strVal)) }
         }
         val props = storage.getNodeProperties(n)
         assertEquals("original", (props["before"] as StrVal).core)
@@ -169,7 +170,7 @@ internal class Neo4jStorageImplTest {
     fun `deleteNode removes self loop edge from cache`() {
         val n = storage.addNode()
         val selfEdge = storage.addEdge(n, n, "loop")
-        storage.deleteNode(n)
+        storage.atomic { storage.deleteNode(n) }
         assertFalse(storage.containsEdge(selfEdge))
     }
 

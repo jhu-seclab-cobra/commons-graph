@@ -6,6 +6,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.Test
@@ -24,8 +25,8 @@ internal class TypedContentViewTest {
             val edge = view.addEdge(node, node, "loop", mapOf(key.name to StrVal("base")))
             val original = base.getNodeProperty(node, key.name)
             val buffer = view.openBuffer()
-            view.setNodeProperties(node, mapOf(key.name to StrVal("node")))
-            view.setEdgeProperties(edge, mapOf(key.name to StrVal("edge")))
+            view.atomic { view.setNodeProperties(node, mapOf(key.name to StrVal("node"))) }
+            view.atomic { view.setEdgeProperties(edge, mapOf(key.name to StrVal("edge"))) }
             val before = codec.encodes
             assertEquals(StrVal("node"), view.getNodeProperty(node, key.name))
             assertEquals(StrVal("edge"), view.getEdgeProperty(edge, key.name))
@@ -60,40 +61,46 @@ internal class TypedContentViewTest {
             val content = view.registered
             val node = view.addNode()
             val admitted = PropertyValue.capture(key, "base")
-            content.setNodeContents(node, mapOf(key.name to admitted))
+            view.atomic { content.setNodeContents(node, mapOf(key.name to admitted)) }
             val parent = view.openBuffer()
-            content.setNodeContents(
-                node,
-                mapOf(
-                    key.name to
-                        PropertyValue.capture(
-                            key,
-                            "one",
-                        ),
-                ),
-            )
+            view.atomic {
+                content.setNodeContents(
+                    node,
+                    mapOf(
+                        key.name to
+                            PropertyValue.capture(
+                                key,
+                                "one",
+                            ),
+                    ),
+                )
+            }
             val child = view.openBuffer()
-            content.setNodeContents(
-                node,
-                mapOf(
-                    key.name to
-                        PropertyValue.capture(
-                            key,
-                            "two",
-                        ),
-                ),
-            )
+            view.atomic {
+                content.setNodeContents(
+                    node,
+                    mapOf(
+                        key.name to
+                            PropertyValue.capture(
+                                key,
+                                "two",
+                            ),
+                    ),
+                )
+            }
             child.commit()
-            content.setNodeContents(
-                node,
-                mapOf(
-                    key.name to
-                        PropertyValue.capture(
-                            key,
-                            "three",
-                        ),
-                ),
-            )
+            view.atomic {
+                content.setNodeContents(
+                    node,
+                    mapOf(
+                        key.name to
+                            PropertyValue.capture(
+                                key,
+                                "three",
+                            ),
+                    ),
+                )
+            }
             assertEquals("three", content.getNodeContent(node, key.name)?.get(key))
             assertEquals(0, codec.encodes)
             parent.discard()
@@ -142,7 +149,7 @@ internal class TypedContentViewTest {
             val held = view.openBuffer(references)
             val added = view.addNode()
             val value = PropertyValue.capture(key, "held")
-            content.setNodeContents(added, mapOf(key.name to value))
+            view.atomic { content.setNodeContents(added, mapOf(key.name to value)) }
             held.hold()
             val supplied = view.supplied.nodeContents(added)
             assertSame(value, supplied.value[key.name])

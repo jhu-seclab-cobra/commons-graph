@@ -15,6 +15,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.GraphMergeLaws
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.PropertyChange
 import edu.jhu.cobra.commons.graph.PropertyMergeLaw
 import edu.jhu.cobra.commons.graph.WriterChange
@@ -79,7 +80,9 @@ internal class PublicationRetirementTest {
             val required = view.addEdge(target, source, ReferenceEnumerationFixture.FIXED)
             creator.commit()
             val writer = view.openBuffer()
-            if (delete) view.deleteEdge(edge) else view.setEdgeProperties(edge, mapOf("p" to IntVal(2)))
+            view.atomic {
+                if (delete) view.deleteEdge(edge) else view.setEdgeProperties(edge, mapOf("p" to IntVal(2)))
+            }
             writer.commit()
 
             val retiring = if (together) listOf(creator, writer) else listOf(creator)
@@ -138,12 +141,12 @@ internal class PublicationRetirementTest {
             names["link"] = target
             val clear: () -> Unit = when (kind) {
                 "node" -> {
-                    view.setNodeProperties(source, mapOf("ref" to value))
-                    ({ view.setNodeProperties(source, mapOf("ref" to null)) })
+                    view.atomic { view.setNodeProperties(source, mapOf("ref" to value)) }
+                    ({ view.atomic { view.setNodeProperties(source, mapOf("ref" to null)) } })
                 }
                 "edge" -> {
                     val edge = view.addEdge(source, source, "edge", mapOf("ref" to value))
-                    ({ view.setEdgeProperties(edge, mapOf("ref" to null)) })
+                    ({ view.atomic { view.setEdgeProperties(edge, mapOf("ref" to null)) } })
                 }
                 "metadata" -> {
                     view.setMeta("meta_ref", value)
@@ -151,12 +154,12 @@ internal class PublicationRetirementTest {
                 }
                 else -> {
                     val edge = view.addEdge(source, source, "link")
-                    ({ view.deleteEdge(edge) })
+                    ({ view.atomic { view.deleteEdge(edge) } })
                 }
             }
             child.commit()
             clear()
-            view.deleteNode(target)
+            view.atomic { view.deleteNode(target) }
             view.flushPendingReferences()
             names.clear()
             parent.hold()
@@ -179,13 +182,13 @@ internal class PublicationRetirementTest {
             val view = InterpretationStorage(base) { WriteMerge(laws) }
             val node = base.addNode(mapOf("p" to IntVal(0)))
             val parent = view.openBuffer(ReferenceEnumerationFixture())
-            view.setNodeProperties(node, mapOf("p" to IntVal(1)))
+            view.atomic { view.setNodeProperties(node, mapOf("p" to IntVal(1))) }
             assertEquals(IntVal(1), view.getNodeProperty(node, "p"))
             val child = view.openBuffer()
-            view.setNodeProperties(node, mapOf("p" to IntVal(2)))
+            view.atomic { view.setNodeProperties(node, mapOf("p" to IntVal(2))) }
             assertEquals(IntVal(2), view.getNodeProperty(node, "p"))
             child.commit()
-            view.setNodeProperties(node, mapOf("p" to IntVal(3)))
+            view.atomic { view.setNodeProperties(node, mapOf("p" to IntVal(3))) }
             assertEquals(IntVal(3), view.getNodeProperty(node, "p"))
             parent.hold()
             assertEquals(IntVal(0), view.getNodeProperty(node, "p"))
@@ -262,9 +265,9 @@ internal class PublicationRetirementTest {
             firstReference = view.addNode()
             val lastReference = view.addNode()
             val token = StrVal("token")
-            view.setNodeProperties(root, mapOf("p" to token))
+            view.atomic { view.setNodeProperties(root, mapOf("p" to token)) }
             val child = view.openBuffer(propertyReference { lastReference })
-            view.setNodeProperties(root, mapOf("p" to token))
+            view.atomic { view.setNodeProperties(root, mapOf("p" to token)) }
             child.commit()
             parent.hold()
 
@@ -357,7 +360,7 @@ internal class PublicationRetirementTest {
             val unrelatedTarget = base.addNode()
             val edge = base.addEdge(source, target, "edge")
             val writer = view.openBuffer()
-            view.deleteEdge(edge)
+            view.atomic { view.deleteEdge(edge) }
 
             assertEquals(Supplied(emptySet<Int>(), setOf(writer)), view.supplied.edgesBetween(source, target))
             assertEquals(

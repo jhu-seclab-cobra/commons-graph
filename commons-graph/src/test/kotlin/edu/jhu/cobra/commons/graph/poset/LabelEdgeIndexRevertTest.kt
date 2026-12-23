@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
@@ -37,7 +38,7 @@ internal class LabelEdgeIndexRevertTest {
         LabeledMultiGraph(storage, graphId).apply {
             addNode("source")
             addNode("destination")
-            addEdge("source", "destination", "relation", label)
+            storage.atomic { addEdge("source", "destination", "relation", label) }
         }
 
     // Label query counts around a delete and a revert: before, while deleted, after, and outgoing edges after.
@@ -50,7 +51,7 @@ internal class LabelEdgeIndexRevertTest {
         storage.freeze()
         delete(graph)
         counts += graph.getLabeledEdges(label).count()
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         counts += graph.getLabeledEdges(label).count()
         counts += graph.getOutgoingEdges("source").count()
         return counts
@@ -58,14 +59,18 @@ internal class LabelEdgeIndexRevertTest {
 
     @Test
     fun `deleting the last label then reverting restores the carrier`() {
-        val counts = revertCounts(LayeredStorageImpl()) { it.delEdge("source", "destination", "relation", label) }
+        val counts = revertCounts(LayeredStorageImpl()) {
+            it.storage.atomic { it.delEdge("source", "destination", "relation", label) }
+        }
 
         assertEquals(listOf(1, 0, 1, 1), counts)
     }
 
     @Test
     fun `deleting the edge with three arguments then reverting restores the carrier`() {
-        val counts = revertCounts(LayeredStorageImpl()) { it.delEdge("source", "destination", "relation") }
+        val counts = revertCounts(LayeredStorageImpl()) {
+            it.storage.atomic { it.delEdge("source", "destination", "relation") }
+        }
 
         assertEquals(listOf(1, 0, 1, 1), counts)
     }
@@ -74,9 +79,9 @@ internal class LabelEdgeIndexRevertTest {
     fun `deleting with both endpoints promoted then reverting restores the carrier`() {
         val counts =
             revertCounts(LayeredStorageImpl()) {
-                it.getNode("source")!!["property"] = "active".strVal
-                it.getNode("destination")!!["property"] = "active".strVal
-                it.delEdge("source", "destination", "relation")
+                it.storage.atomic { it.getNode("source")!!["property"] = "active".strVal }
+                it.storage.atomic { it.getNode("destination")!!["property"] = "active".strVal }
+                it.storage.atomic { it.delEdge("source", "destination", "relation") }
             }
 
         assertEquals(listOf(1, 0, 1, 1), counts)
@@ -87,9 +92,9 @@ internal class LabelEdgeIndexRevertTest {
         val storage = LayeredStorageImpl()
         val graph = labeledGraph(storage)
         storage.freeze()
-        graph.delEdge("source", "destination", "relation", label)
+        graph.storage.atomic { graph.delEdge("source", "destination", "relation", label) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(1, graph.getLabeledEdges(label).count())
     }
@@ -98,13 +103,13 @@ internal class LabelEdgeIndexRevertTest {
     fun `reverting a removed label of a surviving edge restores the carrier`() {
         val storage = LayeredStorageImpl()
         val graph = labeledGraph(storage)
-        graph.addEdge("source", "destination", "relation", other)
+        graph.storage.atomic { graph.addEdge("source", "destination", "relation", other) }
         storage.freeze()
         val counts = mutableListOf(graph.getLabeledEdges(label).count())
-        graph.delEdge("source", "destination", "relation", label)
+        graph.storage.atomic { graph.delEdge("source", "destination", "relation", label) }
         counts += graph.getLabeledEdges(label).count()
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         counts += graph.getLabeledEdges(label).count()
 
         assertEquals(listOf(1, 0, 1), counts)
@@ -116,8 +121,8 @@ internal class LabelEdgeIndexRevertTest {
         val graph = labeledGraph(storage)
         storage.freeze()
 
-        storage.clearActiveLayer()
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(1, graph.getLabeledEdges(label).count())
     }
@@ -139,7 +144,7 @@ internal class LabelEdgeIndexRevertTest {
         storage.freeze()
         val graph = labeledGraph(storage)
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(listOf(0, 0), listOf(graph.getLabeledEdges(label).count(), graph.nodeIDs.size))
     }
@@ -150,11 +155,11 @@ internal class LabelEdgeIndexRevertTest {
         val owner = labeledGraph(storage)
         storage.freeze()
         val claimant = LabeledMultiGraph(storage, "claimant")
-        claimant.claimNode(owner.getNode("source")!!)
-        claimant.claimNode(owner.getNode("destination")!!)
+        claimant.storage.atomic { claimant.claimNode(owner.getNode("source")!!) }
+        claimant.storage.atomic { claimant.claimNode(owner.getNode("destination")!!) }
         val counts = mutableListOf(claimant.getLabeledEdges(label).count())
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         counts += claimant.getLabeledEdges(label).count()
         counts += claimant.getAllEdges().count()
         counts += claimant.nodeIDs.size
@@ -169,14 +174,14 @@ internal class LabelEdgeIndexRevertTest {
         val owner = labeledGraph(storage)
         storage.freeze()
         val claimant = LabeledMultiGraph(storage, "claimant")
-        claimant.claimNode(owner.getNode("source")!!)
-        claimant.claimNode(owner.getNode("destination")!!)
+        claimant.storage.atomic { claimant.claimNode(owner.getNode("source")!!) }
+        claimant.storage.atomic { claimant.claimNode(owner.getNode("destination")!!) }
         claimant.getLabeledEdges(label).count()
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         claimant.getLabeledEdges(label).count()
 
-        claimant.claimNode(owner.getNode("source")!!)
-        claimant.claimNode(owner.getNode("destination")!!)
+        claimant.storage.atomic { claimant.claimNode(owner.getNode("source")!!) }
+        claimant.storage.atomic { claimant.claimNode(owner.getNode("destination")!!) }
 
         assertEquals(1, claimant.getLabeledEdges(label).count())
     }
@@ -187,12 +192,13 @@ internal class LabelEdgeIndexRevertTest {
         val graph = LabeledMultiGraph(storage, "labeled")
         graph.addNode("source")
         graph.addNode("destination")
-        graph.addEdge("source", "destination", "relation").storedLabels = setOf(label)
+        val edge = graph.addEdge("source", "destination", "relation")
+        storage.atomic { edge.recordStoredLabels(setOf(label)) }
         storage.freeze()
-        graph.delEdge("source", "destination", "relation")
+        graph.storage.atomic { graph.delEdge("source", "destination", "relation") }
         val counts = mutableListOf(graph.getLabeledEdges(label).count())
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         counts += graph.getLabeledEdges(label).count()
 
         assertEquals(listOf(0, 1), counts)
@@ -204,11 +210,12 @@ internal class LabelEdgeIndexRevertTest {
         val graph = LabeledMultiGraph(storage, "labeled")
         graph.addNode("source")
         graph.addNode("destination")
-        graph.addEdge("source", "destination", "relation").storedLabels = setOf(label)
+        val edge = graph.addEdge("source", "destination", "relation")
+        storage.atomic { edge.recordStoredLabels(setOf(label)) }
         storage.freeze()
-        graph.delEdge("source", "destination", "relation")
+        graph.storage.atomic { graph.delEdge("source", "destination", "relation") }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(1, graph.getLabeledEdges(label).count())
     }

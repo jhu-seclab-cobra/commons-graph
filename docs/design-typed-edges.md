@@ -33,6 +33,8 @@ To validate an existing Edge and its endpoints against a `TypedEdgeKind` without
 - **Lifetime:** The caller creates it once per kind and reuses it for every call.
 - **Threading:** Immutable; `nodeTypeName` is called by the thread of each call.
 
+Both `addTypedEdge` and `raiseProperty` require [GraphWrite](design-graph.md#graphwrite) even on reuse. Pass the same [TypeProperty](design-edge-type-property.md#typeproperty) for a field during insertion and queries. Queries need no context.
+
 ## Function Specifications
 
 ### `requireNodeType(node, expected, typeNameOf)`
@@ -60,7 +62,8 @@ To validate an existing Edge and its endpoints against a `TypedEdgeKind` without
 - **Responsibility:** Keep a stored value that only rises under a caller's order, such as a certainty.
 - **Behavior:** Read the stored value; when `order` ranks it below `value`, write `value`. An equal or higher stored
   value stays.
-- **Output:** Whether the property changed. **Errors:** None of its own. Inside `record` of `addTypedEdge` the read and
+- **Input:** An enum implementing `IEntity.Type` and its order.
+- **Output:** True only when the order allowed the write and the previous value differs. **Errors:** None of its own. Inside `record` of `addTypedEdge` the read and
   the write belong to the critical section of that call.
 
 ### `getTypedChildren(of, ofType, nodeTypeName, edgeType, edgeTypeProperty)`
@@ -94,21 +97,28 @@ No exception type is introduced. A caller that needs another failure type wraps 
 ## Caller Examples
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.graph.TypeProperty
 import edu.jhu.cobra.commons.graph.TypedEdgeKind
 import edu.jhu.cobra.commons.graph.addTypedEdge
 import edu.jhu.cobra.commons.graph.getSelectedSources
 import edu.jhu.cobra.commons.graph.getTypedChildren
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.raiseProperty
+import edu.jhu.cobra.commons.value.strVal
 
 // Nodes carry a Role and Edges carry a Link type and a Level; the graph class declares them.
-val kind = TypedEdgeKind(Role.CALLER, Role.TARGET, Link.CALLS, MyEdge::link) { (it as MyNode).role.name }
-val edge = graph.addTypedEdge(caller, target, kind, validate = { check(payload.isValid()) }) {
-    it["note"] = payload.text().strVal
-    raiseProperty(it, MyEdge::level, Level.HIGH, compareBy { level -> level.ordinal })
+val linkField = TypeProperty<MyEdge, Link>("link", Link.UNDEFINED)
+val kind = TypedEdgeKind(Role.CALLER, Role.TARGET, Link.CALLS, linkField) { (it as MyNode).role.name }
+val levelField = TypeProperty<MyEdge, Level>("level", Level.LOW)
+val edge = graph.storage.atomic {
+    graph.addTypedEdge(caller, target, kind, validate = { check(payload.isValid()) }) {
+        it["note"] = payload.text().strVal
+        raiseProperty(it, levelField, Level.HIGH, compareBy { level -> level.ordinal })
+    }
 }
-val reached = graph.getTypedChildren(caller, Role.CALLER, kind.nodeTypeName, Link.CALLS, MyEdge::link).toList()
+val reached = graph.getTypedChildren(caller, Role.CALLER, kind.nodeTypeName, Link.CALLS, linkField).toList()
 val callers = graph.getSelectedSources(
-    target, Role.TARGET, kind.nodeTypeName, Link.CALLS, MyEdge::link, Label.SUPREMUM,
+    target, Role.TARGET, kind.nodeTypeName, Link.CALLS, linkField, Label.SUPREMUM,
 ) { id, label -> selectOutgoing(id, label) }.toList()
 ```

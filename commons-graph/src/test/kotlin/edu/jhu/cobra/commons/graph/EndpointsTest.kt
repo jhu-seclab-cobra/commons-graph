@@ -4,6 +4,7 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_3
 import edu.jhu.cobra.commons.graph.GraphFixtures.createTestMultipleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -78,7 +79,7 @@ internal class EndpointsTest {
     @Test
     fun `the result is a snapshot`() {
         val endpoints = graph.getEndpoints(NODE_ID_1, EdgeDirection.OUTGOING)
-        graph.delEdge(NODE_ID_1, NODE_ID_3, "a")
+        graph.storage.atomic { graph.delEdge(NODE_ID_1, NODE_ID_3, "a") }
         assertEquals(3, endpoints.count())
     }
 }

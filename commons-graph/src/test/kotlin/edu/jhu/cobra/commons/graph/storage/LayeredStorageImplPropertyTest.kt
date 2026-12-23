@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
@@ -76,18 +77,22 @@ internal class LayeredStorageImplPropertyTest {
 
     @Test
     fun `setNodeProperties throws EntityNotExistException for absent node`() {
-        assertFailsWith<EntityNotExistException> { storage.setNodeProperties(999, mapOf("k" to "v".strVal)) }
+        assertFailsWith<EntityNotExistException> {
+            storage.atomic { storage.setNodeProperties(999, mapOf("k" to "v".strVal)) }
+        }
     }
 
     @Test
     fun `setEdgeProperties throws EntityNotExistException for absent edge`() {
-        assertFailsWith<EntityNotExistException> { storage.setEdgeProperties(999, mapOf("k" to "v".strVal)) }
+        assertFailsWith<EntityNotExistException> {
+            storage.atomic { storage.setEdgeProperties(999, mapOf("k" to "v".strVal)) }
+        }
     }
 
     @Test
     fun `setNodeProperties with null value removes property from active`() {
         val node = storage.addNode(mapOf("a" to "v1".strVal, "b" to "v2".strVal))
-        storage.setNodeProperties(node, mapOf("a" to null))
+        storage.atomic { storage.setNodeProperties(node, mapOf("a" to null)) }
         assertNull(storage.getNodeProperty(node, "a"))
         assertEquals("v2", (storage.getNodeProperty(node, "b") as StrVal).core)
     }
@@ -97,7 +102,7 @@ internal class LayeredStorageImplPropertyTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val edge = storage.addEdge(n1, n2, "rel", mapOf("a" to "v1".strVal, "b" to "v2".strVal))
-        storage.setEdgeProperties(edge, mapOf("a" to null))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("a" to null)) }
         assertNull(storage.getEdgeProperty(edge, "a"))
         assertEquals("v2", (storage.getEdgeProperty(edge, "b") as StrVal).core)
     }
@@ -144,7 +149,7 @@ internal class LayeredStorageImplPropertyTest {
     @Test
     fun `setNodeProperties with null removes last property and empties the row`() {
         val node = storage.addNode(mapOf("only" to "v".strVal))
-        storage.setNodeProperties(node, mapOf("only" to null))
+        storage.atomic { storage.setNodeProperties(node, mapOf("only" to null)) }
         assertNull(storage.getNodeProperty(node, "only"))
         assertTrue(storage.getNodeProperties(node).isEmpty())
     }
@@ -154,7 +159,7 @@ internal class LayeredStorageImplPropertyTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val edge = storage.addEdge(n1, n2, "rel", mapOf("only" to "v".strVal))
-        storage.setEdgeProperties(edge, mapOf("only" to null))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("only" to null)) }
         assertNull(storage.getEdgeProperty(edge, "only"))
         assertTrue(storage.getEdgeProperties(edge).isEmpty())
     }
@@ -186,7 +191,7 @@ internal class LayeredStorageImplPropertyTest {
                 rowReads = 0
                 rowEntries = 0
 
-                pointStorage.setEdgeProperties(edge, mapOf("selected" to "new".strVal))
+                pointStorage.atomic { pointStorage.setEdgeProperties(edge, mapOf("selected" to "new".strVal)) }
 
                 rowReads to rowEntries
             }
@@ -201,15 +206,15 @@ internal class LayeredStorageImplPropertyTest {
         val edge = storage.addEdge(n1, n2, "rel", mapOf("selected" to "old".strVal, "other" to "kept".strVal))
         storage.freeze()
         val before = StorageLayer.entries.map { storage.getEdgeProperty(edge, "selected", it) }
-        storage.setEdgeProperties(edge, mapOf("selected" to "new".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("selected" to "new".strVal)) }
         val afterWrite = StorageLayer.entries.map { storage.getEdgeProperty(edge, "selected", it) }
         val inherited = storage.getEdgeProperty(edge, "other", StorageLayer.ACTIVE)
         val row = storage.getEdgeProperties(edge, StorageLayer.ACTIVE)
-        storage.setEdgeProperties(edge, mapOf("other" to null))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("other" to null)) }
         val afterDelete = storage.getEdgeProperties(edge)
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         val afterRevert = storage.getEdgeProperties(edge)
-        storage.setEdgeProperties(edge, mapOf("selected" to "new".strVal, "other" to null))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("selected" to "new".strVal, "other" to null)) }
         storage.freeze()
         val afterFreeze = storage.getEdgeProperties(edge)
 
@@ -243,7 +248,7 @@ internal class LayeredStorageImplPropertyTest {
                 ),
             )
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("selected" to "new".strVal, "deleted" to null))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("selected" to "new".strVal, "deleted" to null)) }
         val copy = NativeStorageImpl()
 
         storage.transferTo(copy)

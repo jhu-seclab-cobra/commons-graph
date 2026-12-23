@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeConcurStorageImpl
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -50,7 +51,7 @@ internal class PosetTraitConcurrencyTest {
     fun `concurrent labeled addEdge on one edge loses no label`() {
         val labels = (0 until TASKS).map { Label("l$it") }
 
-        runConcurrently(TASKS) { graph.addEdge("a", "b", "rel", labels[it]) }
+        runConcurrently(TASKS) { graph.storage.atomic { graph.addEdge("a", "b", "rel", labels[it]) } }
 
         assertEquals(labels.toSet(), graph.getEdge("a", "b", "rel")!!.labels)
         for (label in labels) assertEquals(1, graph.getLabeledEdges(label).count(), "label ${label.core}")
@@ -60,11 +61,11 @@ internal class PosetTraitConcurrencyTest {
     fun `concurrent relabel and labeled addEdge keep every label indexed`() {
         val labels = (0 until TASKS).map { Label("l$it") }
         val renamed = labels.map { Label("${it.core}-renamed") }
-        for (label in labels) graph.addEdge("a", "b", "rel", label)
+        for (label in labels) graph.storage.atomic { graph.addEdge("a", "b", "rel", label) }
 
         runConcurrently(TASKS) {
-            graph.relabel(labels[it], renamed[it])
-            graph.addEdge("a", "b", "rel", Label("extra$it"))
+            graph.storage.atomic { graph.relabel(labels[it], renamed[it]) }
+            graph.storage.atomic { graph.addEdge("a", "b", "rel", Label("extra$it")) }
         }
 
         val carried = graph.getEdge("a", "b", "rel")!!.labels

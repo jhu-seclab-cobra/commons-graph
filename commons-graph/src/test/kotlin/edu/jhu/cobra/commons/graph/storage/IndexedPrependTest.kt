@@ -7,6 +7,8 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -50,6 +52,7 @@ internal class IndexedPrependTest {
             return stored
         }
 
+        context(scope: GraphWrite<*>)
         override fun setEdgeContents(
             id: Int,
             properties: ContentUpdates,
@@ -88,6 +91,7 @@ internal class IndexedPrependTest {
             properties: ContentUpdates,
         ) = error("not used")
 
+        context(scope: GraphWrite<*>)
         override fun setNodeContents(
             id: Int,
             properties: ContentUpdates,
@@ -98,13 +102,15 @@ internal class IndexedPrependTest {
     fun `a recorded entry is skipped with no write`() {
         val row = Row({ it }, key)
         val result =
-            row.prependIndexed(
-                1,
-                key,
-                alreadyRecorded = true,
-                prepended = { error("prepared") },
-                record = { error("recorded") },
-            )
+            NativeStorageImpl().atomic {
+                row.prependIndexed(
+                    1,
+                    key,
+                    alreadyRecorded = true,
+                    prepended = { error("prepared") },
+                    record = { error("recorded") },
+                )
+            }
         assertFalse(result)
         assertTrue(row.writes.isEmpty() && row.reads.isEmpty())
     }
@@ -115,7 +121,9 @@ internal class IndexedPrependTest {
         val row = Row({ held }, key)
         val written = Items(listOf("written"))
         val recorded = ArrayList<Items>()
-        val result = row.prependIndexed(1, key, alreadyRecorded = false, prepended = { written }, record = recorded::add)
+        val result = NativeStorageImpl().atomic {
+            row.prependIndexed(1, key, alreadyRecorded = false, prepended = { written }, record = recorded::add)
+        }
         assertTrue(result)
         assertEquals(1, row.writes.size)
         val write = row.writes.single()
@@ -129,7 +137,9 @@ internal class IndexedPrependTest {
         val row = Row({ null }, key)
         val recorded = ArrayList<Items>()
         assertFailsWith<IllegalStateException> {
-            row.prependIndexed(1, key, alreadyRecorded = false, prepended = { Items(emptyList()) }, record = recorded::add)
+            NativeStorageImpl().atomic {
+                row.prependIndexed(1, key, alreadyRecorded = false, prepended = { Items(emptyList()) }, record = recorded::add)
+            }
         }
         assertEquals(1, row.writes.size)
         assertTrue(recorded.isEmpty())

@@ -16,6 +16,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.FIXED
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.REFERENCE
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.refs
@@ -85,9 +86,9 @@ internal class HeldVisibilityTest {
         val p = view.openBuffer(references)
         val y = view.addNode(named("y"))
         val child = view.openBuffer()
-        view.setNodeProperties(y, mapOf(REFERENCE to refs(x)))
+        view.atomic { view.setNodeProperties(y, mapOf(REFERENCE to refs(x))) }
         child.commit()
-        view.setNodeProperties(y, mapOf(REFERENCE to StrVal("none")))
+        view.atomic { view.setNodeProperties(y, mapOf(REFERENCE to StrVal("none"))) }
 
         probe.assertRefused("overwrite", Refusal(listOf(a, p), open = p)) { p.commit() }
 
@@ -104,9 +105,9 @@ internal class HeldVisibilityTest {
         val scope = Refusal(listOf(a, plain))
 
         probe.assertRejected<EntityNotExistException>("setter", scope) {
-            view.setEdgeProperties(edge, mapOf("p" to StrVal("w")))
+            view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("w"))) }
         }
-        probe.assertRejected<EntityNotExistException>("deletion", scope) { view.deleteEdge(edge) }
+        probe.assertRejected<EntityNotExistException>("deletion", scope) { view.atomic { view.deleteEdge(edge) } }
 
         assertEquals(false, edge in view.edgeIDs)
         assertEquals(false, view.containsEdge(edge))
@@ -170,7 +171,7 @@ internal class HeldVisibilityTest {
         val edge = view.addEdge(stored, other, FIXED, named("base"))
         val parent = view.openBuffer(references)
         val child = view.openBuffer()
-        view.setEdgeProperties(edge, named("held"))
+        view.atomic { view.setEdgeProperties(edge, named("held")) }
         child.commit()
         parent.hold()
         val actual = mutableListOf<IValue?>()
@@ -190,9 +191,9 @@ internal class HeldVisibilityTest {
             held {
                 x = view.addNode(named("x"))
                 view.addNode(named("w"))
-                view.setNodeProperties(stored, mapOf("note" to IntVal(1)))
+                view.atomic { view.setNodeProperties(stored, mapOf("note" to IntVal(1))) }
             }
-        val b = held { view.setNodeProperties(x, named("vB")) }
+        val b = held { view.atomic { view.setNodeProperties(x, named("vB")) } }
         val before = counted.mutations
         val additions = counted.writes
         val updates = counted.nodeUpdates.size

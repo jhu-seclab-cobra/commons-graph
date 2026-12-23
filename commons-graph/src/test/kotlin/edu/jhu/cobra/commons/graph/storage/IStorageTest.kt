@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.strVal
@@ -34,11 +35,13 @@ internal class IStorageTest {
 
         override fun getNodeProperties(id: Int): Map<String, IValue> = nodeProps
 
+        context(scope: GraphWrite<*>)
         override fun setNodeProperties(
             id: Int,
             properties: Map<String, IValue?>,
         ) = error("unused")
 
+        context(scope: GraphWrite<*>)
         override fun deleteNode(id: Int) = error("unused")
 
         override fun containsEdge(id: Int): Boolean = error("unused")
@@ -54,11 +57,13 @@ internal class IStorageTest {
 
         override fun getEdgeProperties(id: Int): Map<String, IValue> = edgeProps
 
+        context(scope: GraphWrite<*>)
         override fun setEdgeProperties(
             id: Int,
             properties: Map<String, IValue?>,
         ) = error("unused")
 
+        context(scope: GraphWrite<*>)
         override fun deleteEdge(id: Int) = error("unused")
 
         override fun getIncomingEdges(id: Int): Set<Int> = error("unused")

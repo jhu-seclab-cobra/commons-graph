@@ -10,6 +10,8 @@
 
 The functions name no type of any application. Steps and bounds: [Typed edge payloads](spec-typed-edge-payloads.md).
 
+Both insertion operations require [GraphWrite](design-graph.md#graphwrite) even on reuse. Pass the same [TypeProperty](design-edge-type-property.md#typeproperty) for a field during insertion and queries. Queries need no context.
+
 ## Function Specifications
 
 ### `getOrAddTypedEdge(from, to, type, typeProperty)`
@@ -32,17 +34,22 @@ The functions name no type of any application. Steps and bounds: [Typed edge pay
 ## Caller Examples
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.graph.TypeProperty
 import edu.jhu.cobra.commons.graph.TypedEdgeKind
 import edu.jhu.cobra.commons.graph.addTypedEdgeWithPayload
 import edu.jhu.cobra.commons.graph.getOrAddTypedEdge
 import edu.jhu.cobra.commons.value.strVal
 
 // Nodes carry a Role and Edges carry a Link type; the graph class declares them.
-val edge = graph.getOrAddTypedEdge(a, b, Link.NEXT, MyEdge::link)
-val kind = TypedEdgeKind(Role.CALLER, Role.TARGET, Link.CALLS, MyEdge::link) { (it as MyNode).role.name }
-graph.addTypedEdgeWithPayload(
-    caller, target, kind,
-    initialize = { it["note"] = text.strVal },
-    matches = { require(it["note"] == text.strVal) { "Edge already has another note" } },
-)
+val linkField = TypeProperty<MyEdge, Link>("link", Link.UNDEFINED)
+graph.storage.atomic {
+    val edge = graph.getOrAddTypedEdge(a, b, Link.NEXT, linkField)
+    val kind = TypedEdgeKind(Role.CALLER, Role.TARGET, Link.CALLS, linkField) { (it as MyNode).role.name }
+    graph.addTypedEdgeWithPayload(
+        caller, target, kind,
+        initialize = { it["note"] = text.strVal },
+        matches = { require(it["note"] == text.strVal) { "Edge already has another note" } },
+    )
+}
 ```

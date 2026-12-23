@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -140,7 +141,7 @@ internal class AbcNeo4jStorageNodeTest {
     @Test
     fun `setNodeProperties updates existing and adds new properties`() {
         val id = storage.addNode(mapOf("a" to "v1".strVal))
-        storage.setNodeProperties(id, mapOf("a" to "updated".strVal, "b" to 42.intVal))
+        storage.atomic { storage.setNodeProperties(id, mapOf("a" to "updated".strVal, "b" to 42.intVal)) }
         val props = storage.getNodeProperties(id)
         assertEquals("updated", (props["a"] as StrVal).core)
         assertEquals(42, (props["b"] as IntVal).core)
@@ -149,7 +150,7 @@ internal class AbcNeo4jStorageNodeTest {
     @Test
     fun `setNodeProperties with null value removes that property`() {
         val id = storage.addNode(mapOf("a" to 1.intVal, "b" to 2.intVal))
-        storage.setNodeProperties(id, mapOf("a" to null))
+        storage.atomic { storage.setNodeProperties(id, mapOf("a" to null)) }
         val props = storage.getNodeProperties(id)
         assertNull(props["a"])
         assertEquals(2, (props["b"] as IntVal).core)
@@ -158,7 +159,7 @@ internal class AbcNeo4jStorageNodeTest {
     @Test
     fun `setNodeProperties throws EntityNotExistException for missing node`() {
         assertFailsWith<EntityNotExistException> {
-            storage.setNodeProperties(-1, mapOf("k" to "v".strVal))
+            storage.atomic { storage.setNodeProperties(-1, mapOf("k" to "v".strVal)) }
         }
     }
 
@@ -167,7 +168,7 @@ internal class AbcNeo4jStorageNodeTest {
     @Test
     fun `deleteNode removes node from storage`() {
         val id = storage.addNode()
-        storage.deleteNode(id)
+        storage.atomic { storage.deleteNode(id) }
         assertFalse(storage.containsNode(id))
         assertEquals(0, storage.nodeIDs.size)
     }
@@ -177,12 +178,12 @@ internal class AbcNeo4jStorageNodeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "e")
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
         assertFalse(storage.containsEdge(e))
     }
 
     @Test
     fun `deleteNode throws EntityNotExistException for missing node`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(-1) } }
     }
 }

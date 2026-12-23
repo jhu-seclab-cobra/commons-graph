@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.graph.FrozenLayerModificationException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.CopyOnWriteArrayList
@@ -148,7 +149,9 @@ public class LayeredStorageImpl(
      * the active-only nodes and edges as removed; the promoted frozen nodes and edges, and the
      * tombstoned frozen edges, as restored; and the structures of the edges visible before.
      */
+    context(scope: GraphWrite<*>)
     override fun clearActiveLayer(): Unit {
+        scope.checkWrite()
         val started = System.nanoTime()
         lock.writeLock().withLock {
             val notice = activeLayerDropNotice(active, layers.frozen)
@@ -194,10 +197,12 @@ public class LayeredStorageImpl(
         name: String,
     ): IValue? = read { layers.nodeProperty(id, name) }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
             val prepared = registered?.prepare(properties)
@@ -207,8 +212,11 @@ public class LayeredStorageImpl(
             else active.nodeRows.setCaptured(id, prepared.apply({ active.nodeRows.capturedProperty(id, it) },
                 state().symbols))
         }
+    }
 
-    override fun deleteNode(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteNode(id: Int): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             // A promoted node still exists in the frozen layer; deleting only the active
             // copy would resurrect the frozen one, so the frozen guard runs first.
@@ -221,6 +229,7 @@ public class LayeredStorageImpl(
                 pairs.remove(edge, active.edgeEndpoints.getValue(edge))
             active.removeNode(id)
         }
+    }
 
     // ============================================================================
     // EDGE OPERATIONS
@@ -276,10 +285,12 @@ public class LayeredStorageImpl(
     override fun hasActiveEdgeProperty(id: Int, name: String): Boolean =
         read { active.containsEdge(id) && active.hasEdgeProperty(id, name) }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             val prepared = registered?.prepare(properties, layers.edgeStructure(id).tag)
             promoteEdge(id)
@@ -287,6 +298,7 @@ public class LayeredStorageImpl(
             else active.setCapturedEdgeProperties(id, prepared.apply({ active.capturedEdgeProperty(id, it) },
                 state().symbols))
         }
+    }
 
     private fun promoteEdge(id: Int) {
         if (active.containsEdge(id)) return
@@ -432,7 +444,9 @@ public class LayeredStorageImpl(
         active.setCapturedEdgeProperties(id, mapOf(key.name to family))
     }
 
-    override fun deleteEdge(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteEdge(id: Int): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             val frozenEdge = layers.containsFrozenEdge(id)
             if (!frozenEdge && !active.containsEdge(id)) throw EntityNotExistException(id.toString())
@@ -443,6 +457,7 @@ public class LayeredStorageImpl(
             // frozen one; the tombstone masks it until a revert or freeze.
             if (frozenEdge) active.deletedEdgeIds.add(id)
         }
+    }
 
     // ============================================================================
     // ADJACENCY QUERIES

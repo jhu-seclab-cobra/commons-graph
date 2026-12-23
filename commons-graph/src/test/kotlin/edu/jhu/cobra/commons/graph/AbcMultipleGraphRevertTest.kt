@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -35,7 +36,7 @@ internal class AbcMultipleGraphRevertTest {
     fun `getNode of node added after freeze is null after revert`() {
         graph.addNode(GraphFixtures.NODE_ID_3)
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertNull(graph.getNode(GraphFixtures.NODE_ID_3))
     }
@@ -43,7 +44,7 @@ internal class AbcMultipleGraphRevertTest {
     @Test
     fun `addNode reuses the ID of a node reverted away`() {
         graph.addNode(GraphFixtures.NODE_ID_3)
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         graph.addNode(GraphFixtures.NODE_ID_3)
 
@@ -54,7 +55,7 @@ internal class AbcMultipleGraphRevertTest {
     fun `getOutgoingEdges excludes edge added after freeze after revert`() {
         graph.addEdge(GraphFixtures.NODE_ID_2, GraphFixtures.NODE_ID_1, GraphFixtures.EDGE_TAG_2)
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(emptyList(), graph.getOutgoingEdges(GraphFixtures.NODE_ID_2).map { it.eTag }.toList())
     }
@@ -63,7 +64,7 @@ internal class AbcMultipleGraphRevertTest {
     fun `getAllNodes excludes node added after freeze after revert`() {
         graph.addNode(GraphFixtures.NODE_ID_3)
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(
             setOf(GraphFixtures.NODE_ID_1, GraphFixtures.NODE_ID_2),
@@ -73,9 +74,11 @@ internal class AbcMultipleGraphRevertTest {
 
     @Test
     fun `delEdge on frozen edge is undone by revert`() {
-        graph.delEdge(GraphFixtures.NODE_ID_1, GraphFixtures.NODE_ID_2, GraphFixtures.EDGE_TAG_1)
+        graph.storage.atomic {
+            graph.delEdge(GraphFixtures.NODE_ID_1, GraphFixtures.NODE_ID_2, GraphFixtures.EDGE_TAG_1)
+        }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(
             listOf(GraphFixtures.EDGE_TAG_1),

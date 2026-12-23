@@ -2,8 +2,7 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
-import edu.jhu.cobra.commons.value.strVal
-import kotlin.properties.ReadWriteProperty
+import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 
 /**
@@ -30,49 +29,33 @@ public sealed class AbcEntity : IEntity {
      *
      * @param optName Optional custom property name; uses the property name if null.
      * @param default The default value if the property is absent.
-     * @return A [ReadWriteProperty] delegate for property access and modification.
+     * @return A [ReadOnlyProperty] delegate for property access.
      */
     @Suppress("FunctionName")
     protected inline fun <reified T : IValue> EntityProperty(
         optName: String? = null,
         default: T,
-    ): ReadWriteProperty<IEntity, T> =
-        object : ReadWriteProperty<IEntity, T> {
+    ): ReadOnlyProperty<IEntity, T> =
+        object : ReadOnlyProperty<IEntity, T> {
             override fun getValue(
                 thisRef: IEntity,
                 property: KProperty<*>,
             ): T = thisRef[optName ?: property.name] as? T ?: default
-
-            override fun setValue(
-                thisRef: IEntity,
-                property: KProperty<*>,
-                value: T,
-            ) {
-                thisRef[optName ?: property.name] = value
-            }
         }
 
     /**
      * Creates a delegate for a nullable typed property.
      *
      * @param optName Optional custom property name; uses the property name if null.
-     * @return A [ReadWriteProperty] delegate for property access and modification.
+     * @return A [ReadOnlyProperty] delegate for property access.
      */
     @Suppress("FunctionName")
-    protected inline fun <reified T : IValue?> EntityProperty(optName: String? = null): ReadWriteProperty<IEntity, T?> =
-        object : ReadWriteProperty<IEntity, T?> {
+    protected inline fun <reified T : IValue?> EntityProperty(optName: String? = null): ReadOnlyProperty<IEntity, T?> =
+        object : ReadOnlyProperty<IEntity, T?> {
             override fun getValue(
                 thisRef: IEntity,
                 property: KProperty<*>,
             ): T? = thisRef[optName ?: property.name] as? T
-
-            override fun setValue(
-                thisRef: IEntity,
-                property: KProperty<*>,
-                value: T?,
-            ) {
-                thisRef[optName ?: property.name] = value
-            }
         }
 
     /**
@@ -82,15 +65,15 @@ public sealed class AbcEntity : IEntity {
      *
      * @param optName Optional custom property name; auto-generated if null.
      * @param default The default enum value if the property is absent.
-     * @return A [ReadWriteProperty] delegate for type property access and modification.
+     * @return A [ReadOnlyProperty] delegate for type property access.
      * @see IEntity.Type
      */
     @Suppress("FunctionName")
     protected inline fun <reified T : IEntity.Type> EntityType(
         optName: String? = null,
         default: T,
-    ): ReadWriteProperty<IEntity, T> =
-        object : ReadWriteProperty<IEntity, T> {
+    ): ReadOnlyProperty<IEntity, T> =
+        object : ReadOnlyProperty<IEntity, T> {
             // The delegate is created per entity wrapper, so it holds references only: whatever
             // depends on a class alone is built once in [EntityTypeTables]. The enclosing entity's
             // class names the prefix; the delegate itself is an anonymous class.
@@ -105,17 +88,6 @@ public sealed class AbcEntity : IEntity {
                 val propName = propName(property)
                 val typeStrVal = thisRef[propName] as? StrVal
                 return typeStrVal?.core?.let { EntityTypeTables.constantsByName(T::class.java)[it] } ?: default
-            }
-
-            override fun setValue(
-                thisRef: IEntity,
-                property: KProperty<*>,
-                value: T,
-            ) {
-                val propName = propName(property)
-                val prevValue = thisRef[propName] as? StrVal
-                if (prevValue?.core == value.name) return
-                thisRef[propName] = value.name.strVal
             }
         }
 }

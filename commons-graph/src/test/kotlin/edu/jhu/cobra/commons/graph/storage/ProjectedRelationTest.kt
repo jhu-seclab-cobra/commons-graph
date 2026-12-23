@@ -13,6 +13,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,7 +41,7 @@ internal class ProjectedRelationTest {
         fun read(key: String = "selected"): List<Int> =
             view.supplied.exactOutgoing(source, setOf("a".strVal, "b".strVal), key.strVal).value.toList()
 
-        fun edit(index: Int) = view.setNodeProperties(other, mapOf("note" to "value$index".strVal))
+        fun edit(index: Int) = view.atomic { view.setNodeProperties(other, mapOf("note" to "value$index".strVal)) }
 
         fun ordinals(): Set<Pair<Int, Long>> = relationSnapshot(stack).values.flatMap { block ->
             block.records.map { it to block.block.segment.relationMembership.getValue(it).ordinal }
@@ -57,7 +58,7 @@ internal class ProjectedRelationTest {
                 val edge = fixture.append()
                 val target = fixture.view.getEdgeStructure(edge).dst
                 child.commit()
-                fixture.view.setNodeProperties(target, mapOf("note" to "complete".strVal))
+                fixture.view.atomic { fixture.view.setNodeProperties(target, mapOf("note" to "complete".strVal)) }
                 root.hold()
                 repeat(width) { index ->
                     when (dimension) {
@@ -132,7 +133,7 @@ internal class ProjectedRelationTest {
             mapOf("kind" to "a".strVal, "key" to "selected".strVal),
         ), "link")
         val child = fixture.view.openBuffer()
-        fixture.view.deleteEdge(canceled)
+        fixture.view.atomic { fixture.view.deleteEdge(canceled) }
         child.commit()
         middle.hold()
         val last = held("b")
@@ -151,7 +152,7 @@ internal class ProjectedRelationTest {
         val edge = fixture.append()
         child.commit()
         val removal = fixture.view.openBuffer()
-        fixture.view.deleteEdge(edge)
+        fixture.view.atomic { fixture.view.deleteEdge(edge) }
         removal.discard()
         root.hold()
         fixture.view.publish(listOf(root))
@@ -179,11 +180,11 @@ internal class ProjectedRelationTest {
         val fixture = Fixture()
         val edge = fixture.append()
         fixture.physical.freeze()
-        fixture.view.deleteEdge(edge)
+        fixture.view.atomic { fixture.view.deleteEdge(edge) }
         val held = fixture.view.openBuffer(fixture.refs)
         fixture.append()
         held.hold()
-        fixture.physical.clearActiveLayer()
+        fixture.physical.atomic { fixture.physical.clearActiveLayer() }
         fixture.probe.assertRefused("restored edge", Refusal(listOf(held))) {
             fixture.view.publish(listOf(held))
         }
@@ -238,7 +239,7 @@ internal class ProjectedRelationTest {
             val target = view.getEdgeStructure(edge).dst
             repeat(width) {
                 val child = view.openBuffer()
-                view.deleteEdge(edge)
+                view.atomic { view.deleteEdge(edge) }
                 edge = view.attachExact(fixture.source, target)
                 child.commit()
             }

@@ -62,6 +62,7 @@ public sealed interface IEntity {
      * @param name The property name.
      * @param value The value to set, or null to remove.
      */
+    context(scope: GraphWrite<*>)
     public operator fun set(
         name: String,
         value: IValue?,
@@ -87,5 +88,6 @@ public sealed interface IEntity {
      *
      * @param props Map of property names to values (null to remove).
      */
+    context(scope: GraphWrite<*>)
     public fun update(props: Map<String, IValue?>)
 }

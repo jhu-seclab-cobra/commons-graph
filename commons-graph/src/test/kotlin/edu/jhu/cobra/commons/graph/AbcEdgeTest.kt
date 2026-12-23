@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestEdge
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.FloatVal
@@ -112,7 +113,7 @@ internal class AbcEdgeTest {
     fun `labels set and get round-trips`() {
         val labels = setOf(Label("v1"), Label("v2"))
 
-        edge.storedLabels = labels
+        storage.atomic { edge.recordStoredLabels(labels) }
 
         assertEquals(labels, edge.labels)
     }
@@ -123,7 +124,7 @@ internal class AbcEdgeTest {
 
     @Test
     fun `get returns value for existing property`() {
-        edge["weight"] = 3.14.floatVal
+        storage.atomic { edge["weight"] = 3.14.floatVal }
 
         assertEquals(3.14, (edge["weight"] as FloatVal).core)
     }
@@ -135,16 +136,16 @@ internal class AbcEdgeTest {
 
     @Test
     fun `set stores property`() {
-        edge["tag"] = "important".strVal
+        storage.atomic { edge["tag"] = "important".strVal }
 
         assertEquals("important", (edge["tag"] as StrVal).core)
     }
 
     @Test
     fun `set null removes property`() {
-        edge["tag"] = "important".strVal
+        storage.atomic { edge["tag"] = "important".strVal }
 
-        edge["tag"] = null
+        storage.atomic { edge["tag"] = null }
 
         assertNull(edge["tag"])
         assertFalse("tag" in edge)
@@ -152,7 +153,7 @@ internal class AbcEdgeTest {
 
     @Test
     fun `contains returns true for existing property`() {
-        edge["weight"] = 1.0.floatVal
+        storage.atomic { edge["weight"] = 1.0.floatVal }
 
         assertTrue("weight" in edge)
     }
@@ -169,8 +170,8 @@ internal class AbcEdgeTest {
 
     @Test
     fun `asMap returns all properties`() {
-        edge["a"] = "x".strVal
-        edge["b"] = 2.intVal
+        storage.atomic { edge["a"] = "x".strVal }
+        storage.atomic { edge["b"] = 2.intVal }
 
         val map = edge.asMap()
 
@@ -179,17 +180,17 @@ internal class AbcEdgeTest {
 
     @Test
     fun `asMap returns snapshot unaffected by later writes`() {
-        edge["a"] = "x".strVal
+        storage.atomic { edge["a"] = "x".strVal }
 
         val map = edge.asMap()
-        edge["b"] = "y".strVal
+        storage.atomic { edge["b"] = "y".strVal }
 
         assertEquals(1, map.size)
     }
 
     @Test
     fun `update sets multiple properties`() {
-        edge.update(mapOf("a" to "x".strVal, "b" to 1.intVal))
+        storage.atomic { edge.update(mapOf("a" to "x".strVal, "b" to 1.intVal)) }
 
         assertEquals("x", (edge["a"] as StrVal).core)
         assertEquals(1L, (edge["b"] as IntVal).core)
@@ -197,10 +198,10 @@ internal class AbcEdgeTest {
 
     @Test
     fun `update null values remove properties`() {
-        edge["a"] = "x".strVal
-        edge["b"] = 1.intVal
+        storage.atomic { edge["a"] = "x".strVal }
+        storage.atomic { edge["b"] = 1.intVal }
 
-        edge.update(mapOf("a" to null, "b" to 2.intVal))
+        storage.atomic { edge.update(mapOf("a" to null, "b" to 2.intVal)) }
 
         assertNull(edge["a"])
         assertEquals(2L, (edge["b"] as IntVal).core)

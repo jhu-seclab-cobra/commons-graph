@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -89,7 +90,9 @@ internal class NativeConcurStorageImplTest {
     @Test
     fun `setNodeProperties adds updates and deletes atomically`() {
         val nodeId = storage.addNode(mapOf("a" to "1".strVal, "b" to "2".strVal))
-        storage.setNodeProperties(nodeId, mapOf("a" to "updated".strVal, "b" to null, "c" to "3".strVal))
+        storage.atomic {
+            storage.setNodeProperties(nodeId, mapOf("a" to "updated".strVal, "b" to null, "c" to "3".strVal))
+        }
         val props = storage.getNodeProperties(nodeId)
         assertEquals("updated", (props["a"] as StrVal).core)
         assertFalse(props.containsKey("b"))
@@ -101,7 +104,7 @@ internal class NativeConcurStorageImplTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val edgeId = storage.addEdge(n1, n2, "rel")
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
         assertFalse(storage.containsNode(n1))
         assertFalse(storage.containsEdge(edgeId))
         assertTrue(storage.containsNode(n2))
@@ -109,7 +112,7 @@ internal class NativeConcurStorageImplTest {
 
     @Test
     fun `deleteNode throws EntityNotExistException for absent node`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(999) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(999) } }
     }
 
     // endregion

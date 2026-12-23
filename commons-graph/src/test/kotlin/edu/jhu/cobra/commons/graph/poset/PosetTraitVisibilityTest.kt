@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +37,7 @@ internal class PosetTraitVisibilityTest {
         val parent = Label("parent")
         val child = Label("child")
         graph.poset.setParents(child, mapOf("up" to parent))
-        graph.addEdge("a", "b", "rel", child)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", child) }
 
         val edges = graph.getOutgoingEdges("a", parent).toList()
 
@@ -47,7 +48,7 @@ internal class PosetTraitVisibilityTest {
     fun `SUPREMUM label sees all edges`() {
         graph.addNode("a")
         graph.addNode("b")
-        graph.addEdge("a", "b", "rel", Label("any"))
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", Label("any")) }
 
         val edges = graph.getOutgoingEdges("a", Label.SUPREMUM).toList()
 
@@ -74,7 +75,7 @@ internal class PosetTraitVisibilityTest {
         graph.poset.setParents(p, mapOf("up" to gp))
         graph.addNode("a")
         graph.addNode("b")
-        graph.addEdge("a", "b", "rel", c)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
         val edges = graph.getOutgoingEdges("a", gp).toList()
 
@@ -86,8 +87,8 @@ internal class PosetTraitVisibilityTest {
         graph.addNode("a")
         graph.addNode("b")
         graph.addNode("c")
-        graph.addEdge("a", "b", "r1", Label("v1"))
-        graph.addEdge("a", "c", "r2", Label.INFIMUM)
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", Label("v1")) }
+        graph.storage.atomic { graph.addEdge("a", "c", "r2", Label.INFIMUM) }
 
         val edges = graph.getOutgoingEdges("a", Label.INFIMUM).toList()
 
@@ -130,8 +131,8 @@ internal class PosetTraitVisibilityTest {
         graph.addNode("a")
         graph.addNode("b1")
         graph.addNode("b2")
-        graph.addEdge("a", "b1", "shallow", p)
-        graph.addEdge("a", "b2", "deep", c)
+        graph.storage.atomic { graph.addEdge("a", "b1", "shallow", p) }
+        graph.storage.atomic { graph.addEdge("a", "b2", "deep", c) }
 
         val edges = graph.getOutgoingEdges("a", gp).toList()
 
@@ -144,8 +145,8 @@ internal class PosetTraitVisibilityTest {
         graph.addNode("a")
         graph.addNode("b")
         graph.addNode("c")
-        graph.addEdge("a", "b", "seed", Label.INFIMUM)
-        graph.addEdge("a", "c", "local", ctx)
+        graph.storage.atomic { graph.addEdge("a", "b", "seed", Label.INFIMUM) }
+        graph.storage.atomic { graph.addEdge("a", "c", "local", ctx) }
 
         val edges = graph.getOutgoingEdges("a", ctx).toList()
 
@@ -161,8 +162,8 @@ internal class PosetTraitVisibilityTest {
         graph.poset.setParents(p, mapOf("up" to gp))
         graph.addNode("a")
         graph.addNode("b")
-        graph.addEdge("a", "b", "r1", p)
-        graph.addEdge("a", "b", "r1", c)
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", p) }
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", c) }
 
         val edges = graph.getOutgoingEdges("a", gp).toList()
 

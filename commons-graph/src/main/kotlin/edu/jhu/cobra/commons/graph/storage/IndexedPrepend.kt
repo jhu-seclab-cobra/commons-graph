@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite
+
 /**
  * Adds one entry to the stored list [key] of edge [id] and records it in the caller's membership index.
  *
@@ -19,6 +21,7 @@ package edu.jhu.cobra.commons.graph.storage
  * @return True when the entry was written and recorded; false when it was already recorded.
  * @throws IllegalStateException when the ACTIVE layer holds no value for [key] after the write.
  */
+context(scope: GraphWrite<*>)
 public inline fun <R : Any> ContentAccess.prependIndexed(
     id: Int,
     key: PropertyKey<R>,
@@ -26,6 +29,7 @@ public inline fun <R : Any> ContentAccess.prependIndexed(
     prepended: () -> R,
     record: (R) -> Unit,
 ): Boolean {
+    scope.checkWrite()
     if (alreadyRecorded) return false
     setEdgeContents(id, mapOf(key.name to PropertyValue.capture(key, prepended())))
     record(checkNotNull(getEdgeContent(id, key.name, StorageLayer.ACTIVE)).get(key))

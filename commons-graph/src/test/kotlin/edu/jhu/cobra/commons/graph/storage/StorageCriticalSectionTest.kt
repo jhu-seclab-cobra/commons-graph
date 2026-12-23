@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.intVal
 import java.util.concurrent.CopyOnWriteArrayList
@@ -113,7 +114,7 @@ internal class StorageCriticalSectionTest {
         val heldDuringRevert = mutableListOf<Boolean>()
         storage.addRevertListener { heldDuringRevert.add(lock.isHeldByCurrentThread) }
         storage.addNode()
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         storage.addNode()
         storage.clear()
         assertEquals(listOf(true, true), heldDuringRevert)

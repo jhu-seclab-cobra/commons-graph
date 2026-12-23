@@ -21,6 +21,8 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.GraphMergeLaws
+import edu.jhu.cobra.commons.graph.GraphWrite
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.PropertyMergeLaw
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.FIXED
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.REFERENCE
@@ -122,9 +124,9 @@ internal class PublicationBoundaryTest {
 
     @Test
     fun boundary_removalOfWhatAnOpenBufferChangesRefusesUntilItIsDiscarded() {
-        val a = held { view.deleteEdge(link) }
+        val a = held { view.atomic { view.deleteEdge(link) } }
         val p = view.openBuffer(references)
-        view.setEdgeProperties(link, mapOf("p" to StrVal("vP")))
+        view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("vP"))) }
 
         probe.assertRefused("publish", Refusal(listOf(a, p), open = p)) { view.publish(listOf(a)) }
 
@@ -143,7 +145,7 @@ internal class PublicationBoundaryTest {
             val b =
                 held {
                     val child = if (nested) view.openBuffer() else null
-                    view.setNodeProperties(x, named("vB"))
+                    view.atomic { view.setNodeProperties(x, named("vB")) }
                     child?.commit()
                 }
             assertSame(a, view.nodeSupplier(x), case)
@@ -168,10 +170,10 @@ internal class PublicationBoundaryTest {
         for (restore in listOf(false, true)) {
             setUp()
             val case = "restore=$restore"
-            val b = held { view.setNodeProperties(stored, named("vB")) }
-            val a = held { view.setNodeProperties(stored, named("vA")) }
+            val b = held { view.atomic { view.setNodeProperties(stored, named("vB")) } }
+            val a = held { view.atomic { view.setNodeProperties(stored, named("vA")) } }
             view.publish(listOf(a))
-            val c = held { view.setNodeProperties(stored, named(if (restore) "stored" else "vC")) }
+            val c = held { view.atomic { view.setNodeProperties(stored, named(if (restore) "stored" else "vC")) } }
             view.publish(listOf(c))
 
             if (restore) {
@@ -196,7 +198,7 @@ internal class PublicationBoundaryTest {
                     if (name == "p") PropertyMergeLaw.IMMUTABLE else super.edgePropertyLaw(name)
             }
         build { WriteMerge(laws) }
-        val a = held { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) }
+        val a = held { view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) } }
         val heard = notices.size
 
         probe.assertConflict("immutable", Refusal(listOf(a))) { view.publish(listOf(a)) }
@@ -211,12 +213,12 @@ internal class PublicationBoundaryTest {
     fun commit_equalContentOfAStoredNodeBesideItsFixedEdgeIsAdmitted() {
         val target = view.addNode(emptyMap())
         val fixed = view.addEdge(stored, target, FIXED, emptyMap())
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v0")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v0"))) }
         val a = view.openBuffer(references)
         view.addNode(mapOf(REFERENCE to refs(stored)))
         a.hold()
         val equal = view.openBuffer(references)
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v0")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v0"))) }
 
         equal.commit()
 
@@ -271,6 +273,7 @@ internal class CountingStorage(
     LayerReads {
     override val registered =
         object : ContentAccess by inner.registered {
+            context(scope: GraphWrite<*>)
             override fun setNodeContents(
                 id: Int,
                 properties: ContentUpdates,
@@ -280,6 +283,7 @@ internal class CountingStorage(
                 inner.registered.setNodeContents(id, properties)
             }
 
+            context(scope: GraphWrite<*>)
             override fun setEdgeContents(
                 id: Int,
                 properties: ContentUpdates,
@@ -317,21 +321,25 @@ internal class CountingStorage(
         return inner.addEdge(src, dst, tag, properties)
     }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(id: Int, properties: Map<String, IValue?>) {
         mutations++
         inner.setNodeProperties(id, properties)
     }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(id: Int, properties: Map<String, IValue?>) {
         mutations++
         inner.setEdgeProperties(id, properties)
     }
 
+    context(scope: GraphWrite<*>)
     override fun deleteNode(id: Int) {
         mutations++
         inner.deleteNode(id)
     }
 
+    context(scope: GraphWrite<*>)
     override fun deleteEdge(id: Int) {
         mutations++
         inner.deleteEdge(id)

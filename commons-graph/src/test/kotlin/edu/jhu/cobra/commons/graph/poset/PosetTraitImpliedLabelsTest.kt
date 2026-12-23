@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcSimpleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import kotlin.test.BeforeTest
@@ -26,7 +27,7 @@ internal class PosetTraitImpliedLabelsTest {
         graph = ImpliedGraph()
         graph.addNode("a")
         graph.addNode("b")
-        val edge = graph.addEdge("a", "b", "rel", stored)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", stored) }
         graph.implied[edge.id] = setOf(implied)
     }
 
@@ -41,7 +42,7 @@ internal class PosetTraitImpliedLabelsTest {
     @Test
     fun `label index lists only stored carriers`() {
         val visited = mutableListOf<ImpliedEdge>()
-        graph.visitLabeledEdgesSince(implied) { visited += it; null }
+        graph.storage.atomic { graph.visitLabeledEdgesSince(implied) { visited += it; null } }
 
         assertTrue(graph.getLabeledEdges(implied).none())
         assertTrue(visited.isEmpty())
@@ -50,7 +51,7 @@ internal class PosetTraitImpliedLabelsTest {
 
     @Test
     fun `delEdge of an implied label keeps the edge and its stored labels`() {
-        graph.delEdge("a", "b", "rel", implied)
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", implied) }
 
         val edge = graph.getEdge("a", "b", "rel")
         assertEquals(setOf(stored), edge?.storedLabels)

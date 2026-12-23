@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.strVal
@@ -100,7 +101,7 @@ internal class LayeredStorageImplPropertyViewTest {
         val node = storage.addNode(mapOf("a" to "v1".strVal, "b" to "v2".strVal))
         storage.freeze()
         // Promote node to active without adding any active properties
-        storage.setNodeProperties(node, emptyMap())
+        storage.atomic { storage.setNodeProperties(node, emptyMap()) }
         val props = storage.getNodeProperties(node)
         assertEquals(2, props.size)
     }
@@ -110,7 +111,7 @@ internal class LayeredStorageImplPropertyViewTest {
         val node = storage.addNode()
         storage.freeze()
         // Node is in frozen with no properties; add active-only properties
-        storage.setNodeProperties(node, mapOf("x" to "v".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("x" to "v".strVal)) }
         val props = storage.getNodeProperties(node)
         assertEquals(1, props.size)
     }
@@ -120,7 +121,7 @@ internal class LayeredStorageImplPropertyViewTest {
         val node = storage.addNode(mapOf("a" to "f1".strVal, "b" to "f2".strVal))
         storage.freeze()
         // Override "a" and add new "c"
-        storage.setNodeProperties(node, mapOf("a" to "a1".strVal, "c" to "a3".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("a" to "a1".strVal, "c" to "a3".strVal)) }
         val props = storage.getNodeProperties(node)
         // Keys: a (overwritten), b (copied), c (new) = 3
         assertEquals(3, props.size)
@@ -131,7 +132,7 @@ internal class LayeredStorageImplPropertyViewTest {
         val node = storage.addNode()
         storage.freeze()
         // Promote to active without properties
-        storage.setNodeProperties(node, emptyMap())
+        storage.atomic { storage.setNodeProperties(node, emptyMap()) }
         val props = storage.getNodeProperties(node)
         assertTrue(props.isEmpty())
     }
@@ -141,7 +142,7 @@ internal class LayeredStorageImplPropertyViewTest {
         val node = storage.addNode(mapOf("k" to "v".strVal))
         storage.freeze()
         // Promote to active without adding active properties
-        storage.setNodeProperties(node, emptyMap())
+        storage.atomic { storage.setNodeProperties(node, emptyMap()) }
         val props = storage.getNodeProperties(node)
         assertFalse(props.isEmpty())
     }
@@ -150,7 +151,7 @@ internal class LayeredStorageImplPropertyViewTest {
     fun `promoted node retains frozen-copied key`() {
         val node = storage.addNode(mapOf("base_key" to "v".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("overlay_key" to "v2".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("overlay_key" to "v2".strVal)) }
         val props = storage.getNodeProperties(node)
         assertTrue(props.containsKey("base_key"))
     }
@@ -159,7 +160,7 @@ internal class LayeredStorageImplPropertyViewTest {
     fun `promoted node containsKey returns false for absent key`() {
         val node = storage.addNode(mapOf("a" to "v".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("b" to "v2".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("b" to "v2".strVal)) }
         val props = storage.getNodeProperties(node)
         assertFalse(props.containsKey("nonexistent"))
     }
@@ -168,7 +169,7 @@ internal class LayeredStorageImplPropertyViewTest {
     fun `promoted node reads frozen-copied value not overwritten in active`() {
         val node = storage.addNode(mapOf("base_only" to "base_val".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("other" to "v".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("other" to "v".strVal)) }
         val props = storage.getNodeProperties(node)
         assertEquals("base_val", (props["base_only"] as StrVal).core)
     }
@@ -177,7 +178,7 @@ internal class LayeredStorageImplPropertyViewTest {
     fun `promoted node get returns null for absent key`() {
         val node = storage.addNode(mapOf("a" to "v".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("b" to "v2".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("b" to "v2".strVal)) }
         val props = storage.getNodeProperties(node)
         assertNull(props["nonexistent"])
     }
@@ -186,7 +187,7 @@ internal class LayeredStorageImplPropertyViewTest {
     fun `promoted node entries span copied and new keys`() {
         val node = storage.addNode(mapOf("a" to "base_a".strVal, "b" to "base_b".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("a" to "overlay_a".strVal, "c" to "overlay_c".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("a" to "overlay_a".strVal, "c" to "overlay_c".strVal)) }
         val props = storage.getNodeProperties(node)
         val keys = props.entries.map { it.key }.toSet()
         assertEquals(setOf("a", "b", "c"), keys)

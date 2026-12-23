@@ -1,7 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.storage.criticalSection
-import kotlin.reflect.KMutableProperty1
 
 /**
  * Returns the Edge from [from] to [to] whose tag is the name of [type], added when absent with [typeProperty] set to
@@ -10,15 +9,18 @@ import kotlin.reflect.KMutableProperty1
  *
  * @throws EntityNotExistException if an end is not a Node of this Graph and the Edge is absent.
  */
+context(scope: GraphWrite<*>)
 public fun <E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<*, E>.getOrAddTypedEdge(
     from: AbcNode,
     to: AbcNode,
     type: T,
-    typeProperty: KMutableProperty1<E, T>,
-): E =
-    storage.criticalSection {
+    typeProperty: TypeProperty<E, T>,
+): E {
+    scope.checkWrite()
+    return storage.criticalSection {
         getEdge(from.id, to.id, type.name) ?: addEdge(from.id, to.id, type.name).also { typeProperty.set(it, type) }
     }
+}
 
 /**
  * Returns the Edge of kind [kind] from [from] to [to], added when absent, with a payload that is written once and
@@ -35,6 +37,7 @@ public fun <E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<*, E>.getOrAddTypedE
  * @throws IllegalArgumentException if an end carries another type; whatever [validate] and [matches] throw.
  * @throws EntityNotExistException if an end is not a Node of this Graph and the types matched.
  */
+context(scope: GraphWrite<*>)
 public fun <N : AbcNode, E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<N, E>.addTypedEdgeWithPayload(
     from: AbcNode,
     to: AbcNode,
@@ -43,6 +46,7 @@ public fun <N : AbcNode, E : AbcEdge, T : IEntity.Type> AbcMultipleGraph<N, E>.a
     initialize: (E) -> Unit,
     matches: (E) -> Unit,
 ): E {
+    scope.checkWrite()
     requireNodeType(from, kind.fromType, kind.nodeTypeName)
     requireNodeType(to, kind.toType, kind.nodeTypeName)
     validate()

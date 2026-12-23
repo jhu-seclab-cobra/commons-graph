@@ -20,6 +20,7 @@ public interface IGraph<N : AbcNode, E : AbcEdge> {
 
     public fun addNode(withID: NodeID): N
 
+    context(scope: GraphWrite<*>)
     public fun claimNode(from: NodeIdentity): N
 
     public fun getNode(whoseID: NodeID): N?
@@ -32,6 +33,7 @@ public interface IGraph<N : AbcNode, E : AbcEdge> {
 
     public fun containNode(whoseID: NodeID): Boolean
 
+    context(scope: GraphWrite<*>)
     public fun delNode(whoseID: NodeID)
 
     public fun getAllNodes(doSatisfy: (N) -> Boolean = { true }): Sequence<N>
@@ -58,6 +60,7 @@ public interface IGraph<N : AbcNode, E : AbcEdge> {
         tag: String,
     ): Boolean
 
+    context(scope: GraphWrite<*>)
     public fun delEdge(
         src: NodeID,
         dst: NodeID,

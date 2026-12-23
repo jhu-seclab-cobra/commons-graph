@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
@@ -49,7 +50,7 @@ internal class PosetDftImplRevertTest {
     fun `getParents of label created after freeze is empty after revert`() {
         poset.setParents(child, mapOf("p" to frozen))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(emptyMap(), poset.getParents(child))
     }
@@ -58,7 +59,7 @@ internal class PosetDftImplRevertTest {
     fun `allLabels excludes label created after freeze after revert`() {
         poset.setParents(child, mapOf("p" to frozen))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertFalse(child in poset.allLabels)
     }
@@ -68,7 +69,7 @@ internal class PosetDftImplRevertTest {
         poset.setParents(child, mapOf("p" to frozen))
         poset.getAncestors(child).toList()
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(emptyList(), poset.getAncestors(child).toList())
     }
@@ -84,7 +85,7 @@ internal class PosetDftImplRevertTest {
     fun `getParents of frozen label is restored after revert`() {
         poset.setParents(frozen, mapOf("x" to other))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(mapOf("orig" to frozenParent), poset.getParents(frozen))
     }
@@ -94,7 +95,7 @@ internal class PosetDftImplRevertTest {
         poset.setParents(frozen, mapOf("x" to other))
         poset.getAncestors(frozen).toList()
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(listOf(frozenParent), poset.getAncestors(frozen).toList())
     }
@@ -102,7 +103,7 @@ internal class PosetDftImplRevertTest {
     @Test
     fun `setParents on label created after freeze succeeds after revert`() {
         poset.setParents(child, mapOf("p" to frozen))
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         poset.setParents(child, mapOf("p" to frozenParent))
 
@@ -115,7 +116,7 @@ internal class PosetDftImplRevertTest {
         poset.setParents(child, mapOf("p" to frozen))
         assertEquals(1, poset.compare(frozenParent, child))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val reads =
             counted.readsDuring {
@@ -131,7 +132,7 @@ internal class PosetDftImplRevertTest {
         assertEquals(1, poset.compare(other, frozen))
         assertNull(poset.compare(frozenParent, frozen))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(1, poset.compare(frozenParent, frozen))
         assertNull(poset.compare(other, frozen))
@@ -142,7 +143,7 @@ internal class PosetDftImplRevertTest {
         poset.setParents(frozen, emptyMap())
         assertNull(poset.compare(frozenParent, frozen))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(1, poset.compare(frozenParent, frozen))
     }
@@ -156,7 +157,7 @@ internal class PosetDftImplRevertTest {
         poset.setParents(frozen, emptyMap())
         assertNull(poset.compare(frozenParent, grandchild))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(1, poset.compare(frozenParent, grandchild))
     }
@@ -166,7 +167,7 @@ internal class PosetDftImplRevertTest {
         poset.setParents(frozenParent, mapOf("up" to other))
         assertEquals(1, poset.compare(other, frozen))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertNull(poset.compare(other, frozen))
         assertEquals(1, poset.compare(frozenParent, frozen))
@@ -175,9 +176,9 @@ internal class PosetDftImplRevertTest {
     @Test
     fun `revert keeps the rows when only a parent edge property was promoted`() {
         assertEquals(1, poset.compare(frozenParent, frozen))
-        storage.setEdgeProperties(storage.edgeIDs.single(), mapOf("k" to "active".strVal))
+        storage.atomic { storage.setEdgeProperties(storage.edgeIDs.single(), mapOf("k" to "active".strVal)) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val reads = counted.readsDuring { assertEquals(1, poset.compare(frozenParent, frozen)) }
         assertEquals(0, reads)
@@ -190,7 +191,7 @@ internal class PosetDftImplRevertTest {
         poset.setParents(Label("second"), mapOf("p" to child))
         assertEquals(1, poset.compare(frozenParent, child))
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val reads = counted.readsDuring { assertEquals(1, poset.compare(frozenParent, frozen)) }
         assertEquals(0, reads)

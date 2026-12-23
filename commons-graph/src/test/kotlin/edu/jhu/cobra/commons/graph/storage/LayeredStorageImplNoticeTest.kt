@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
@@ -45,7 +46,7 @@ internal class LayeredStorageImplNoticeTest {
         val node = storage.addNode()
         val activeEdge = storage.addEdge(src, node, "rel")
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val notice = notices.single()
         assertEquals(StorageEntityIds(setOf(node), setOf(activeEdge)), notice.removed)
@@ -53,10 +54,10 @@ internal class LayeredStorageImplNoticeTest {
 
     @Test
     fun `clearActiveLayer names promoted nodes and edges as restored`() {
-        storage.setNodeProperties(src, mapOf("k" to "active".strVal))
-        storage.setEdgeProperties(edge, mapOf("k" to "active".strVal))
+        storage.atomic { storage.setNodeProperties(src, mapOf("k" to "active".strVal)) }
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("k" to "active".strVal)) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val notice = notices.single()
         assertEquals(StorageEntityIds(setOf(src, dst), setOf(edge)), notice.restored)
@@ -65,9 +66,9 @@ internal class LayeredStorageImplNoticeTest {
 
     @Test
     fun `clearActiveLayer names a tombstoned edge as restored without a before structure`() {
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val notice = notices.single()
         assertEquals(StorageEntityIds(emptySet(), setOf(edge)), notice.restored)
@@ -76,10 +77,10 @@ internal class LayeredStorageImplNoticeTest {
 
     @Test
     fun `clearActiveLayer keeps a deleted promoted edge restored once`() {
-        storage.setEdgeProperties(edge, mapOf("k" to "active".strVal))
-        storage.deleteEdge(edge)
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("k" to "active".strVal)) }
+        storage.atomic { storage.deleteEdge(edge) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val notice = notices.single()
         assertEquals(setOf(edge), notice.restored.edges)
@@ -90,9 +91,9 @@ internal class LayeredStorageImplNoticeTest {
     fun `clearActiveLayer reports the before structures of removed and surviving edges`() {
         val node = storage.addNode()
         val activeEdge = storage.addEdge(dst, node, "later")
-        storage.setEdgeProperties(edge, mapOf("k" to "active".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("k" to "active".strVal)) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val expected = mapOf(activeEdge to EdgeStructure(dst, node, "later"), edge to EdgeStructure(src, dst, "rel"))
         assertEquals(expected, notices.single().edgeStructuresBefore)
@@ -100,12 +101,12 @@ internal class LayeredStorageImplNoticeTest {
 
     @Test
     fun `clearActiveLayer sets are disjoint`() {
-        storage.setNodeProperties(src, mapOf("k" to "active".strVal))
-        storage.deleteEdge(edge)
+        storage.atomic { storage.setNodeProperties(src, mapOf("k" to "active".strVal)) }
+        storage.atomic { storage.deleteEdge(edge) }
         val node = storage.addNode()
         storage.addEdge(src, node, "rel")
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val notice = notices.single()
         assertTrue(notice.removed.nodes.intersect(notice.restored.nodes).isEmpty())
@@ -121,7 +122,7 @@ internal class LayeredStorageImplNoticeTest {
         val b = fresh.addNode()
         val added = fresh.addEdge(a, b, "rel")
 
-        fresh.clearActiveLayer()
+        fresh.atomic { fresh.clearActiveLayer() }
 
         val notice = received.single()
         assertEquals(StorageEntityIds(setOf(a, b), setOf(added)), notice.removed)
@@ -131,7 +132,7 @@ internal class LayeredStorageImplNoticeTest {
 
     @Test
     fun `clearActiveLayer sends an empty notice when nothing changed`() {
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         val empty = StorageEntityIds(emptySet(), emptySet())
         assertEquals(listOf(RevertNotice(empty, empty, emptyMap())), notices)
@@ -139,15 +140,15 @@ internal class LayeredStorageImplNoticeTest {
 
     @Test
     fun `clearActiveLayer notice is final when the listener reads storage`() {
-        storage.setEdgeProperties(edge, mapOf("k" to "active".strVal))
-        storage.deleteEdge(edge)
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("k" to "active".strVal)) }
+        storage.atomic { storage.deleteEdge(edge) }
         val seen = mutableListOf<Any?>()
         storage.addRevertListener {
             seen.add(storage.getEdgeProperty(edge, "k"))
             seen.add(storage.getOutgoingEdges(src))
         }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(listOf<Any?>("frozen".strVal, setOf(edge)), seen)
     }
@@ -168,8 +169,8 @@ internal class LayeredStorageImplNoticeTest {
     fun `each revert sends one notice`() {
         storage.addNode()
 
-        storage.clearActiveLayer()
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(2, notices.size)
     }

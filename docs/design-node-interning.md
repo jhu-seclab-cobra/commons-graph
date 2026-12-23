@@ -52,6 +52,7 @@ public inline fun <N : Any> internNode(
 ```kotlin
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph
 import edu.jhu.cobra.commons.graph.AbcNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.NodeID
 import edu.jhu.cobra.commons.graph.internNode
 import edu.jhu.cobra.commons.value.strVal
@@ -60,16 +61,18 @@ fun <N : AbcNode> AbcMultipleGraph<N, *>.getOrAddKeyedNode(
     key: NodeID,
     expectedTag: String,
 ): N =
-    internNode(
-        key = key,
-        lookup = { getNode(whoseID = it) },
-        validate = { existing ->
-            check(existing["tag"] == expectedTag.strVal) {
-                "Node ${existing.id} holds a different tag"
-            }
-        },
-        create = { id ->
-            addNode(withID = id).also { it["tag"] = expectedTag.strVal }
-        },
-    )
+    storage.atomic {
+        internNode(
+            key = key,
+            lookup = { getNode(whoseID = it) },
+            validate = { existing ->
+                check(existing["tag"] == expectedTag.strVal) {
+                    "Node ${existing.id} holds a different tag"
+                }
+            },
+            create = { id ->
+                addNode(withID = id).also { it["tag"] = expectedTag.strVal }
+            },
+        )
+    }
 ```

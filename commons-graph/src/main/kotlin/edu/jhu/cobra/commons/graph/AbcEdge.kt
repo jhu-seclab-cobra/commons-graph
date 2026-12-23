@@ -109,30 +109,35 @@ public abstract class AbcEdge : AbcEntity() {
     /**
      * Labels stored on this edge.
      *
-     * The setter is internal: assignments go through
+     * Label assignments go through
      * [edu.jhu.cobra.commons.graph.poset.PosetTrait], which keeps the owning
      * graph's label index complete.
      *
      * @return Set of labels currently stored.
      */
-    public var storedLabels: Set<Label>
+    public val storedLabels: Set<Label>
         get() {
             val raw = storage.getEdgeProperty(storageId, LABELS_PROP) as? ListVal ?: return emptySet()
             return readLabels(raw, HashSet(raw.core.size))
         }
-        internal set(values) {
-            storage.setEdgeProperties(storageId, mapOf(LABELS_PROP to values.map { it.core }.listVal))
-        }
+
+    context(scope: GraphWrite<*>)
+    internal fun recordStoredLabels(values: Set<Label>) {
+        scope.checkWrite()
+        storage.setEdgeProperties(storageId, mapOf(LABELS_PROP to values.map { it.core }.listVal))
+    }
 
     /** Whether the bound storage still contains this edge's [storageId]. */
     internal fun isStored(): Boolean = storage.containsEdge(storageId)
 
     override fun get(name: String): IValue? = storage.getEdgeProperty(storageId, name)
 
+    context(scope: GraphWrite<*>)
     override fun set(
         name: String,
         value: IValue?,
     ) {
+        scope.checkWrite()
         storage.setEdgeProperties(storageId, mapOf(name to value))
     }
 
@@ -142,7 +147,9 @@ public abstract class AbcEdge : AbcEntity() {
     // snapshot contract regardless of the backing storage.
     override fun asMap(): Map<String, IValue> = storage.getEdgeProperties(storageId).toMap()
 
+    context(scope: GraphWrite<*>)
     override fun update(props: Map<String, IValue?>) {
+        scope.checkWrite()
         storage.setEdgeProperties(storageId, props)
     }
 

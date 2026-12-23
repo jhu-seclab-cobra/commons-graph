@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
@@ -38,19 +39,19 @@ internal class PosetTraitCopyLabelTest {
 
     @Test
     fun `copyLabel adds to beside from and keeps other labels`() {
-        graph.addEdge("a", "b", "rel", c)
-        val ab = graph.addEdge("a", "b", "rel", other)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", other) }
 
-        graph.copyLabel(c, p)
+        graph.storage.atomic { graph.copyLabel(c, p) }
 
         assertEquals(setOf(c, p, other), ab.labels)
     }
 
     @Test
     fun `copyLabel makes edge a carrier of both labels`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.copyLabel(c, p)
+        graph.storage.atomic { graph.copyLabel(c, p) }
 
         assertEquals(listOf(ab), graph.getLabeledEdges(c).toList())
         assertEquals(listOf(ab), graph.getLabeledEdges(p).toList())
@@ -58,10 +59,10 @@ internal class PosetTraitCopyLabelTest {
 
     @Test
     fun `copyLabel skips edges failing cond`() {
-        val ab = graph.addEdge("a", "b", "keep", c)
-        val bd = graph.addEdge("b", "d", "copy", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "keep", c) }
+        val bd = graph.storage.atomic { graph.addEdge("b", "d", "copy", c) }
 
-        graph.copyLabel(c, p) { it.eTag == "copy" }
+        graph.storage.atomic { graph.copyLabel(c, p) { it.eTag == "copy" } }
 
         assertEquals(setOf(c), ab.labels)
         assertEquals(setOf(c, p), bd.labels)
@@ -69,32 +70,32 @@ internal class PosetTraitCopyLabelTest {
 
     @Test
     fun `copyLabel from equal to is no-op`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.copyLabel(c, c)
+        graph.storage.atomic { graph.copyLabel(c, c) }
 
         assertEquals(setOf(c), ab.labels)
     }
 
     @Test
     fun `copyLabel leaves an edge already carrying to unrecorded`() {
-        graph.addEdge("a", "b", "rel", c)
-        graph.addEdge("a", "b", "rel", p)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", p) }
         val count = graph.labelIndex.recordCount
 
-        val cursor = graph.copyLabel(c, p)
+        val cursor = graph.storage.atomic { graph.copyLabel(c, p) }
 
         assertEquals(count, cursor)
     }
 
     @Test
     fun `copyLabel since its cursor copies only later records`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
-        val cursor = graph.copyLabel(c, p)
-        graph.delEdge("a", "b", "rel", p)
-        val bd = graph.addEdge("b", "d", "rel", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        val cursor = graph.storage.atomic { graph.copyLabel(c, p) }
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", p) }
+        val bd = graph.storage.atomic { graph.addEdge("b", "d", "rel", c) }
 
-        graph.copyLabel(c, p, since = cursor)
+        graph.storage.atomic { graph.copyLabel(c, p, since = cursor) }
 
         assertEquals(setOf(c), ab.labels)
         assertEquals(setOf(c, p), bd.labels)
@@ -102,22 +103,22 @@ internal class PosetTraitCopyLabelTest {
 
     @Test
     fun `copyLabel copies an edge recorded under from again after the cursor`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
-        val cursor = graph.copyLabel(c, p)
-        graph.delEdge("a", "b", "rel", p)
-        graph.addEdge("a", "b", "rel", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        val cursor = graph.storage.atomic { graph.copyLabel(c, p) }
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", p) }
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.copyLabel(c, p, since = cursor)
+        graph.storage.atomic { graph.copyLabel(c, p, since = cursor) }
 
         assertEquals(setOf(c, p), ab.labels)
     }
 
     @Test
     fun `copyLabel skips a deleted edge`() {
-        graph.addEdge("a", "b", "rel", c)
-        graph.delEdge("a", "b", "rel")
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        graph.storage.atomic { graph.delEdge("a", "b", "rel") }
 
-        graph.copyLabel(c, p)
+        graph.storage.atomic { graph.copyLabel(c, p) }
 
         assertTrue(graph.getLabeledEdges(p).none())
         assertTrue(graph.labelIndex.candidates(c).isEmpty())
@@ -128,13 +129,13 @@ internal class PosetTraitCopyLabelTest {
         val storage = LayeredStorageImpl()
         val layered = TestGraph(storage)
         listOf("a", "b").forEach { layered.addNode(it) }
-        layered.addEdge("a", "b", "rel", c)
+        layered.storage.atomic { layered.addEdge("a", "b", "rel", c) }
         storage.freeze()
-        layered.delEdge("a", "b", "rel", c)
-        val cursor = layered.copyLabel(c, p)
-        storage.clearActiveLayer()
+        layered.storage.atomic { layered.delEdge("a", "b", "rel", c) }
+        val cursor = layered.storage.atomic { layered.copyLabel(c, p) }
+        storage.atomic { storage.clearActiveLayer() }
 
-        layered.copyLabel(c, p, since = cursor)
+        layered.storage.atomic { layered.copyLabel(c, p, since = cursor) }
 
         assertEquals(setOf(c, p), layered.getEdge("a", "b", "rel")!!.labels)
     }
@@ -145,16 +146,16 @@ internal class PosetTraitCopyLabelTest {
         val nodes = listOf("a", "b", "d")
         for ((i, src) in nodes.withIndex()) {
             for ((j, dst) in nodes.withIndex()) {
-                graph.addEdge(src, dst, "t$i$j", labels[(i + j) % labels.size])
-                if (i == j) graph.addEdge(src, dst, "t$i$j", labels[(i + 1) % labels.size])
+                graph.storage.atomic { graph.addEdge(src, dst, "t$i$j", labels[(i + j) % labels.size]) }
+                if (i == j) graph.storage.atomic { graph.addEdge(src, dst, "t$i$j", labels[(i + 1) % labels.size]) }
             }
         }
-        val cursor = graph.copyLabel(other, c)
-        graph.delEdge("a", "b", "t01", p)
-        graph.addEdge("b", "a", "t10", other)
+        val cursor = graph.storage.atomic { graph.copyLabel(other, c) }
+        graph.storage.atomic { graph.delEdge("a", "b", "t01", p) }
+        graph.storage.atomic { graph.addEdge("b", "a", "t10", other) }
 
-        graph.copyLabel(other, c, since = cursor)
-        graph.copyLabel(c, p)
+        graph.storage.atomic { graph.copyLabel(other, c, since = cursor) }
+        graph.storage.atomic { graph.copyLabel(c, p) }
 
         assertTrue(graph.getAllEdges { other in it.labels }.all { c in it.labels })
         assertTrue(graph.getAllEdges { c in it.labels }.all { p in it.labels })
@@ -172,13 +173,19 @@ internal class PosetTraitCopyLabelTest {
         val counted = TestGraph(storage)
         val nodes = (0 until 60).map { "n$it" }
         nodes.forEach { counted.addNode(it) }
-        nodes.zipWithNext().forEach { (src, dst) -> counted.addEdge(src, dst, "earlier", c) }
-        nodes.zipWithNext().forEach { (src, dst) -> counted.addEdge(dst, src, "unrelated", other) }
-        val cursor = counted.copyLabel(c, p)
-        listOf("n0" to "n2", "n1" to "n3").forEach { (src, dst) -> counted.addEdge(src, dst, "later", c) }
+        nodes.zipWithNext().forEach { (src, dst) -> counted.storage.atomic { counted.addEdge(src, dst, "earlier", c) } }
+        nodes.zipWithNext().forEach { (src, dst) ->
+            counted.storage.atomic { counted.addEdge(dst, src, "unrelated", other) }
+        }
+        val cursor = counted.storage.atomic { counted.copyLabel(c, p) }
+        listOf("n0" to "n2", "n1" to "n3").forEach { (src, dst) ->
+            counted.storage.atomic { counted.addEdge(src, dst, "later", c) }
+        }
 
-        val laterReads = storage.membershipChecksDuring { counted.copyLabel(c, p, since = cursor) }
-        val fullReads = storage.membershipChecksDuring { counted.copyLabel(c, p) }
+        val laterReads = storage.membershipChecksDuring {
+            counted.storage.atomic { counted.copyLabel(c, p, since = cursor) }
+        }
+        val fullReads = storage.membershipChecksDuring { counted.storage.atomic { counted.copyLabel(c, p) } }
 
         assertEquals(2, laterReads)
         assertEquals(nodes.size - 1 + 2, fullReads)

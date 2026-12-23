@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 
 /** Write operations valid on the entering thread during one [GraphWriter.write] callback. */
@@ -29,33 +30,53 @@ public class StorageWriteScope internal constructor(
     }
 
     /** Validates and admits captured node content without recapturing registered payloads. */
-    public fun setNodeContents(id: Int, properties: Map<String, PropertyValue?>): Unit = access {
-        registered().setNodeContents(id, properties)
+    context(scope: GraphWrite<*>)
+    public fun setNodeContents(id: Int, properties: Map<String, PropertyValue?>): Unit {
+        scope.checkWrite()
+        access {
+            registered().setNodeContents(id, properties)
+        }
     }
 
     /** Publishes complete captured field/cell/membership updates under one guard. */
-    public fun setEdgeContents(id: Int, properties: Map<String, PropertyValue?>): Unit = access {
-        registered().setEdgeContents(id, properties)
+    context(scope: GraphWrite<*>)
+    public fun setEdgeContents(id: Int, properties: Map<String, PropertyValue?>): Unit {
+        scope.checkWrite()
+        access {
+            registered().setEdgeContents(id, properties)
+        }
     }
 
     /** Captures a complete node field once; null deletes the field. */
-    public fun <T : Any> setNodeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit = access {
-        registered().setNodeField(id, key, value)
+    context(scope: GraphWrite<*>)
+    public fun <T : Any> setNodeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit {
+        scope.checkWrite()
+        access {
+            registered().setNodeField(id, key, value)
+        }
     }
 
     /** Captures a complete edge field once; null deletes the field. */
-    public fun <T : Any> setEdgeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit = access {
-        registered().setEdgeField(id, key, value)
+    context(scope: GraphWrite<*>)
+    public fun <T : Any> setEdgeProperty(id: Int, key: PropertyKey<T>, value: T?): Unit {
+        scope.checkWrite()
+        access {
+            registered().setEdgeField(id, key, value)
+        }
     }
 
     /** Publishes one captured cell and its family membership under the current write guard. */
+    context(scope: GraphWrite<*>)
     public fun <T : Any> setEdgeCell(
         id: Int,
         key: IndexedPropertyKey<T>,
         first: String,
         second: String,
         value: T?,
-    ): Unit = access { registered().setEdgeCell(id, key, first to second, value) }
+    ): Unit {
+        scope.checkWrite()
+        access { registered().setEdgeCell(id, key, first to second, value) }
+    }
 
     private fun registered(): LayeredStorageImpl = checkNotNull(typed) { "Storage has no registered field capability" }
 
@@ -67,18 +88,32 @@ public class StorageWriteScope internal constructor(
         access { storage.addEdge(src, dst, tag, properties) }
 
     /** Applies captured updates; null deletes a property, unlike stored NullVal. */
-    public fun setNodeProperties(id: Int, properties: Map<String, IValue?>): Unit =
+    context(scope: GraphWrite<*>)
+    public fun setNodeProperties(id: Int, properties: Map<String, IValue?>): Unit {
+        scope.checkWrite()
         access { storage.setNodeProperties(id, properties) }
+    }
 
     /** Applies captured edge updates under the current property-family rules. */
-    public fun setEdgeProperties(id: Int, properties: Map<String, IValue?>): Unit =
+    context(scope: GraphWrite<*>)
+    public fun setEdgeProperties(id: Int, properties: Map<String, IValue?>): Unit {
+        scope.checkWrite()
         access { storage.setEdgeProperties(id, properties) }
+    }
 
     /** Deletes an existing active node and its incident edges; frozen nodes retain their error. */
-    public fun deleteNode(id: Int): Unit = access { storage.deleteNode(id) }
+    context(scope: GraphWrite<*>)
+    public fun deleteNode(id: Int): Unit {
+        scope.checkWrite()
+        access { storage.deleteNode(id) }
+    }
 
     /** Deletes an existing edge, including supported frozen-edge deletion. */
-    public fun deleteEdge(id: Int): Unit = access { storage.deleteEdge(id) }
+    context(scope: GraphWrite<*>)
+    public fun deleteEdge(id: Int): Unit {
+        scope.checkWrite()
+        access { storage.deleteEdge(id) }
+    }
 
     /** Captures metadata content; null deletes the name. */
     public fun setMeta(name: String, value: IValue?): Unit = access { storage.setMeta(name, value) }

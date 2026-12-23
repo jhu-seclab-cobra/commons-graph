@@ -6,6 +6,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,8 +23,8 @@ internal class RetirementIndexTest {
         target.hold()
         val other = view.openBuffer(codec)
         val naming = view.addNode(mapOf("ref" to ReferenceEnumerationFixture.refs(first)))
-        view.setNodeProperties(naming, mapOf("ref" to ReferenceEnumerationFixture.refs(second)))
-        view.setNodeProperties(naming, mapOf("ref" to null))
+        view.atomic { view.setNodeProperties(naming, mapOf("ref" to ReferenceEnumerationFixture.refs(second))) }
+        view.atomic { view.setNodeProperties(naming, mapOf("ref" to null)) }
         view.setMeta("meta_ref", ReferenceEnumerationFixture.refs(first))
         view.setMeta("meta_ref", null)
         other.hold()
@@ -44,7 +45,7 @@ internal class RetirementIndexTest {
         val dead = view.addNode(emptyMap())
         target.hold()
         val other = view.openBuffer(codec)
-        view.setNodeProperties(stored, mapOf("ref" to ReferenceEnumerationFixture.refs(wanted)))
+        view.atomic { view.setNodeProperties(stored, mapOf("ref" to ReferenceEnumerationFixture.refs(wanted))) }
         other.hold()
         assertEquals(null, view.getNodeProperty(stored, "ref"))
         view.retire(listOf(target), view.retirementRoots(listOf(target), emptyList()))

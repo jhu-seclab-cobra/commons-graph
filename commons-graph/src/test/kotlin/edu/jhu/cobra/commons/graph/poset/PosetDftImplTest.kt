@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 import edu.jhu.cobra.commons.graph.storage.IStorage
@@ -97,7 +98,7 @@ internal class PosetDftImplTest {
         graph.addNode("a")
         graph.addNode("b")
 
-        graph.delEdge("a", "b", "nosuch", Label("v1"))
+        graph.storage.atomic { graph.delEdge("a", "b", "nosuch", Label("v1")) }
 
         assertFalse(graph.containEdge("a", "b", "nosuch"))
     }
@@ -190,7 +191,7 @@ internal class PosetDftImplTest {
         poset.setParents(child, mapOf("up" to parent))
         assertTrue(poset.resolveLabelId(child) != null)
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(parentId, poset.resolveLabelId(parent))
         assertNull(poset.resolveLabelId(child))

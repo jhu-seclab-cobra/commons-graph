@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
@@ -33,8 +34,8 @@ internal class TypedEdgesTest {
             object : AbcEdge.Type {
                 override val name = "LinkEdge"
             }
-        var linkType: LinkType by EntityType(default = LinkType.OTHER)
-        var level: Level by EntityType("level", default = Level.LOW)
+        val linkType: LinkType by EntityType(default = LinkType.OTHER)
+        val level: Level by EntityType("level", default = Level.LOW)
     }
 
     private fun newGraph(storage: IStorage = NativeStorageImpl()) =
@@ -48,26 +49,34 @@ internal class TypedEdgesTest {
         }
 
     private val graph = newGraph()
-    private val kind = TypedEdgeKind(Kind.SOURCE, Kind.SINK, LinkType.LINK, LinkEdge::linkType, ::kindName)
+    private val linkTypeField = TypeProperty<LinkEdge, LinkType>("linkedge_linkType", LinkType.OTHER)
+    private val levelField = TypeProperty<LinkEdge, Level>("level", Level.LOW)
+    private val kind = TypedEdgeKind(Kind.SOURCE, Kind.SINK, LinkType.LINK, linkTypeField, ::kindName)
     private val order = compareBy<Level> { it.ordinal }
 
     private fun kindName(node: AbcNode): String? = (node as TypeNode).kind.name
 
-    private fun node(id: String, kind: Kind) = graph.addNode(id).also { it.kind = kind }
+    private fun node(id: String, kind: Kind) = graph.addNode(id).also {
+        graph.storage.atomic { kindField.set(it, kind) }
+    }
 
     private val from = node("from", Kind.SOURCE)
     private val to = node("to", Kind.SINK)
 
     @Test
     fun `a wrong source type fails before any write`() {
-        val failure = assertFailsWith<IllegalArgumentException> { graph.addTypedEdge(to, to, kind) }
+        val failure = assertFailsWith<IllegalArgumentException> {
+            graph.storage.atomic { graph.addTypedEdge(to, to, kind) }
+        }
         assertEquals("Node to must be SOURCE", failure.message)
         assertEquals(0, graph.getAllEdges().count())
     }
 
     @Test
     fun `a wrong destination type fails before any write`() {
-        val failure = assertFailsWith<IllegalArgumentException> { graph.addTypedEdge(from, from, kind) }
+        val failure = assertFailsWith<IllegalArgumentException> {
+            graph.storage.atomic { graph.addTypedEdge(from, from, kind) }
+        }
         assertEquals("Node from must be SINK", failure.message)
         assertEquals(0, graph.getAllEdges().count())
     }
@@ -76,7 +85,9 @@ internal class TypedEdgesTest {
     fun `a rejected payload leaves the graph unchanged`() {
         var recorded = false
         assertFailsWith<IllegalStateException> {
-            graph.addTypedEdge(from, to, kind, validate = { error("rejected") }, record = { recorded = true })
+            graph.storage.atomic {
+                graph.addTypedEdge(from, to, kind, validate = { error("rejected") }, record = { recorded = true })
+            }
         }
         assertFalse(recorded)
         assertEquals(0, graph.getAllEdges().count())
@@ -85,9 +96,14 @@ internal class TypedEdgesTest {
     @Test
     fun `a repeated insertion keeps one edge and records the payload again`() {
         val seen = ArrayList<String>()
-        val record = { payload: String -> { edge: LinkEdge -> edge["note"] = payload.strVal; seen += payload } }
-        val first = graph.addTypedEdge(from, to, kind, record = record("one"))
-        val second = graph.addTypedEdge(from, to, kind, record = record("two"))
+        val record = { payload: String ->
+            { edge: LinkEdge ->
+                graph.storage.atomic { edge["note"] = payload.strVal }
+                seen += payload
+            }
+        }
+        val first = graph.storage.atomic { graph.addTypedEdge(from, to, kind, record = record("one")) }
+        val second = graph.storage.atomic { graph.addTypedEdge(from, to, kind, record = record("two")) }
         assertEquals(first.storageId, second.storageId)
         assertEquals(1, graph.getAllEdges().count())
         assertEquals(LinkType.LINK, first.linkType)
@@ -97,22 +113,25 @@ internal class TypedEdgesTest {
 
     @Test
     fun `a higher level replaces a lower one and a lower one does not replace a higher one`() {
-        fun insert(level: Level) = graph.addTypedEdge(from, to, kind) { raiseProperty(it, LinkEdge::level, level, order) }
+        fun insert(level: Level) = graph.storage.atomic {
+            graph.addTypedEdge(from, to, kind) { raiseProperty(it, levelField, level, order) }
+        }
         assertEquals(Level.LOW, insert(Level.LOW).level)
         assertEquals(Level.HIGH, insert(Level.HIGH).level)
         assertEquals(Level.HIGH, insert(Level.LOW).level)
-        assertFalse(raiseProperty(insert(Level.HIGH), LinkEdge::level, Level.HIGH, order))
+        assertFalse(graph.storage.atomic { raiseProperty(insert(Level.HIGH), levelField, Level.HIGH, order) })
     }
 
     @Test
     fun `children are listed over one edge type`() {
         val other = node("other", Kind.SINK)
-        graph.addTypedEdge(from, to, kind)
-        graph.addEdge(from.id, other.id, LinkType.OTHER.name).linkType = LinkType.OTHER
-        val children = graph.getTypedChildren(from, Kind.SOURCE, ::kindName, LinkType.LINK, LinkEdge::linkType)
+        graph.storage.atomic { graph.addTypedEdge(from, to, kind) }
+        val otherEdge = graph.addEdge(from.id, other.id, LinkType.OTHER.name)
+        graph.storage.atomic { linkTypeField.set(otherEdge, LinkType.OTHER) }
+        val children = graph.getTypedChildren(from, Kind.SOURCE, ::kindName, LinkType.LINK, linkTypeField)
         assertEquals(listOf("to"), children.map { it.id }.toList())
         val failure = assertFailsWith<IllegalArgumentException> {
-            graph.getTypedChildren(to, Kind.SOURCE, ::kindName, LinkType.LINK, LinkEdge::linkType)
+            graph.getTypedChildren(to, Kind.SOURCE, ::kindName, LinkType.LINK, linkTypeField)
         }
         assertEquals("Node to must be SOURCE", failure.message)
     }
@@ -132,8 +151,8 @@ internal class TypedEdgesTest {
     @Test
     fun `selected targets keep the order of the selection`() {
         val second = node("second", Kind.SINK)
-        val edgeToSecond = graph.addTypedEdge(from, second, kind)
-        val edgeToFirst = graph.addTypedEdge(from, to, kind)
+        val edgeToSecond = graph.storage.atomic { graph.addTypedEdge(from, second, kind) }
+        val edgeToFirst = graph.storage.atomic { graph.addTypedEdge(from, to, kind) }
         val targets = graph.getSelectedTargets(from, Kind.SOURCE, ::kindName, Label.INFIMUM) { id, label ->
             assertEquals("from" to Label.INFIMUM, id to label)
             listOf(edgeToSecond, edgeToFirst, edgeToSecond)
@@ -144,11 +163,11 @@ internal class TypedEdgesTest {
     @Test
     fun `the supremum label returns the source of every incoming edge of the type`() {
         val second = node("second", Kind.SOURCE)
-        graph.addTypedEdge(from, to, kind)
-        graph.addTypedEdge(second, to, kind)
+        graph.storage.atomic { graph.addTypedEdge(from, to, kind) }
+        graph.storage.atomic { graph.addTypedEdge(second, to, kind) }
         graph.addEdge(to.id, from.id, LinkType.OTHER.name)
         val sources = graph.getSelectedSources(
-            to, Kind.SINK, ::kindName, LinkType.LINK, LinkEdge::linkType, Label.SUPREMUM,
+            to, Kind.SINK, ::kindName, LinkType.LINK, linkTypeField, Label.SUPREMUM,
         ) { _, _ -> error("not called under the supremum label") }
         assertEquals(setOf("from", "second"), sources.map { it.id }.toSet())
     }
@@ -156,11 +175,11 @@ internal class TypedEdgesTest {
     @Test
     fun `another label returns only the sources whose selection holds the edge`() {
         val second = node("second", Kind.SOURCE)
-        val own = graph.addTypedEdge(from, to, kind)
-        graph.addTypedEdge(second, to, kind)
+        val own = graph.storage.atomic { graph.addTypedEdge(from, to, kind) }
+        graph.storage.atomic { graph.addTypedEdge(second, to, kind) }
         val label = Label("1")
         val sources = graph.getSelectedSources(
-            to, Kind.SINK, ::kindName, LinkType.LINK, LinkEdge::linkType, label,
+            to, Kind.SINK, ::kindName, LinkType.LINK, linkTypeField, label,
         ) { id, selected ->
             assertEquals(label, selected)
             if (id == "from") listOf(own) else emptyList()

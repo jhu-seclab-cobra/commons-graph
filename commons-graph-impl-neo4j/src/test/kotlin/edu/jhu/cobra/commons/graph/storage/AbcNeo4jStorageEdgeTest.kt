@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -138,7 +139,7 @@ internal class AbcNeo4jStorageEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.setEdgeProperties(e, mapOf("w" to 42.intVal))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("w" to 42.intVal)) }
         assertEquals(42, (storage.getEdgeProperties(e)["w"] as IntVal).core)
     }
 
@@ -147,7 +148,7 @@ internal class AbcNeo4jStorageEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel", mapOf("x" to "y".strVal, "z" to "w".strVal))
-        storage.setEdgeProperties(e, mapOf("x" to null))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("x" to null)) }
         assertNull(storage.getEdgeProperties(e)["x"])
         assertEquals("w", (storage.getEdgeProperties(e)["z"] as StrVal).core)
     }
@@ -159,14 +160,14 @@ internal class AbcNeo4jStorageEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertFalse(storage.containsEdge(e))
         assertEquals(0, storage.edgeIDs.size)
     }
 
     @Test
     fun `deleteEdge throws EntityNotExistException for missing edge`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteEdge(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteEdge(-1) } }
     }
 
     // -- adjacency --

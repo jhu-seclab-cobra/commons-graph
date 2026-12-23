@@ -10,6 +10,7 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.RESERVED_NODE_PROPS
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.nodeIdKey
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.poset.PosetDftImpl
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
@@ -32,7 +33,7 @@ internal class RowKindTest {
         val storage = NativeStorageImpl()
         val graph = TestMultipleGraph(storage)
         val node = graph.addNode("a")
-        node["label"] = StrVal("text")
+        storage.atomic { node["label"] = StrVal("text") }
         val edge = graph.addEdge(node.id, node.id, "self")
         val poset = PosetDftImpl(storage)
         poset.setParents(Label("child"), mapOf("parent" to Label("root")))
@@ -58,7 +59,7 @@ internal class RowKindTest {
         val label = checkNotNull(poset.resolveLabelId(Label("root")))
         val edge = storage.addEdge(node.storageId, label, "mixed")
         assertFailsWith<IllegalStateException> { storage.getEdgeRowKind(edge) }
-        storage.deleteNode(unknown)
+        storage.atomic { storage.deleteNode(unknown) }
         assertFailsWith<EntityNotExistException> { storage.getNodeId(unknown) }
     }
 
@@ -68,18 +69,18 @@ internal class RowKindTest {
         val schema = StorageSchema(listOf(nodeIdKey, nodeOwnersKey, key, textPropertyKey("type")))
         StorageAccess(LayeredStorageImpl(schema)).use { storage ->
             val node = TestMultipleGraph(storage, "one").addNode("a")
-            TestMultipleGraph(storage, "two").claimNode(node)
+            storage.atomic { TestMultipleGraph(storage, "two").claimNode(node) }
             val row = node.storageId
             assertEquals(RESERVED_NODE_PROPS, storage.getNodeProperties(row).keys)
             assertEquals("a", storage.getNodeId(row))
             val owners = checkNotNull(storage.registered.getNodeContent(row, nodeOwnersKey.name))
             assertEquals(setOf("one", "two"), owners.get(nodeOwnersKey).names)
-            node[key.name] = StrVal("type")
+            storage.atomic { node[key.name] = StrVal("type") }
             assertEquals("type", storage.registered.getNodeContent(row, key.name)?.get(key))
-            assertFailsWith<IllegalArgumentException> { node[key.name] = IntVal(1) }
+            assertFailsWith<IllegalArgumentException> { storage.atomic { node[key.name] = IntVal(1) } }
             for (invalid in listOf(StrVal("one"), SetVal(IntVal(1)))) {
                 assertFailsWith<IllegalArgumentException> {
-                    storage.setNodeProperties(row, mapOf(nodeOwnersKey.name to invalid))
+                    storage.atomic { storage.setNodeProperties(row, mapOf(nodeOwnersKey.name to invalid)) }
                 }
             }
             assertEquals(owners.snapshot(), storage.getNodeProperty(row, nodeOwnersKey.name))

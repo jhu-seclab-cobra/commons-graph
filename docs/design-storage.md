@@ -10,7 +10,7 @@
 
 The storage layer is the **backend-agnostic directed property graph engine**. It manages nodes and edges identified by auto-generated `Int` IDs, per-node and per-edge properties, adjacency indices (incoming/outgoing edge sets per node), edge structural metadata (source, destination, tag), and graph-level metadata. It does not know about domain types (`Label`).
 
-`IStorage` uses auto-generated `Int` IDs. `addNode()` returns a new `Int` ID; `addEdge()` returns a new `Int` ID. The graph layer manages the `NodeID` (String) to storage `Int` mapping externally.
+`setNodeProperties`, `setEdgeProperties`, `deleteNode`, `deleteEdge` and `LayeredStorage.clearActiveLayer` require [GraphWrite](design-graph.md#graphwrite) on every backend. Row creation, metadata, transfer, import, whole-store `clear` and `close` keep their own access rules. `IStorage` uses auto-generated `Int` IDs. `addNode()` returns a new `Int` ID; `addEdge()` returns a new `Int` ID. The graph layer manages the `NodeID` (String) to storage `Int` mapping externally.
 
 `IStorage` extends `Flushable`. In-memory implementations (`NativeStorageImpl`, `NativeConcurStorageImpl`, `LayeredStorageImpl`) implement `flush()` as a no-op. Persistent backends (MapDB, Neo4j) perform actual flush-to-disk. Resource lifecycle (file handles, database connections) is the concrete implementation's responsibility, not the `IStorage` contract.
 
@@ -182,13 +182,14 @@ Storage and merge exceptions extend `GraphException`, an abstract `Exception` wi
 ## Caller Examples
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 
 val storage = LayeredStorageImpl()
 val node = storage.addNode()
 storage.freeze()
 storage.addNode()
-storage.clearActiveLayer()
+storage.atomic { storage.clearActiveLayer() }
 check(storage.nodeIDs == setOf(node))
 ```
 

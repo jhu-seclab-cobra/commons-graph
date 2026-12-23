@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,25 +34,25 @@ internal class PosetTraitTest {
         graph.addNode("b")
         val from = Label("from")
         val to = Label("to")
-        val edge = graph.addEdge("a", "b", "rel", from)
-        graph.copyLabel(from, to)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", from) }
+        graph.storage.atomic { graph.copyLabel(from, to) }
         val visited = ArrayList<String>()
-        val cursor = graph.visitLabeledEdgesSince(from) { visited += it.id; null }
+        val cursor = graph.storage.atomic { graph.visitLabeledEdgesSince(from) { visited += it.id; null } }
         assertEquals(listOf(edge.id), visited)
-        graph.setLabels(edge, edge.labels)
-        val targetCursor = graph.visitLabeledEdgesSince(to) { null }
+        graph.storage.atomic { graph.setLabels(edge, edge.labels) }
+        val targetCursor = graph.storage.atomic { graph.visitLabeledEdgesSince(to) { null } }
         visited.clear()
-        val next = graph.visitLabeledEdgesSince(from, cursor) { visited += it.id; to }
+        val next = graph.storage.atomic { graph.visitLabeledEdgesSince(from, cursor) { visited += it.id; to } }
         assertEquals(listOf(edge.id), visited)
         assertTrue(next > cursor)
         visited.clear()
-        graph.visitLabeledEdgesSince(from, next) { visited += it.id; null }
+        graph.storage.atomic { graph.visitLabeledEdgesSince(from, next) { visited += it.id; null } }
         assertEquals(emptyList(), visited)
-        graph.visitLabeledEdgesSince(to, targetCursor) { visited += it.id; null }
+        graph.storage.atomic { graph.visitLabeledEdgesSince(to, targetCursor) { visited += it.id; null } }
         assertEquals(listOf(edge.id), visited)
         visited.clear()
-        graph.delEdge("a", "b", "rel", from)
-        graph.visitLabeledEdgesSince(from) { visited += it.id; null }
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", from) }
+        graph.storage.atomic { graph.visitLabeledEdgesSince(from) { visited += it.id; null } }
         assertEquals(emptyList(), visited)
     }
 
@@ -70,7 +71,7 @@ internal class PosetTraitTest {
         graph.addNode("b")
         val label = Label("v1")
 
-        val edge = graph.addEdge("a", "b", "rel", label)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", label) }
 
         assertTrue(label in edge.labels)
     }
@@ -81,9 +82,9 @@ internal class PosetTraitTest {
         graph.addNode("b")
         val l1 = Label("a")
         val l2 = Label("b")
-        graph.addEdge("a", "b", "rel", l1)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", l1) }
 
-        graph.addEdge("a", "b", "rel", l2)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", l2) }
 
         val edge = graph.getEdge("a", "b", "rel")!!
         assertTrue(edge.labels.containsAll(setOf(l1, l2)))
@@ -94,9 +95,9 @@ internal class PosetTraitTest {
         graph.addNode("a")
         graph.addNode("b")
         val label = Label("v1")
-        graph.addEdge("a", "b", "rel", label)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", label) }
 
-        graph.addEdge("a", "b", "rel", label)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", label) }
 
         val edge = graph.getEdge("a", "b", "rel")!!
         assertEquals(1, edge.labels.size)
@@ -105,13 +106,13 @@ internal class PosetTraitTest {
     @Test
     fun `addEdge with label missing src throws EntityNotExistException`() {
         graph.addNode("b")
-        assertFailsWith<EntityNotExistException> { graph.addEdge("a", "b", "rel", Label("v1")) }
+        assertFailsWith<EntityNotExistException> { graph.storage.atomic { graph.addEdge("a", "b", "rel", Label("v1")) } }
     }
 
     @Test
     fun `addEdge with label missing dst throws EntityNotExistException`() {
         graph.addNode("a")
-        assertFailsWith<EntityNotExistException> { graph.addEdge("a", "b", "rel", Label("v1")) }
+        assertFailsWith<EntityNotExistException> { graph.storage.atomic { graph.addEdge("a", "b", "rel", Label("v1")) } }
     }
 
     @Test
@@ -120,10 +121,10 @@ internal class PosetTraitTest {
         graph.addNode("b")
         val l1 = Label("a")
         val l2 = Label("b")
-        graph.addEdge("a", "b", "rel", l1)
-        graph.addEdge("a", "b", "rel", l2)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", l1) }
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", l2) }
 
-        graph.delEdge("a", "b", "rel", l1)
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", l1) }
 
         assertTrue(graph.containEdge("a", "b", "rel"))
         val edge = graph.getEdge("a", "b", "rel")!!
@@ -136,9 +137,9 @@ internal class PosetTraitTest {
         graph.addNode("a")
         graph.addNode("b")
         val label = Label("only")
-        graph.addEdge("a", "b", "rel", label)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", label) }
 
-        graph.delEdge("a", "b", "rel", label)
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", label) }
 
         assertFalse(graph.containEdge("a", "b", "rel"))
     }
@@ -148,7 +149,7 @@ internal class PosetTraitTest {
         graph.addNode("a")
         graph.addNode("b")
 
-        graph.delEdge("a", "b", "missing", Label("v1"))
+        graph.storage.atomic { graph.delEdge("a", "b", "missing", Label("v1")) }
 
         assertFalse(graph.containEdge("a", "b", "missing"))
     }
@@ -158,9 +159,9 @@ internal class PosetTraitTest {
         graph.addNode("a")
         graph.addNode("b")
         val label = Label("a")
-        graph.addEdge("a", "b", "rel", label)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", label) }
 
-        graph.delEdge("a", "b", "rel", Label("unrelated"))
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", Label("unrelated")) }
 
         assertTrue(graph.containEdge("a", "b", "rel"))
         assertTrue(label in graph.getEdge("a", "b", "rel")!!.labels)
@@ -172,7 +173,7 @@ internal class PosetTraitTest {
         graph.addNode("b")
         graph.addEdge("a", "b", "rel")
 
-        graph.delEdge("a", "b", "rel", Label("unrelated"))
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", Label("unrelated")) }
 
         assertTrue(graph.containEdge("a", "b", "rel"))
     }
@@ -188,7 +189,7 @@ internal class PosetTraitTest {
         assertNull(graph.getEdge("a", "b", "fresh"))
 
         val label = Label("v1")
-        val edge = graph.addEdge("a", "b", "fresh", label)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "fresh", label) }
 
         assertNotNull(edge)
         assertTrue(graph.containEdge("a", "b", "fresh"))

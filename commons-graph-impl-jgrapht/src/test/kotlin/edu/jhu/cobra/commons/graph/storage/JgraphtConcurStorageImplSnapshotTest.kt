@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.strVal
@@ -111,7 +112,7 @@ internal class JgraphtConcurStorageImplSnapshotTest {
                 try {
                     for (i in (t * 25) until ((t + 1) * 25)) {
                         try {
-                            storage.deleteNode(nodeIds[i])
+                            storage.atomic { storage.deleteNode(nodeIds[i]) }
                         } catch (e: EntityNotExistException) {
                             // acceptable
                         }
@@ -150,7 +151,7 @@ internal class JgraphtConcurStorageImplSnapshotTest {
                         when (i % 4) {
                             0 -> storage.nodeIDs
                             1 -> storage.getNodeProperties(node1)
-                            2 -> storage.setNodeProperties(node1, mapOf("counter" to i.intVal))
+                            2 -> storage.atomic { storage.setNodeProperties(node1, mapOf("counter" to i.intVal)) }
                             3 -> storage.getOutgoingEdges(node1)
                         }
                     }

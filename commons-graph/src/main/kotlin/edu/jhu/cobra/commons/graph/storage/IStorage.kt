@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import java.io.Flushable
 import java.util.concurrent.locks.Lock
@@ -85,6 +86,7 @@ public interface IStorage : Flushable {
      * @param properties Property updates.
      * @throws EntityNotExistException If node does not exist.
      */
+    context(scope: GraphWrite<*>)
     public fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
@@ -96,6 +98,7 @@ public interface IStorage : Flushable {
      * @param id The node ID.
      * @throws EntityNotExistException If node does not exist.
      */
+    context(scope: GraphWrite<*>)
     public fun deleteNode(id: Int)
 
     // ============================================================================
@@ -193,6 +196,7 @@ public interface IStorage : Flushable {
      * @param properties Property updates.
      * @throws EntityNotExistException If edge does not exist.
      */
+    context(scope: GraphWrite<*>)
     public fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
@@ -204,6 +208,7 @@ public interface IStorage : Flushable {
      * @param id The edge ID.
      * @throws EntityNotExistException If edge does not exist.
      */
+    context(scope: GraphWrite<*>)
     public fun deleteEdge(id: Int)
 
     // ============================================================================

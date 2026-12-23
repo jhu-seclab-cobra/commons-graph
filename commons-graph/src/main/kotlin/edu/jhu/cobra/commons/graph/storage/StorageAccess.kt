@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import java.util.concurrent.locks.Lock
 
@@ -13,12 +14,14 @@ public interface GraphReader {
 /** Supplies compound writes and physical-layer lifecycle, independently of the read capability. */
 public interface GraphWriter {
     /** Calls [action] under one guard; excludes other threads without promising callback rollback. */
+    context(scope: GraphWrite<*>)
     public fun <R> write(action: (StorageWriteScope) -> R): R
 
     /** Merges visible content into the Frozen layer. */
     public fun freeze()
 
     /** Drops the Active layer's changes. */
+    context(scope: GraphWrite<*>)
     public fun clearActiveLayer()
 
     /** Removes data and ends the current stored entity lifetime. */
@@ -100,49 +103,69 @@ public class StorageAccess(
     override fun validateEdge(tag: String, properties: ContentUpdates): Unit =
         guard.write { registered().validateContents(properties, tag) }
 
-    override fun setNodeContents(id: Int, properties: ContentUpdates): Unit =
+    context(scope: GraphWrite<*>)
+    override fun setNodeContents(id: Int, properties: ContentUpdates): Unit {
+        scope.checkWrite()
         guard.write { registered().setNodeContents(id, properties) }
+    }
 
-    override fun setEdgeContents(id: Int, properties: ContentUpdates): Unit =
+    context(scope: GraphWrite<*>)
+    override fun setEdgeContents(id: Int, properties: ContentUpdates): Unit {
+        scope.checkWrite()
         guard.write { registered().setEdgeContents(id, properties) }
+    }
 
-    internal fun addCapturedNode(properties: ContentMap): Int =
-        writer.write { write ->
+    context(scope: GraphWrite<*>)
+    internal fun addCapturedNode(properties: ContentMap): Int {
+        scope.checkWrite()
+        return writer.write { write ->
             if (properties.isEmpty()) return@write write.addNode()
             write.validateNodeContents(properties)
             val id = write.addNode()
             write.setNodeContents(id, properties)
             id
         }
+    }
 
+    context(scope: GraphWrite<*>)
     internal fun addCapturedEdge(
         src: Int,
         dst: Int,
         tag: String,
         properties: ContentMap,
-    ): Int =
-        writer.write { write ->
+    ): Int {
+        scope.checkWrite()
+        return writer.write { write ->
             if (properties.isEmpty()) return@write write.addEdge(src, dst, tag)
             write.validateEdgeContents(tag, properties)
             val id = write.addEdge(src, dst, tag)
             write.setEdgeContents(id, properties)
             id
         }
+    }
 
     /** Write-only access with compound exclusion and physical-layer lifecycle. */
     public val writer: GraphWriter = object : GraphWriter {
-        override fun <R> write(action: (StorageWriteScope) -> R): R = guard.write {
-            val lifetime = StorageScope(guard)
-            try {
-                action(StorageWriteScope(this@StorageAccess, lifetime, typed))
-            } finally {
-                lifetime.expire()
+        context(scope: GraphWrite<*>)
+        override fun <R> write(action: (StorageWriteScope) -> R): R {
+            scope.checkWrite()
+            return guard.write {
+                val lifetime = StorageScope(guard)
+                try {
+                    action(StorageWriteScope(this@StorageAccess, lifetime, typed))
+                } finally {
+                    lifetime.expire()
+                }
             }
         }
 
         override fun freeze(): Unit = this@StorageAccess.freeze()
 
-        override fun clearActiveLayer(): Unit = this@StorageAccess.clearActiveLayer()
+        context(scope: GraphWrite<*>)
+        override fun clearActiveLayer(): Unit {
+            scope.checkWrite()
+            this@StorageAccess.clearActiveLayer()
+        }
 
         override fun clear(): Unit = this@StorageAccess.clear()
     }
@@ -323,19 +346,35 @@ public class StorageAccess(
         properties: Map<String, IValue>,
     ): Int = guard.write { storage.addEdge(src, dst, tag, capture(properties)) }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit = guard.write { storage.setNodeProperties(id, captureUpdates(properties)) }
+    ): Unit {
+        scope.checkWrite()
+        guard.write { storage.setNodeProperties(id, captureUpdates(properties)) }
+    }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit = guard.write { storage.setEdgeProperties(id, captureUpdates(properties)) }
+    ): Unit {
+        scope.checkWrite()
+        guard.write { storage.setEdgeProperties(id, captureUpdates(properties)) }
+    }
 
-    override fun deleteNode(id: Int): Unit = guard.write { storage.deleteNode(id) }
+    context(scope: GraphWrite<*>)
+    override fun deleteNode(id: Int): Unit {
+        scope.checkWrite()
+        guard.write { storage.deleteNode(id) }
+    }
 
-    override fun deleteEdge(id: Int): Unit = guard.write { storage.deleteEdge(id) }
+    context(scope: GraphWrite<*>)
+    override fun deleteEdge(id: Int): Unit {
+        scope.checkWrite()
+        guard.write { storage.deleteEdge(id) }
+    }
 
     override fun setMeta(
         name: String,
@@ -354,7 +393,11 @@ public class StorageAccess(
 
     override fun freeze(): Unit = guard.write { storage.freeze() }
 
-    override fun clearActiveLayer(): Unit = guard.write { storage.clearActiveLayer() }
+    context(scope: GraphWrite<*>)
+    override fun clearActiveLayer(): Unit {
+        scope.checkWrite()
+        guard.write { storage.clearActiveLayer() }
+    }
 
     override fun clear(): Unit = guard.write { storage.clear() }
 

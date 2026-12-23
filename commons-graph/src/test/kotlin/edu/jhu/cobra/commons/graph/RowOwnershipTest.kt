@@ -15,6 +15,7 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.PROP_NODE_ID
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.ContentStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredContentStorage
 import edu.jhu.cobra.commons.graph.storage.StorageDelegate
@@ -65,7 +66,7 @@ internal class RowOwnershipTest {
     @Test
     fun `a deleted row is refused`() {
         val node = source.addNode("a")
-        source.delNode("a")
+        source.storage.atomic { source.delNode("a") }
         assertFalse(receiver.holds(node, requireClaim = false))
         assertTrue(probed.isEmpty())
     }

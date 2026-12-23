@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 
 /**
  * The open and committed buffers of one view and their chronological segments.
@@ -175,15 +176,17 @@ internal class BufferStack(
     // an edge is deleted before a node it touches.
     internal fun publish(segment: Segment) {
         if (segment.nodes.deleted.isNotEmpty()) retirementIndex?.flush()
-        segment.nodes.added.forEach { (id, properties) -> nodeIds.bind(id, base.addNodeContents(properties)) }
-        segment.nodes.changed.forEach { (id, changes) -> base.setNodeContents(nodeIds.baseOrThrow(id), changes) }
-        segment.edges.added.forEach { (id, properties) ->
-            val (src, dst, tag) = segment.structures.getValue(id)
-            edgeIds.bind(id, base.addEdgeContents(nodeIds.baseOrThrow(src), nodeIds.baseOrThrow(dst), tag, properties))
+        base.atomic {
+            segment.nodes.added.forEach { (id, properties) -> nodeIds.bind(id, base.addNodeContents(properties)) }
+            segment.nodes.changed.forEach { (id, changes) -> base.setNodeContents(nodeIds.baseOrThrow(id), changes) }
+            segment.edges.added.forEach { (id, properties) ->
+                val (src, dst, tag) = segment.structures.getValue(id)
+                edgeIds.bind(id, base.addEdgeContents(nodeIds.baseOrThrow(src), nodeIds.baseOrThrow(dst), tag, properties))
+            }
+            segment.edges.changed.forEach { (id, changes) -> base.setEdgeContents(edgeIds.baseOrThrow(id), changes) }
+            segment.edges.deleted.forEach { id -> base.deleteEdge(edgeIds.baseOrThrow(id)) }
+            segment.nodes.deleted.forEach { id -> base.deleteNode(nodeIds.baseOrThrow(id)) }
         }
-        segment.edges.changed.forEach { (id, changes) -> base.setEdgeContents(edgeIds.baseOrThrow(id), changes) }
-        segment.edges.deleted.forEach { id -> base.deleteEdge(edgeIds.baseOrThrow(id)) }
-        segment.nodes.deleted.forEach { id -> base.deleteNode(nodeIds.baseOrThrow(id)) }
         segment.meta.forEach { (name, value) -> base.setMeta(name, value) }
     }
 }

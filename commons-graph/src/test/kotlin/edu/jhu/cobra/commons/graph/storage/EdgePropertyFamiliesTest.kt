@@ -7,6 +7,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.Test
@@ -39,10 +40,10 @@ internal class EdgePropertyFamiliesTest {
             assertEquals(families, storage.propertyFamilies)
             assertEquals(before, storage.getEdgeProperties(id))
         }
-        storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "b".strVal))
+        storage.atomic { storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "b".strVal)) }
         storage.freeze()
         assertNull(storage.getEdgeProperty(id, "input:A"))
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         assertEquals(families, storage.propertyFamilies)
         storage.clear()
         assertEquals(families, storage.propertyFamilies)
@@ -53,7 +54,7 @@ internal class EdgePropertyFamiliesTest {
         val storage = LayeredStorageImpl(propertyFamilies = families)
         val id = edge(storage)
         storage.freeze()
-        storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "b".strVal))
+        storage.atomic { storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "b".strVal)) }
         assertNull(storage.getEdgeProperty(id, "input:A"))
         assertEquals("a".strVal, storage.getEdgeProperty(id, "input:A", StorageLayer.FROZEN))
         assertNull(storage.getEdgeProperty(id, "input:A", StorageLayer.ACTIVE))
@@ -63,7 +64,7 @@ internal class EdgePropertyFamiliesTest {
         storage.freeze()
         assertEquals(expected, storage.getEdgeProperties(id, StorageLayer.FROZEN))
         assertNull(storage.getEdgeProperty(id, "input:A", StorageLayer.FROZEN))
-        storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "changed".strVal))
+        storage.atomic { storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "changed".strVal)) }
         storage.freeze()
         assertEquals("changed".strVal, storage.getEdgeProperty(id, "input:B", StorageLayer.FROZEN))
         storage.freeze()
@@ -75,18 +76,18 @@ internal class EdgePropertyFamiliesTest {
         val storage = LayeredStorageImpl(propertyFamilies = families)
         val id = edge(storage)
         storage.freeze()
-        storage.setEdgeProperties(id, mapOf("members" to null))
+        storage.atomic { storage.setEdgeProperties(id, mapOf("members" to null)) }
         assertTrue(storage.hasActiveEdgeProperty(id, "members"))
         assertNull(storage.getEdgeProperty(id, "input:A"))
         assertEquals("a".strVal, storage.getEdgeProperty(id, "input:A", StorageLayer.FROZEN))
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         assertFalse(storage.hasActiveEdgeProperty(id, "members"))
         assertEquals("a".strVal, storage.getEdgeProperty(id, "input:A"))
-        storage.deleteEdge(id)
+        storage.atomic { storage.deleteEdge(id) }
         assertNull(storage.getEdgeProperty(id, "input:A", StorageLayer.VISIBLE))
         assertEquals("a".strVal, storage.getEdgeProperty(id, "input:A", StorageLayer.FROZEN))
-        storage.clearActiveLayer()
-        storage.setEdgeProperties(id, mapOf("members" to null))
+        storage.atomic { storage.clearActiveLayer() }
+        storage.atomic { storage.setEdgeProperties(id, mapOf("members" to null)) }
         storage.freeze()
         assertEquals(mapOf("certainty" to "fixed".strVal), storage.getEdgeProperties(id))
     }
@@ -97,8 +98,8 @@ internal class EdgePropertyFamiliesTest {
         val call = edge(storage)
         val other = edge(storage, "other")
         storage.freeze()
-        storage.setEdgeProperties(call, mapOf("certainty" to "dynamic".strVal))
-        storage.setEdgeProperties(other, mapOf("members" to "B".strVal))
+        storage.atomic { storage.setEdgeProperties(call, mapOf("certainty" to "dynamic".strVal)) }
+        storage.atomic { storage.setEdgeProperties(other, mapOf("members" to "B".strVal)) }
         assertEquals("a".strVal, storage.getEdgeProperty(call, "input:A"))
         assertEquals("a".strVal, storage.getEdgeProperty(other, "input:A"))
         storage.freeze()
@@ -121,11 +122,11 @@ internal class EdgePropertyFamiliesTest {
                 }
             })
             val id = edge(storage)
-            repeat(unrelated) { storage.setEdgeProperties(id, mapOf("input:other_$it" to "x".strVal)) }
+            repeat(unrelated) { storage.atomic { storage.setEdgeProperties(id, mapOf("input:other_$it" to "x".strVal)) } }
             storage.freeze()
             points = 0; rowReads = 0
             assertEquals("a".strVal, storage.getEdgeProperty(id, "input:A"))
-            storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "b".strVal))
+            storage.atomic { storage.setEdgeProperties(id, mapOf("members" to "B".strVal, "input:B" to "b".strVal)) }
             assertNull(storage.getEdgeProperty(id, "input:A"))
             assertEquals("b".strVal, storage.getEdgeProperty(id, "input:B"))
             listOf(points, rowReads)

@@ -11,6 +11,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
@@ -28,7 +29,7 @@ internal class DiscardAuditTest {
 
     private fun verifyDiscardChangedEarlierEdgeNeedsAnEarlierStructure(source: StructureSource) {
         val fixture = EarlierEdge(source)
-        fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD))
+        fixture.view.atomic { fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD)) }
         assertOnlyEdgeChange(fixture.child.segments.single(), fixture.edge)
         val notices = ArrayList<RevertNotice>()
         fixture.view.addRevertListener { notices += it }
@@ -63,7 +64,7 @@ internal class DiscardAuditTest {
         fixture.view.publish(listOf(fixture.held))
         assertSame(child, child.stack.top)
         assertEquals(mapOf(fixture.edge to fixture.structure), notices.single().edgeStructuresBefore)
-        fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD))
+        fixture.view.atomic { fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD)) }
         notices.clear()
 
         child.discard()
@@ -76,10 +77,10 @@ internal class DiscardAuditTest {
     private fun assertPublicationAfterTouch() {
         val fixture = StoredEdge()
         val held = fixture.view.openBuffer(ReferenceEnumerationFixture())
-        fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to PUBLISHED))
+        fixture.view.atomic { fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to PUBLISHED)) }
         held.hold()
         val child = fixture.view.openBuffer()
-        fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD))
+        fixture.view.atomic { fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD)) }
         val notices = ArrayList<RevertNotice>()
         fixture.view.addRevertListener { notices += it }
         fixture.view.publish(listOf(held))
@@ -95,10 +96,10 @@ internal class DiscardAuditTest {
     fun publish_refusesDeletingAnEdgeTheOpenBufferTouches() {
         val fixture = StoredEdge()
         val held = fixture.view.openBuffer(ReferenceEnumerationFixture())
-        fixture.view.deleteEdge(fixture.edge)
+        fixture.view.atomic { fixture.view.deleteEdge(fixture.edge) }
         held.hold()
         val child = fixture.view.openBuffer()
-        fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD))
+        fixture.view.atomic { fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD)) }
         val notices = ArrayList<RevertNotice>()
         fixture.view.addRevertListener { notices += it }
 
@@ -117,7 +118,7 @@ internal class DiscardAuditTest {
         val node = fixture.view.addNode(emptyMap())
         held.hold()
         val child = fixture.view.openBuffer()
-        fixture.view.setNodeProperties(node, mapOf(PROPERTY to CHILD))
+        fixture.view.atomic { fixture.view.setNodeProperties(node, mapOf(PROPERTY to CHILD)) }
         val notices = ArrayList<RevertNotice>()
         fixture.view.addRevertListener { notices += it }
 
@@ -137,7 +138,7 @@ internal class DiscardAuditTest {
         val node = fixture.view.addNode(emptyMap())
         sibling.commit()
         val child = fixture.view.openBuffer()
-        fixture.view.setNodeProperties(node, mapOf(PROPERTY to CHILD))
+        fixture.view.atomic { fixture.view.setNodeProperties(node, mapOf(PROPERTY to CHILD)) }
         val notices = ArrayList<RevertNotice>()
         fixture.view.addRevertListener { notices += it }
 
@@ -178,7 +179,7 @@ internal class DiscardAuditTest {
         val node = fixture.view.addNode(emptyMap())
         held.hold()
         val child = fixture.view.openBuffer()
-        fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD))
+        fixture.view.atomic { fixture.view.setEdgeProperties(fixture.edge, mapOf(PROPERTY to CHILD)) }
         val notices = ArrayList<RevertNotice>()
         fixture.view.addRevertListener { notices += it }
 
@@ -228,7 +229,7 @@ internal class DiscardAuditTest {
         private fun openChild(source: StructureSource): WriteBuffer {
             if (source != StructureSource.RETIRED_DELETION) return view.openBuffer()
             val deletion = view.openBuffer()
-            view.deleteEdge(edge)
+            view.atomic { view.deleteEdge(edge) }
             deletion.commit()
             val child = view.openBuffer()
             assertFalse(view.containsEdge(edge))
@@ -272,7 +273,7 @@ internal class DiscardAuditTest {
         val target = createGraphStorage()
 
         init {
-            stored.view.setEdgeProperties(stored.edge, mapOf(PROPERTY to CHILD))
+            stored.view.atomic { stored.view.setEdgeProperties(stored.edge, mapOf(PROPERTY to CHILD)) }
         }
 
         fun attempt(operation: OpenOperation) {

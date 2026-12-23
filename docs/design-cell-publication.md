@@ -8,7 +8,7 @@
   come from [Cell address](design-cell-address.md) and the cell can be read back with
   [Cell selection](design-cell-selection.md).
 - **Abstract:** None; the root type `T` and the index entry type `M` are type parameters.
-- **Exceptions:** None of its own; an exception of a caller function or of the storage propagates, and a failure of a
+- **Exceptions:** `IllegalStateException` for an invalid context, and an exception of a caller function or of the storage propagates, and a failure of a
   call before the write leaves the storage unchanged.
 - **Dependency roles:** `publishCell` owns the order read, prepare, write, follow-up, record, the rule that an unchanged
   root writes nothing, and the one-call write of a new cell with its anchor. The caller owns the preparation of the root,
@@ -31,5 +31,5 @@ anchor property that lists their keys. Steps and counts: [Cell publication](spec
   prepared root is the stored instance. Otherwise writes the cell in one `setEdgeContents` call, with the anchor in the
   same call when the cell was absent and `anchor` is given; the anchor members are read in the ACTIVE layer, and only
   then. Then runs `onNewCell` for an absent cell and calls `record`.
-- **Errors:** None of its own.
-- **Threading:** The caller holds the storage critical section; the function takes no lock.
+- **Errors:** An expired context raises `IllegalStateException`.
+- **Threading:** A [GraphWrite](design-graph.md#graphwrite) is checked before the first read or early return. The caller holds the storage critical section; the function takes no lock.

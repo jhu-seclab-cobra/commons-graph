@@ -5,6 +5,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,7 +45,7 @@ internal class OverlayEntityIdsTest {
         val h = view.addEdge(a, c, "held")
         held.hold()
         val open = view.openBuffer()
-        view.deleteEdge(e)
+        view.atomic { view.deleteEdge(e) }
         val f = view.addEdge(b, a, "open")
         val nodes = setOf(a, b, c)
 

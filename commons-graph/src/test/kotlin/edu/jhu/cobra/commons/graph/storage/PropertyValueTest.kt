@@ -8,6 +8,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.ListVal
@@ -30,8 +31,8 @@ internal class PropertyValueTest {
         (legacy.snapshot() as ListVal).clear()
         assertEquals(ListVal(StrVal("fixed")), legacy.snapshot())
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
-            val node = access.writer.write { it.addNode() }
-            access.writer.write { it.setNodeContents(node, mapOf(key.name to value)) }
+            val node = access.atomic { access.writer.write { it.addNode() } }
+            access.atomic { access.writer.write { it.setNodeContents(node, mapOf(key.name to value)) } }
             assertSame(value, access.reader.read { it.getNodeContent(node, key.name) })
             assertEquals("fixed", access.reader.read { it.getNodeContents(node).getValue(key.name).get(key) })
             val wrong = PropertyKey("other", String::class, TextCodec)
@@ -44,11 +45,13 @@ internal class PropertyValueTest {
         val key = IndexedPropertyKey("labels", "cell:", String::class, ContentCellCodec, "call")
         val storage = LayeredStorageImpl(StorageSchema(listOf(key)))
         StorageAccess(storage).use { access ->
-            val node = access.writer.write { it.addNode() }
-            val edge = access.writer.write { it.addEdge(node, node, "call") }
-            access.writer.write { it.setEdgeCell(edge, key, "C", "L", "n7") }
+            val node = access.atomic { access.writer.write { it.addNode() } }
+            val edge = access.atomic { access.writer.write { it.addEdge(node, node, "call") } }
+            access.atomic { access.writer.write { it.setEdgeCell(edge, key, "C", "L", "n7") } }
             val captured = access.reader.read { checkNotNull(it.getEdgeContents(edge)) }
-            access.writer.write { it.setEdgeContents(edge, mapOf("labels" to null, "cell:C:L" to null)) }
+            access.atomic {
+                access.writer.write { it.setEdgeContents(edge, mapOf("labels" to null, "cell:C:L" to null)) }
+            }
             val map = storage.getEdgeProperties(edge)
             assertEquals(true, map.isEmpty())
             assertEquals(0, map.size)
@@ -75,15 +78,17 @@ internal class PropertyValueTest {
             override fun encode(value: Long): IValue = IntVal(value)
         })
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(integer, long)))).use { access ->
-            val node = access.writer.write { it.addNode() }
-            val edge = access.writer.write { it.addEdge(node, node, "plain") }
+            val node = access.atomic { access.writer.write { it.addNode() } }
+            val edge = access.atomic { access.writer.write { it.addEdge(node, node, "plain") } }
             assertFailsWith<IllegalStateException> { access.reader.read { it.getNodeInt(node, integer) } }
             assertFailsWith<IllegalStateException> { access.reader.read { it.getEdgeLong(edge, long) } }
-            access.writer.write {
-                it.setNodeProperty(node, integer, 0)
-                it.setNodeProperty(node, long, Long.MAX_VALUE)
-                it.setEdgeProperty(edge, integer, Int.MIN_VALUE)
-                it.setEdgeProperty(edge, long, 0L)
+            access.atomic {
+                access.writer.write {
+                    it.setNodeProperty(node, integer, 0)
+                    it.setNodeProperty(node, long, Long.MAX_VALUE)
+                    it.setEdgeProperty(edge, integer, Int.MIN_VALUE)
+                    it.setEdgeProperty(edge, long, 0L)
+                }
             }
             access.reader.read {
                 assertEquals(0, it.getNodeInt(node, integer))
@@ -98,11 +103,13 @@ internal class PropertyValueTest {
     fun `should publish membership and a selected cell together`() {
         val key = IndexedPropertyKey("labels", "cell:", String::class, ContentCellCodec, "call")
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
-            val node = access.writer.write { it.addNode() }
-            val edge = access.writer.write { it.addEdge(node, node, "call") }
-            fun write(label: String, payload: String) = access.writer.write {
-                it.setEdgeContents(edge, mapOf("labels" to PropertyValue.membership(key, listOf(label)),
-                    "cell:C:$label" to PropertyValue.capture(key, payload)))
+            val node = access.atomic { access.writer.write { it.addNode() } }
+            val edge = access.atomic { access.writer.write { it.addEdge(node, node, "call") } }
+            fun write(label: String, payload: String) = access.atomic {
+                access.writer.write {
+                    it.setEdgeContents(edge, mapOf("labels" to PropertyValue.membership(key, listOf(label)),
+                        "cell:C:$label" to PropertyValue.capture(key, payload)))
+                }
             }
             write("L", "n7")
             access.writer.freeze()
@@ -114,7 +121,7 @@ internal class PropertyValueTest {
             val fixed = access.reader.read { checkNotNull(it.getEdgeContents(edge)) }
             write("L3", "n10")
             assertEquals("n9", fixed.getValue("cell:C:L2").get(key))
-            access.writer.clearActiveLayer()
+            access.atomic { access.writer.clearActiveLayer() }
             assertEquals("n7", access.reader.read { it.getEdgeContent(edge, "cell:C:L")?.get(key) })
         }
     }
@@ -123,11 +130,13 @@ internal class PropertyValueTest {
     fun `should return the stored membership without copying`() {
         val key = IndexedPropertyKey("labels", "cell:", String::class, ContentCellCodec, "call")
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
-            val node = access.writer.write { it.addNode() }
-            val edge = access.writer.write { it.addEdge(node, node, "call") }
-            access.writer.write {
-                it.setEdgeCell(edge, key, "C", "second", "n7")
-                it.setEdgeCell(edge, key, "C", "first", "n8")
+            val node = access.atomic { access.writer.write { it.addNode() } }
+            val edge = access.atomic { access.writer.write { it.addEdge(node, node, "call") } }
+            access.atomic {
+                access.writer.write {
+                    it.setEdgeCell(edge, key, "C", "second", "n7")
+                    it.setEdgeCell(edge, key, "C", "first", "n8")
+                }
             }
             val stored = access.reader.read { checkNotNull(it.getEdgeContent(edge, key.name)) }
             val members = stored.members(key)
@@ -138,11 +147,13 @@ internal class PropertyValueTest {
             assertEquals(listOf("second", "first"), members)
             assertFailsWith<UnsupportedOperationException> { (members as MutableList<String>).clear() }
 
-            access.writer.write { it.setEdgeCell(edge, key, "other", "first", "n9") }
+            access.atomic { access.writer.write { it.setEdgeCell(edge, key, "other", "first", "n9") } }
             assertSame(stored, access.reader.read { it.getEdgeContent(edge, key.name) })
-            access.writer.write {
-                it.setEdgeCell(edge, key, "C", "first", null)
-                it.setEdgeCell(edge, key, "other", "first", null)
+            access.atomic {
+                access.writer.write {
+                    it.setEdgeCell(edge, key, "C", "first", null)
+                    it.setEdgeCell(edge, key, "other", "first", null)
+                }
             }
             assertEquals(listOf("second"), access.reader.read { it.edgeCells(edge, key).members() })
             assertEquals(listOf("second", "first"), members)

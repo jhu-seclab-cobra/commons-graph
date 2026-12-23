@@ -48,6 +48,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.FIXED
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.META_REFERENCE
@@ -106,7 +107,7 @@ internal class BufferProtectionLifetimeTest {
         val dropped = alloc("dropped")
         val fixed = view.addEdge(root, kept, FIXED, emptyMap())
         val semantic = view.addEdge(root, dropped, SEMANTIC, emptyMap())
-        view.setNodeProperties(root, mapOf(REFERENCE to refs(kept)))
+        view.atomic { view.setNodeProperties(root, mapOf(REFERENCE to refs(kept))) }
         buffer.hold()
         notices.clear()
 
@@ -197,9 +198,9 @@ internal class BufferProtectionLifetimeTest {
         val other = view.addNode(mapOf("name" to StrVal("other")))
         val link = view.addEdge(stored, other, "link", mapOf("p" to StrVal("base")))
         val buffer = view.openBuffer(references)
-        view.setNodeProperties(stored, mapOf("name" to StrVal("changed")))
-        view.setEdgeProperties(link, mapOf("p" to StrVal("changed")))
-        view.deleteEdge(link)
+        view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("changed"))) }
+        view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("changed"))) }
+        view.atomic { view.deleteEdge(link) }
         buffer.hold()
         notices.clear()
 
@@ -260,7 +261,7 @@ internal class BufferProtectionLifetimeTest {
         val other = view.openBuffer(references)
         view.addEdge(alloc("later"), allocations[0], SEMANTIC, emptyMap())
         alloc("naming", allocations[1])
-        view.setNodeProperties(allocations[2], mapOf("p" to StrVal("other")))
+        view.atomic { view.setNodeProperties(allocations[2], mapOf("p" to StrVal("other"))) }
         other.hold()
         notices.clear()
         return buffer to allocations
@@ -291,13 +292,13 @@ internal class BufferProtectionLifetimeTest {
     fun retire_keepsAStoredEdgeHiddenWhileAnyHeldBufferWritesIt() {
         val edge = view.addEdge(stored, view.addNode(mapOf("name" to StrVal("end"))), SEMANTIC, emptyMap())
         val first = view.openBuffer(references)
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
         first.hold()
         val second = view.openBuffer(references)
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
         second.hold()
         val deleter = view.openBuffer(references)
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
         deleter.hold()
 
         view.retire(listOf(first), emptyList())
@@ -467,7 +468,7 @@ internal class BufferProtectionLifetimeTest {
         val kept = alloc("kept")
         val fixed = view.addEdge(root, kept, FIXED, emptyMap())
         val semantic = view.addEdge(root, kept, SEMANTIC, emptyMap())
-        view.setNodeProperties(stored, mapOf("name" to StrVal("renamed")))
+        view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("renamed"))) }
         buffer.hold()
         notices.clear()
 
@@ -535,7 +536,7 @@ internal class BufferProtectionLifetimeTest {
         val lost = alloc("lost", kept)
         view.addEdge(root, kept, FIXED, mapOf("name" to StrVal("fixed")))
         view.addEdge(root, lost, SEMANTIC, mapOf("name" to StrVal("semantic")))
-        view.setNodeProperties(stored, mapOf("name" to StrVal("renamed")))
+        view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("renamed"))) }
         view.setMeta(META_REFERENCE, refs(root))
         val writing = asked()
         buffer.hold()
@@ -582,8 +583,8 @@ internal class BufferProtectionLifetimeTest {
         y2: Int,
     ) {
         when (kind) {
-            "nodeProperty" -> view.setNodeProperties(y, mapOf(REFERENCE to refs(x)))
-            "changedNode" -> view.setNodeProperties(stored, mapOf(REFERENCE to refs(x)))
+            "nodeProperty" -> view.atomic { view.setNodeProperties(y, mapOf(REFERENCE to refs(x))) }
+            "changedNode" -> view.atomic { view.setNodeProperties(stored, mapOf(REFERENCE to refs(x))) }
             "edgeProperty" -> view.addEdge(y, y2, "link2", mapOf(REFERENCE to refs(x)))
             "edgeType" -> view.addEdge(y, y2, "named", emptyMap())
             else -> view.setMeta(META_REFERENCE, refs(x))
@@ -651,12 +652,12 @@ internal class BufferProtectionLifetimeTest {
         y: Int,
     ) {
         when (kind) {
-            "nodeProperty" -> view.setNodeProperties(y, mapOf(REFERENCE to null))
-            "changedNode" -> view.setNodeProperties(stored, mapOf(REFERENCE to null))
+            "nodeProperty" -> view.atomic { view.setNodeProperties(y, mapOf(REFERENCE to null)) }
+            "changedNode" -> view.atomic { view.setNodeProperties(stored, mapOf(REFERENCE to null)) }
             "meta" -> view.setMeta(META_REFERENCE, null)
             else -> {
                 val tag = if (kind == "edgeType") "named" else "link2"
-                view.deleteEdge(view.edgeIDs.single { view.getEdgeStructure(it).tag == tag })
+                view.atomic { view.deleteEdge(view.edgeIDs.single { view.getEdgeStructure(it).tag == tag }) }
             }
         }
     }
@@ -674,7 +675,7 @@ internal class BufferProtectionLifetimeTest {
         a.hold()
         val p = view.openBuffer(payloads)
         val y = view.addNode(named("y"))
-        view.setNodeProperties(y, mapOf(REFERENCE to refs(y - 1)))
+        view.atomic { view.setNodeProperties(y, mapOf(REFERENCE to refs(y - 1))) }
         val child = view.openBuffer()
         val z = view.addNode(named("z"))
         child.commit()
@@ -722,7 +723,7 @@ internal class BufferProtectionLifetimeTest {
         val child = view.openBuffer()
         val z = view.addNode(named("z"))
         child.commit()
-        view.setNodeProperties(y, mapOf("v" to StrVal("v2")))
+        view.atomic { view.setNodeProperties(y, mapOf("v" to StrVal("v2"))) }
 
         p.commit()
 

@@ -13,12 +13,14 @@ import edu.jhu.cobra.commons.value.strVal
  * @throws IllegalArgumentException "Edge type <value> does not match tag <tag>" if the name of [value] is not the
  *   group of the tag; nothing is written.
  */
+context(scope: GraphWrite<*>)
 public fun <T : IEntity.Type> AbcEdge.setEdgeType(
     key: String,
     value: T,
     unset: T,
     groupOf: (String) -> String,
 ) {
+    scope.checkWrite()
     if (value == unset) {
         this[key] = null
         return

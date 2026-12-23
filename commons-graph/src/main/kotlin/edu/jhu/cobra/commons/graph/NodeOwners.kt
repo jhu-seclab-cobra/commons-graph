@@ -24,7 +24,9 @@ internal class NodeOwners(
     fun holds(storageId: Int): Boolean = ownersOf(storageId).contains(StrVal(graphId))
 
     /** Adds this graph to the owner set of the row [storageId]; writes only when the graph is missing from it. */
+    context(scope: GraphWrite<*>)
     fun mark(storageId: Int) {
+        scope.checkWrite()
         val existing = ownersOf(storageId)
         if (existing.contains(StrVal(graphId))) return
         storage.setNodeProperties(storageId, mapOf(PROP_OWNERS to SetVal(existing.core + StrVal(graphId))))

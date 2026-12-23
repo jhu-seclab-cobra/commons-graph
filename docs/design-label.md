@@ -92,10 +92,10 @@ The poset store uses auto-generated `Int` IDs:
 ```kotlin
 open val labels: Set<Label>      // default: storedLabels
 open val indexedLabels: Set<Label> // default: storedLabels
-var storedLabels: Set<Label>     // setter internal
+val storedLabels: Set<Label>
 ```
 
-`storedLabels` is backed by a `ListVal` storage property. Its setter is `internal`: label assignments go through `PosetTrait` (`addEdge`/`delEdge` with a label, `relabel`, `copyLabel`, `visitLabeledEdgesSince`, `setLabels`), which keeps `LabelEdgeIndex` complete. `labels` returns `storedLabels` unless an edge type overrides it to add the labels its graph implies from its own records; the visibility filter reads `labels`, the label assignments read `storedLabels`, and `LabelEdgeIndex`, `getLabeledEdges`, `visitLabeledEdgesSince` and `copyLabel` list an edge under and verify a carrier by `indexedLabels`, so a label an edge only implies has no carrier in the index and a write never stores it. `indexedLabels` is `storedLabels` unless an edge type overrides it to add labels its storage keeps for the edge beyond the ones `storedLabels` reads, such as those of a lower storage layer; the index records them when it is built or restored, and a carrier that holds one of them only in `indexedLabels` is listed and returned.
+`storedLabels` is backed by a `ListVal` storage property. Only the internal `recordStoredLabels` writes this property for `PosetTrait` (`addEdge`/`delEdge` with a label, `relabel`, `copyLabel`, `visitLabeledEdgesSince`, `setLabels`), which keeps `LabelEdgeIndex` complete. `labels` returns `storedLabels` unless an edge type overrides it to add the labels its graph implies from its own records; the visibility filter reads `labels`, the label assignments read `storedLabels`, and `LabelEdgeIndex`, `getLabeledEdges`, `visitLabeledEdgesSince` and `copyLabel` list an edge under and verify a carrier by `indexedLabels`, so a label an edge only implies has no carrier in the index and a write never stores it. `indexedLabels` is `storedLabels` unless an edge type overrides it to add labels its storage keeps for the edge beyond the ones `storedLabels` reads, such as those of a lower storage layer; the index records them when it is built or restored, and a carrier that holds one of them only in `indexedLabels` is listed and returned.
 
 ---
 
@@ -130,7 +130,7 @@ Not synchronized: every member is called inside the owning graph's `storage.crit
 | `labelIndex` | `LabelEdgeIndex<E>` | Label carrier index of this graph instance |
 | `storage` | `IStorage` | Its critical section guards Label assignments and direct carrier selection on thread-safe Storage |
 
-**Label-filtered methods (default implementations):** The labeled `addEdge` and `delEdge`, `getLabeledEdges`, `relabel`, `copyLabel` and `setLabels` run inside `storage.criticalSection`. Traversals from `getOutgoingEdges` through `getAncestors` filter lazily. Thread-safe Storage makes individual calls atomic. For consistent iteration, create and consume the sequence in one critical section and keep the Label hierarchy stable.
+**Label-filtered methods (default implementations):** All six assignments require [GraphWrite](design-graph.md#graphwrite) even for no change. `setParents` obtains its own context, and index restoration needs none. The labeled `addEdge` and `delEdge`, `getLabeledEdges`, `relabel`, `copyLabel` and `setLabels` run inside `storage.criticalSection`. Traversals from `getOutgoingEdges` through `getAncestors` filter lazily. Thread-safe Storage makes individual calls atomic. For consistent iteration, create and consume the sequence in one critical section and keep the Label hierarchy stable.
 
 `visitLabeledEdgesSince(label, since, visit): Long` visits only the current carriers whose latest record is after the cursor, latest first, under one critical section. It shares the label index's candidate snapshot and storage verification with `copyLabel`, including the initial build when needed.
 
@@ -176,7 +176,7 @@ The `labels` property of an edge takes this law through `edgePropertyLaw("labels
 
 ## Caller Examples
 
-Use `ExampleNode` and `ExampleEdge` from the [Graph example](design-graph.md#caller-examples) and its imports. Import `Label`, `LabelEdgeIndex`, `PosetDftImpl` and `PosetTrait` from `edu.jhu.cobra.commons.graph.poset`.
+Use `ExampleNode` and `ExampleEdge` from the [Graph example](design-graph.md#caller-examples) and its imports, including `GraphWrite.Companion.atomic`. Import `Label`, `LabelEdgeIndex`, `PosetDftImpl` and `PosetTrait` from `edu.jhu.cobra.commons.graph.poset`.
 
 ```kotlin
 class LabeledGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>(), PosetTrait<ExampleNode, ExampleEdge> {
@@ -191,7 +191,7 @@ val graph = LabeledGraph()
 graph.addNode("a")
 graph.addNode("b")
 graph.poset.setParents(Label("child"), mapOf("context" to Label("parent")))
-graph.addEdge("a", "b", "calls", Label("child"))
+graph.storage.atomic { graph.addEdge("a", "b", "calls", Label("child")) }
 check(graph.getOutgoingEdges("a", Label("parent")).single().dstNid == "b")
 ```
 

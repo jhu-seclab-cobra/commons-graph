@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcSimpleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import kotlin.test.BeforeTest
@@ -29,7 +30,7 @@ internal class PosetTraitIndexedLabelsTest {
         val first = IndexedGraph(storage)
         first.addNode("a")
         first.addNode("b")
-        first.addEdge("a", "b", "rel", stored)
+        first.storage.atomic { first.addEdge("a", "b", "rel", stored) }
         graph = IndexedGraph(storage)
         graph.extra["a-rel-b"] = setOf(extra)
     }
@@ -45,7 +46,7 @@ internal class PosetTraitIndexedLabelsTest {
     @Test
     fun `visit reaches a carrier whose stored labels lack the label`() {
         val visited = mutableListOf<IndexedEdge>()
-        graph.visitLabeledEdgesSince(extra) { visited += it; null }
+        graph.storage.atomic { graph.visitLabeledEdgesSince(extra) { visited += it; null } }
 
         assertEquals(1, visited.size)
     }
@@ -67,7 +68,7 @@ internal class PosetTraitIndexedLabelsTest {
         val plain = TestGraph()
         plain.addNode("a")
         plain.addNode("b")
-        val edge = plain.addEdge("a", "b", "rel", stored)
+        val edge = plain.storage.atomic { plain.addEdge("a", "b", "rel", stored) }
 
         assertEquals(edge.storedLabels, edge.indexedLabels)
         assertTrue(plain.getLabeledEdges(extra).none())

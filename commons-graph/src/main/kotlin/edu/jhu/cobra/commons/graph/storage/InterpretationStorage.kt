@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 import java.util.concurrent.CopyOnWriteArrayList
@@ -256,21 +257,31 @@ public class InterpretationStorage(
             }
         }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit = nodes.change(id, captureNode(properties))
+    ): Unit {
+        scope.checkWrite()
+        nodes.change(id, captureNode(properties))
+    }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeContents(
         id: Int,
         properties: ContentUpdates,
-    ): Unit = criticalSection {
-        base.registered.validateNode(properties)
-        nodes.change(id, properties)
+    ): Unit {
+        scope.checkWrite()
+        criticalSection {
+            base.registered.validateNode(properties)
+            nodes.change(id, properties)
+        }
     }
 
     // A buffer deletes only a node it added itself: a node deleted from the storage never comes back.
-    override fun deleteNode(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteNode(id: Int): Unit {
+        scope.checkWrite()
         base.criticalSection {
             if (stack.top != null) {
                 check(stack.points.rows(edge = false, id = id).any {
@@ -279,10 +290,11 @@ public class InterpretationStorage(
                 }) {
                     "Node $id was not added by the innermost open write buffer"
                 }
-                (getIncomingEdges(id) + getOutgoingEdges(id)).forEach(::deleteEdge)
+                (getIncomingEdges(id) + getOutgoingEdges(id)).forEach { deleteEdge(it) }
             }
             nodes.delete(id)
         }
+    }
 
     override val edgeIDs: Set<Int> get() = edges.ids(segmentReadForTest)
 
@@ -455,22 +467,30 @@ public class InterpretationStorage(
         return presence.structures[id]?.tag ?: throw EntityNotExistException(id)
     }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
     ) {
+        scope.checkWrite()
         edges.changeExisting(id, captureEdge(writableTag(id), properties))
     }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeContents(
         id: Int,
         properties: ContentUpdates,
-    ): Unit = criticalSection {
-        base.registered.validateEdge(writableTag(id), properties)
-        edges.changeExisting(id, properties)
+    ): Unit {
+        scope.checkWrite()
+        criticalSection {
+            base.registered.validateEdge(writableTag(id), properties)
+            edges.changeExisting(id, properties)
+        }
     }
 
+    context(scope: GraphWrite<*>)
     override fun deleteEdge(id: Int) {
+        scope.checkWrite()
         val key = if (stack.top != null) nodes.relationMembership(getEdgeStructure(id), this) else null
         edges.delete(id)
         if (key != null) stack.points.relationEffects.record(stack.target(), id, key)
@@ -635,12 +655,15 @@ private fun RetiredEdgeImages?.restoredImage(
 }
 
 private fun ContentStorage.nodeEntities(): BaseEntities =
-    BaseEntities({ nodeIDs }, ::containsNode, ::nodeContents, ::nodeContent, ::setNodeContents, ::deleteNode)
+    BaseEntities({ nodeIDs }, ::containsNode, ::nodeContents, ::nodeContent,
+        { id, updates -> setNodeContents(id, updates) }, { deleteNode(it) },
+    )
 
 private fun ContentStorage.edgeEntities(): BaseEntities =
     object : BaseEntities(
         { edgeIDs }, ::containsEdge, ::edgeContents,
-        { id, name -> edgeContent(id, name) }, ::setEdgeContents, ::deleteEdge,
+        { id, name -> edgeContent(id, name) },
+        { id, updates -> setEdgeContents(id, updates) }, { deleteEdge(it) },
     ) {
         override fun inheritedProperty(
             id: Int,

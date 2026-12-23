@@ -6,6 +6,7 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_3
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_4
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestEdge
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
@@ -53,7 +54,7 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
         val storage = NativeStorageImpl()
         graphA = TaggedGraph(storage, "GraphA", setOf("a"))
         graphB = TaggedGraph(storage, "GraphB", setOf("b"))
-        listOf(NODE_ID_1, NODE_ID_2, NODE_ID_3).forEach { graphB.claimNode(graphA.addNode(it)) }
+        listOf(NODE_ID_1, NODE_ID_2, NODE_ID_3).forEach { graphB.storage.atomic { graphB.claimNode(graphA.addNode(it)) } }
         graphA.addEdge(NODE_ID_1, NODE_ID_2, "a")
         graphB.addEdge(NODE_ID_2, NODE_ID_3, "b")
     }
@@ -83,14 +84,14 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
         val storage = LayeredStorageImpl()
         val own = TaggedGraph(storage, "own", setOf("a"))
         val foreign = TaggedGraph(storage, "foreign", setOf("b"))
-        foreign.claimNode(own.addNode(NODE_ID_1))
-        foreign.claimNode(own.addNode(NODE_ID_2))
+        foreign.storage.atomic { foreign.claimNode(own.addNode(NODE_ID_1)) }
+        foreign.storage.atomic { foreign.claimNode(own.addNode(NODE_ID_2)) }
         val first = own.addEdge(NODE_ID_1, NODE_ID_2, "a")
         val other = foreign.addEdge(NODE_ID_1, NODE_ID_2, "b")
         storage.freeze()
-        storage.deleteEdge(first.storageId)
-        storage.deleteEdge(other.storageId)
-        storage.clearActiveLayer()
+        storage.atomic { storage.deleteEdge(first.storageId) }
+        storage.atomic { storage.deleteEdge(other.storageId) }
+        storage.atomic { storage.clearActiveLayer() }
         assertEquals(setOf("a"), own.restoredTags)
         assertEquals(setOf("b"), foreign.restoredTags)
     }
@@ -123,7 +124,7 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
 
     @Test
     fun `a foreign edge in the middle of a chain stops the walk there`() {
-        graphB.claimNode(graphA.addNode(NODE_ID_4))
+        graphB.storage.atomic { graphB.claimNode(graphA.addNode(NODE_ID_4)) }
         graphA.addEdge(NODE_ID_3, NODE_ID_4, "a")
 
         assertEquals(setOf(NODE_ID_2), graphA.getDescendants(NODE_ID_1).map { it.id }.toSet())

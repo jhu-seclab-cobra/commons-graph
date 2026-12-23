@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -61,7 +62,7 @@ internal class Neo4jConcurStorageImplGuardTest {
 
     @Test
     fun `deleteNode nonexistent throws EntityNotExistException`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(-1) } }
     }
 
     // -- setEdgeProperties --
@@ -71,7 +72,7 @@ internal class Neo4jConcurStorageImplGuardTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.setEdgeProperties(e, mapOf("weight" to 42.intVal))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("weight" to 42.intVal)) }
         assertEquals(42, (storage.getEdgeProperties(e)["weight"] as IntVal).core)
     }
 
@@ -80,7 +81,7 @@ internal class Neo4jConcurStorageImplGuardTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel", mapOf("x" to "y".strVal, "z" to "w".strVal))
-        storage.setEdgeProperties(e, mapOf("x" to null))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("x" to null)) }
         val props = storage.getEdgeProperties(e)
         assertNull(props["x"])
         assertEquals("w", (props["z"] as StrVal).core)
@@ -89,7 +90,7 @@ internal class Neo4jConcurStorageImplGuardTest {
     @Test
     fun `setEdgeProperties nonexistent throws EntityNotExistException`() {
         assertFailsWith<EntityNotExistException> {
-            storage.setEdgeProperties(-1, mapOf("key" to "val".strVal))
+            storage.atomic { storage.setEdgeProperties(-1, mapOf("key" to "val".strVal)) }
         }
     }
 
@@ -100,14 +101,14 @@ internal class Neo4jConcurStorageImplGuardTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertFalse(storage.containsEdge(e))
         assertEquals(0, storage.edgeIDs.size)
     }
 
     @Test
     fun `deleteEdge nonexistent throws EntityNotExistException`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteEdge(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteEdge(-1) } }
     }
 
     @Test
@@ -115,7 +116,7 @@ internal class Neo4jConcurStorageImplGuardTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertTrue(storage.containsNode(n1))
         assertTrue(storage.containsNode(n2))
     }
@@ -153,7 +154,7 @@ internal class Neo4jConcurStorageImplGuardTest {
     @Test
     fun `setNodeProperties nonexistent throws EntityNotExistException`() {
         assertFailsWith<EntityNotExistException> {
-            storage.setNodeProperties(-1, mapOf("key" to "val".strVal))
+            storage.atomic { storage.setNodeProperties(-1, mapOf("key" to "val".strVal)) }
         }
     }
 

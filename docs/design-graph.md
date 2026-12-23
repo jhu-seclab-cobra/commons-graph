@@ -15,7 +15,9 @@ The Graph coordinates calls to `IStorage` for [property access](design-entity.md
 A node ID is its canonical text, the `core` of `StrVal(id)` (commons-value `StrVal`): two texts that stand for the same bytes, such as `"é"` and `"\uDCC3\uDCA9"`, are one node ID. `addNode`, `claimNode` and `readNode` register, store and bind the canonical text, so `AbcNode.id`, `nodeIDs` and the stored node ID property hold the same text. A lookup by another text of the same bytes finds the node: `GraphEntityCache` looks up the given text and, only when that misses, its canonical text, so a lookup that hits costs no canonical scan. Canonical text keeps an unpaired surrogate outside U+DC80..U+DCFF as itself, so an ID holding one, such as `"n\uD800"`, is distinct from every other ID.
 
 ## Class / Type Specifications
-
+### GraphWrite
+Public `GraphWrite<G : Any>` has a private constructor. `GraphWrite.atomic(graph, action)` supplies a graph member and `IStorage.atomic(action)` supplies a Storage caller with a fresh context inside `criticalSection`, including on reentry and when there is no lock. Each returns the callback result and expires only its own context in `finally`. Earlier writes survive failure.
+`checkWrite()` throws `IllegalStateException` outside the callback or on another thread. Passing an expected Storage also checks identity. Generic operations require `GraphWrite<*>` and check lifetime and thread before locking or returning early. A live context from another Storage suffices and does not lock the target for the caller.
 ### IGraph
 
 `NodeIdentity` exposes the existing `id: NodeID` and logical `storageId: Int` without a writer. `ReadableNode` adds the node type and read-only fixed-property queries (`get`, `contains`, `asMap`). `AbcNode` implements these contracts; a graph claim needs only `NodeIdentity` and reuses the same cache and owner-mark operation. No additional registry or source wrapper is allocated.
@@ -31,17 +33,17 @@ A node ID is its canonical text, the `core` of `StrVal(id)` (commons-value `StrV
 interface IGraph<N : AbcNode, E : AbcEdge> {
     val nodeIDs: Set<NodeID>
     fun addNode(withID: NodeID): N
-    fun claimNode(from: NodeIdentity): N
+    context(scope: GraphWrite<*>) fun claimNode(from: NodeIdentity): N
     fun getNode(whoseID: NodeID): N?
     fun readNode(from: NodeIdentity): N
     fun resolveNodeId(storageId: Int): NodeID?
     fun containNode(whoseID: NodeID): Boolean
-    fun delNode(whoseID: NodeID)
+    context(scope: GraphWrite<*>) fun delNode(whoseID: NodeID)
     fun getAllNodes(doSatisfy: (N) -> Boolean = { true }): Sequence<N>
     fun addEdge(src: NodeID, dst: NodeID, tag: String): E
     fun getEdge(src: NodeID, dst: NodeID, tag: String): E?
     fun containEdge(src: NodeID, dst: NodeID, tag: String): Boolean
-    fun delEdge(src: NodeID, dst: NodeID, tag: String)
+    context(scope: GraphWrite<*>) fun delEdge(src: NodeID, dst: NodeID, tag: String)
     fun getAllEdges(doSatisfy: (E) -> Boolean = { true }): Sequence<E>
     fun getIncomingEdges(of: NodeID): Sequence<E>
     fun getIncomingEdges(of: NodeID, group: String): Sequence<E>
@@ -74,7 +76,6 @@ interface IGraph<N : AbcNode, E : AbcEdge> {
 | `getOutgoingEdges` / `getIncomingEdges` | Edges from/to a node | `of`: NodeID | `Sequence<E>` | -- |
 | `getIncomingEdges` / `getOutgoingEdges` with `group` or `groups` | Select visible Edges in the given Tag group or any group in the set, in full directional order. An unregistered Node or empty selection yields no Edges. | `of: NodeID`, `group: String` or `groups: Set<String>` | `Sequence<E>` | -- |
 | `getDescendants` / `getAncestors` | BFS traversal of all reachable nodes (typed edge queries: [spec-graph.md](spec-graph.md#bfs-traversal-descendants--ancestors)) | `of`: NodeID; `edgeCond` | `Sequence<N>` | -- |
-
 ### AbcMultipleGraph
 
 **Responsibility:** Canonical `IGraph` implementation. Maintains bidirectional `NodeID`-to-`Int` mapping, delegating to `IStorage` via auto-generated `Int` IDs. Allows multiple parallel edges between the same `(src, dst)` pair. Label-filtered operations provided by `PosetTrait` when mixed in by concrete graph classes.
@@ -95,7 +96,7 @@ AbcMultipleGraph
 
 Multiple graph instances may share a single `IStorage`. See `model.md` for shared-storage semantics and ownership invariants.
 
-**Typed claims.** `AbcMultipleGraph.claimTyped(from, type, typeProperty)` returns the Node for the supplied identity. It registers a first claim and sets the supplied mutable property in one Storage critical section. A repeat reads the property under the same lock. An equal type succeeds without a write. A different type raises `GraphStructureException` and leaves the original type intact. The missing-row rule of `claimNode` applies.
+**Typed claims.** With the same context as `claimNode`, `AbcMultipleGraph.claimTyped(from, type, typeProperty)` returns the Node for the supplied identity. It registers a first claim and sets the supplied [TypeProperty](design-edge-type-property.md#typeproperty) in one Storage critical section. A repeat reads the property under the same lock. An equal type succeeds without a write. A different type raises `GraphStructureException` and leaves the original type intact. The missing-row rule of `claimNode` applies.
 
 Node/edge CRUD and structural queries run inside `storage.criticalSection` (`design-storage.md`), so each is atomic against other callers sharing a thread-safe storage. Sequence-returning structural queries materialize their result inside the critical section. Pure merge-law declarations read no storage and require no storage lock.
 
@@ -118,7 +119,6 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 `lookupNodeId(id)` returns the stored text ID or null when the row has no text ID. `getNodeId(id)` requires that ID and raises `IllegalStateException` otherwise. Neither read requires registration in a particular Graph. Callers filtering stored properties use `AbcMultipleGraph.RESERVED_NODE_PROPS` to exclude identity and ownership.
 
 `addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. `rebuild()` restores the nodes whose owner set holds this graph's ID. A row with no owner set belongs to no graph. A graph reading a CSV import can call `rebuildInNodeOrder` with the imported storage IDs to expose the owned nodes in that order, followed by any other owned nodes already in storage. See `spec-graph.md` for the mark/rebuild algorithm.
-
 ### AbcSimpleGraph
 
 **Responsibility:** Graph variant enforcing at most one visible edge per directed `(src, dst)` pair. Extends `AbcMultipleGraph`. Node CRUD and traversal operations are inherited; label operations require `PosetTrait`.
@@ -129,7 +129,6 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 |--------|----------|-------|--------|--------|
 | `addEdge(src, dst, tag)` | Rejects if a visible edge from `src` to `dst` already exists, then delegates to super; check and insert run in one critical section | `src`, `dst`: NodeID; `tag`: String | `E` | [Insertion errors](#igraph) |
 | `edgeUniqueKeys(edge)` | Declares the `(src, dst)` pair as a unique key, so `coalesceEdges` rejects two distinct edges on one pair (`model.md` Merge Laws) | `edge`: EdgeKey | `Map<String, List<String>>` | -- |
-
 ### GraphMergeLaws
 
 **Responsibility:** The pure merge laws a graph declares for the prospective changes of several writers; `AbcMultipleGraph` implements it. The laws and their rules: `model.md` Merge Laws; the steps: `spec-graph-merge.md`. Every member reads no storage, registers nothing and hooks no graph or storage write; it runs only when a caller invokes it.
@@ -142,13 +141,11 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 | `coalesceEdges(additions, present)` | Coalesces additions by triple, then checks every declared key of the coalesced edges against each other and against `present` | `additions`, `present`: Collection<EdgeKey> | `Set<EdgeKey>` | `MergeConflictException` |
 
 A variant declares its own property law by overriding `nodePropertyLaw` or `edgePropertyLaw` and delegating other names to `super`.
-
 ### PropertyMergeLaw and WriterChange
 
 - `WriterChange<T>(before, after)` is one writer's change; `PropertyChange` is `WriterChange<IValue?>`, where null is an absent key.
 - `PropertyMergeLaw.merge(base, changes): IValue?` is the pure law of one property. The companion holds `EQUAL_OR_FAIL`, the default, and `IMMUTABLE`. A declared law must not depend on the order of `changes`.
 - `MergeConflictException(detail)` extends `GraphException`; a conflict fails the whole set, so the caller applies none of it.
-
 ### EdgeKey
 
 `EdgeKey(src, dst, tag)` is the graph-level identity of an edge; `AbcEdge.key` returns it for a bound edge. `NodeOwners` holds the owner law (`NodeOwners.LAW`) beside the owner marks it reads and writes.
@@ -169,6 +166,7 @@ Deletion of a non-existent entity is a no-op at the graph level.
 A subclass that owns tag `a` declares `override fun isEdgeVisible(edge: Edge): Boolean = edge.eTag == "a"` alongside its existing factories. On shared registered endpoints, an existing tag `b` edge is absent from its full, grouped and all-edge enumerations. A simple graph using that declaration may add the first tag `a` edge to those endpoints; another visible edge on the pair is rejected. A direct exact-tag operation still addresses the explicitly named structural triple.
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph
 import edu.jhu.cobra.commons.graph.AbcNode
@@ -193,6 +191,7 @@ val graph = ExampleGraph()
 graph.addNode("a")
 graph.addNode("b")
 check(graph.addEdge("a", "b", "calls").dstNid == "b")
+graph.storage.atomic { graph.delEdge("a", "b", "calls") }
 ```
 
 ## Open Gaps

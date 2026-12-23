@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -122,7 +123,7 @@ internal class MapDBConcurStorageImplNodeTest {
     @Test
     fun `setNodeProperties updates existing and adds new properties`() {
         val id = storage.addNode(mapOf("a" to 1.intVal))
-        storage.setNodeProperties(id, mapOf("a" to 10.intVal, "b" to 20.intVal))
+        storage.atomic { storage.setNodeProperties(id, mapOf("a" to 10.intVal, "b" to 20.intVal)) }
         val props = storage.getNodeProperties(id)
         assertEquals(10, (props["a"] as IntVal).core)
         assertEquals(20, (props["b"] as IntVal).core)
@@ -131,14 +132,14 @@ internal class MapDBConcurStorageImplNodeTest {
     @Test
     fun `setNodeProperties with null value removes that property`() {
         val id = storage.addNode(mapOf("a" to 1.intVal, "b" to 2.intVal))
-        storage.setNodeProperties(id, mapOf("a" to null))
+        storage.atomic { storage.setNodeProperties(id, mapOf("a" to null)) }
         assertNull(storage.getNodeProperties(id)["a"])
     }
 
     @Test
     fun `setNodeProperties throws EntityNotExistException for missing node`() {
         assertFailsWith<EntityNotExistException> {
-            storage.setNodeProperties(-1, mapOf("k" to "v".strVal))
+            storage.atomic { storage.setNodeProperties(-1, mapOf("k" to "v".strVal)) }
         }
     }
 
@@ -149,7 +150,7 @@ internal class MapDBConcurStorageImplNodeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "e")
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
         assertFalse(storage.containsNode(n1))
         assertFalse(storage.containsEdge(e))
         assertTrue(storage.containsNode(n2))
@@ -157,6 +158,6 @@ internal class MapDBConcurStorageImplNodeTest {
 
     @Test
     fun `deleteNode throws EntityNotExistException for missing node`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(-1) } }
     }
 }

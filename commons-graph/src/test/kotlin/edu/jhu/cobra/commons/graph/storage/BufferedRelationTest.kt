@@ -6,6 +6,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -25,7 +26,7 @@ internal class BufferedRelationTest {
         first.hold()
         val (middle, middleEdge) = family()
         val child = view.openBuffer()
-        view.deleteEdge(middleEdge)
+        view.atomic { view.deleteEdge(middleEdge) }
         child.commit()
         middle.hold()
         val (last, lastEdge) = family()

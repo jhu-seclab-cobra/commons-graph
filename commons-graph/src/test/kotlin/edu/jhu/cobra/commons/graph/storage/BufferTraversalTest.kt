@@ -6,6 +6,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -106,7 +107,7 @@ internal class BufferTraversalTest {
     }
 
     private fun writeLevel(view: InterpretationStorage, source: Int, level: Int, withEdge: Boolean) {
-        view.setNodeProperties(source, mapOf("note" to "level$level".strVal))
+        view.atomic { view.setNodeProperties(source, mapOf("note" to "level$level".strVal)) }
         if (withEdge) view.attachExact(source, view.addNode(mapOf("kind" to "type".strVal, "key" to "item".strVal)))
     }
 

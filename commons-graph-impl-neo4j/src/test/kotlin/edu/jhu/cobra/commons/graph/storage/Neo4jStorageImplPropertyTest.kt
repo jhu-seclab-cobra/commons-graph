@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.InvalidPropNameException
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -73,7 +74,7 @@ internal class Neo4jStorageImplPropertyTest {
     fun `setNodeProperties throws InvalidPropNameException for META_ID`() {
         val n = storage.addNode()
         assertFailsWith<InvalidPropNameException> {
-            storage.setNodeProperties(n, mapOf("__meta_id__" to "value".strVal))
+            storage.atomic { storage.setNodeProperties(n, mapOf("__meta_id__" to "value".strVal)) }
         }
     }
 
@@ -83,7 +84,7 @@ internal class Neo4jStorageImplPropertyTest {
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
         assertFailsWith<InvalidPropNameException> {
-            storage.setEdgeProperties(e, mapOf("__meta_id__" to "value".strVal))
+            storage.atomic { storage.setEdgeProperties(e, mapOf("__meta_id__" to "value".strVal)) }
         }
     }
 
@@ -92,7 +93,7 @@ internal class Neo4jStorageImplPropertyTest {
     @Test
     fun `setNodeProperties with null removes property from Neo4j`() {
         val n = storage.addNode(mapOf("a" to 1.intVal, "b" to 2.intVal))
-        storage.setNodeProperties(n, mapOf("a" to null))
+        storage.atomic { storage.setNodeProperties(n, mapOf("a" to null)) }
         val props = storage.getNodeProperties(n)
         assertNull(props["a"])
         assertEquals(2, (props["b"] as IntVal).core)
@@ -103,7 +104,7 @@ internal class Neo4jStorageImplPropertyTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel", mapOf("x" to "y".strVal, "z" to "w".strVal))
-        storage.setEdgeProperties(e, mapOf("x" to null))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("x" to null)) }
         val props = storage.getEdgeProperties(e)
         assertNull(props["x"])
         assertEquals("w", (props["z"] as StrVal).core)

@@ -2,6 +2,7 @@
 
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
@@ -277,9 +278,9 @@ internal class GraphPerformanceTest {
         }
         repeat(2) {
             setup()
-            for (n in sources) claimer.claimNode(n)
+            for (n in sources) claimer.storage.atomic { claimer.claimNode(n) }
         }
-        return medianMs(5, setup) { for (n in sources) claimer.claimNode(n) }
+        return medianMs(5, setup) { for (n in sources) claimer.storage.atomic { claimer.claimNode(n) } }
     }
 
     @Test
@@ -305,7 +306,7 @@ internal class GraphPerformanceTest {
                 benchmarkMs(warmup = 1, measured = 3) {
                     var idx = 0
                     for (edge in g.getAllEdges().take(nodeCount * edgesPerNode)) {
-                        edge.storedLabels = setOf(labels[idx % labelCount])
+                        g.storage.atomic { edge.recordStoredLabels(setOf(labels[idx % labelCount])) }
                         idx++
                     }
                 }

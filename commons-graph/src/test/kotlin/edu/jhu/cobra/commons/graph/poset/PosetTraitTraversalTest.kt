@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,8 +37,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("a")
         graph.addNode("b")
         graph.addNode("c")
-        graph.addEdge("a", "b", "r1", Label("v1"))
-        graph.addEdge("a", "c", "r2", Label("v2"))
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", Label("v1")) }
+        graph.storage.atomic { graph.addEdge("a", "c", "r2", Label("v2")) }
 
         val edges = graph.getOutgoingEdges("a", Label("v1")).toList()
 
@@ -50,8 +51,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("a")
         graph.addNode("b")
         graph.addNode("c")
-        graph.addEdge("a", "c", "r1", Label("v1"))
-        graph.addEdge("b", "c", "r2", Label("other"))
+        graph.storage.atomic { graph.addEdge("a", "c", "r1", Label("v1")) }
+        graph.storage.atomic { graph.addEdge("b", "c", "r2", Label("other")) }
 
         val edges = graph.getIncomingEdges("c", Label("v1")).toList()
 
@@ -65,8 +66,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("b")
         graph.addNode("c")
         val label = Label("v1")
-        graph.addEdge("a", "b", "r1", label)
-        graph.addEdge("a", "c", "r2", Label("other"))
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", label) }
+        graph.storage.atomic { graph.addEdge("a", "c", "r2", Label("other")) }
 
         val ids = graph.getChildren("a", label).map { it.id }.toList()
 
@@ -79,8 +80,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("b")
         graph.addNode("c")
         val label = Label("v1")
-        graph.addEdge("a", "c", "r1", label)
-        graph.addEdge("b", "c", "r2", Label("other"))
+        graph.storage.atomic { graph.addEdge("a", "c", "r1", label) }
+        graph.storage.atomic { graph.addEdge("b", "c", "r2", Label("other")) }
 
         val ids = graph.getParents("c", label).map { it.id }.toList()
 
@@ -93,8 +94,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("b")
         graph.addNode("c")
         val label = Label("v1")
-        graph.addEdge("a", "b", "r1", label)
-        graph.addEdge("b", "c", "r2", Label("other"))
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", label) }
+        graph.storage.atomic { graph.addEdge("b", "c", "r2", Label("other")) }
 
         val ids = graph.getDescendants("a", label).map { it.id }.toList()
 
@@ -106,8 +107,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("a")
         graph.addNode("b")
         graph.addNode("c")
-        graph.addEdge("a", "b", "r1", Label("other"))
-        graph.addEdge("b", "c", "r2", Label("v1"))
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", Label("other")) }
+        graph.storage.atomic { graph.addEdge("b", "c", "r2", Label("v1")) }
 
         val ids = graph.getAncestors("c", Label("v1")).map { it.id }.toList()
 
@@ -119,8 +120,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("a")
         graph.addNode("b")
         val label = Label("v1")
-        graph.addEdge("a", "b", "r1", label)
-        graph.addEdge("b", "a", "r2", label)
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", label) }
+        graph.storage.atomic { graph.addEdge("b", "a", "r2", label) }
 
         val ids = graph.getDescendants("a", label).map { it.id }.toList()
 
@@ -132,8 +133,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("a")
         graph.addNode("b")
         val label = Label("v1")
-        graph.addEdge("a", "b", "r1", label)
-        graph.addEdge("b", "a", "r2", label)
+        graph.storage.atomic { graph.addEdge("a", "b", "r1", label) }
+        graph.storage.atomic { graph.addEdge("b", "a", "r2", label) }
 
         val ids = graph.getAncestors("a", label).map { it.id }.toList()
 
@@ -155,8 +156,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("b")
         graph.addNode("c")
         val label = Label("v1")
-        graph.addEdge("a", "b", "calls", label)
-        graph.addEdge("a", "c", "data", label)
+        graph.storage.atomic { graph.addEdge("a", "b", "calls", label) }
+        graph.storage.atomic { graph.addEdge("a", "c", "data", label) }
 
         val edges = graph.getOutgoingEdges("a", label) { it.eTag == "calls" }.toList()
 
@@ -170,8 +171,8 @@ internal class PosetTraitTraversalTest {
         graph.addNode("b")
         graph.addNode("c")
         val label = Label("v1")
-        graph.addEdge("a", "c", "calls", label)
-        graph.addEdge("b", "c", "data", label)
+        graph.storage.atomic { graph.addEdge("a", "c", "calls", label) }
+        graph.storage.atomic { graph.addEdge("b", "c", "data", label) }
 
         val edges = graph.getIncomingEdges("c", label) { it.eTag == "calls" }.toList()
 

@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import kotlin.test.Test
@@ -26,7 +27,7 @@ internal class TypedEdgeCheckTest {
             object : AbcEdge.Type {
                 override val name = "LinkEdge"
             }
-        var linkType: LinkType by EntityType(default = LinkType.OTHER)
+        val linkType: LinkType by EntityType(default = LinkType.OTHER)
     }
 
     private fun newGraph(storage: IStorage = NativeStorageImpl()) =
@@ -41,7 +42,8 @@ internal class TypedEdgeCheckTest {
 
     private val graph = newGraph()
     private val readNodes = mutableListOf<NodeID>()
-    private val kind = TypedEdgeKind(Kind.SOURCE, Kind.SINK, LinkType.LINK, LinkEdge::linkType, ::kindName)
+    private val linkTypeField = TypeProperty<LinkEdge, LinkType>("linkedge_linkType", LinkType.OTHER)
+    private val kind = TypedEdgeKind(Kind.SOURCE, Kind.SINK, LinkType.LINK, linkTypeField, ::kindName)
 
     private fun kindName(node: AbcNode): String? {
         readNodes += node.id
@@ -51,14 +53,18 @@ internal class TypedEdgeCheckTest {
     private fun node(
         id: String,
         nodeKind: Kind,
-    ): TypeNode = graph.addNode(id).also { it.kind = nodeKind }
+    ): TypeNode = graph.addNode(id).also {
+        graph.storage.atomic { kindField.set(it, nodeKind) }
+    }
 
     private fun edge(
         targetGraph: AbcMultipleGraph<TypeNode, LinkEdge>,
         src: NodeID,
         dst: NodeID,
         linkType: LinkType,
-    ): LinkEdge = targetGraph.addEdge(src, dst, linkType.name).also { it.linkType = linkType }
+    ): LinkEdge = targetGraph.addEdge(src, dst, linkType.name).also {
+        targetGraph.storage.atomic { linkTypeField.set(it, linkType) }
+    }
 
     private val from = node("from", Kind.SOURCE)
     private val to = node("to", Kind.SINK)

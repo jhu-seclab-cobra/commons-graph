@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 
 // The underlying storage's operations on one entity kind, in storage IDs.
 internal open class BaseEntities(
@@ -8,8 +9,8 @@ internal open class BaseEntities(
     val contains: (Int) -> Boolean,
     val properties: (Int) -> Map<String, PropertyValue>,
     val property: (Int, String) -> PropertyValue?,
-    val change: (Int, Map<String, PropertyValue?>) -> Unit,
-    val delete: (Int) -> Unit,
+    val change: context(GraphWrite<*>) (Int, ContentUpdates) -> Unit,
+    val delete: context(GraphWrite<*>) (Int) -> Unit,
 ) {
     /** The inherited property before the buffered edits are applied; ordinary properties keep their visible value. */
     open fun inheritedProperty(
@@ -109,19 +110,23 @@ internal class OverlayEntities(
         }
     }
 
+    context(scope: GraphWrite<*>)
     fun change(
         id: Int,
         properties: Map<String, PropertyValue?>,
     ) {
+        scope.checkWrite()
         if (stack.top != null && !contains(id)) throw EntityNotExistException(id)
         changeExisting(id, properties)
     }
 
     /** The caller already resolved the entity, for example to validate the edge's tag. */
+    context(scope: GraphWrite<*>)
     fun changeExisting(
         id: Int,
         properties: Map<String, PropertyValue?>,
     ) {
+        scope.checkWrite()
         if (stack.top == null) {
             base.change(ids.baseOrThrow(id), properties)
         } else {
@@ -139,7 +144,9 @@ internal class OverlayEntities(
         }
     }
 
+    context(scope: GraphWrite<*>)
     fun delete(id: Int) {
+        scope.checkWrite()
         if (stack.top == null) {
             // The binding stays: a deleted stored entity may return under its logical ID when the storage reverts.
             base.delete(ids.baseOrThrow(id))

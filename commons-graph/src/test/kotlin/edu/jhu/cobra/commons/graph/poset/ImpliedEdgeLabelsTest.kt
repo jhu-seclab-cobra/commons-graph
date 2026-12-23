@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcSimpleGraph
+import edu.jhu.cobra.commons.graph.GraphWrite
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.NodeID
 import edu.jhu.cobra.commons.graph.storage.LayeredContentStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
@@ -47,7 +49,7 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `edge of an ineligible tag keeps its stored labels and writes no entries`() {
-        val edge = graph.addEdge("a", "b", "plain", child)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "plain", child) }
 
         assertEquals(setOf(child), edge.labels)
         val names = graph.storage.getEdgeProperties(edge.storageId).keys
@@ -57,7 +59,7 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `write of an eligible tag stores an entry and the collapse implies the parent`() {
-        val edge = graph.addEdge("a", "b", "implied", child)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
         graph.log.collapse(child)
 
         assertEquals(setOf(child), edge.storedLabels)
@@ -69,10 +71,10 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `second write at a higher count rewrites the entry only`() {
-        val edge = graph.addEdge("a", "b", "implied", child)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
         assertNull(edge["e_child"])
         graph.log.collapse(child)
-        graph.addEdge("a", "b", "implied", child)
+        graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
 
         assertEquals(ListVal(listOf(0.intVal, 1.intVal)), edge["e_child"])
         assertEquals(setOf(child), edge.storedLabels)
@@ -80,9 +82,9 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `removal of an implied label cuts the child and publishes the stored set`() {
-        val edge = graph.addEdge("a", "b", "implied", child)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
         graph.log.collapse(child)
-        graph.delEdge("a", "b", "implied", root)
+        graph.storage.atomic { graph.delEdge("a", "b", "implied", root) }
 
         assertEquals(ListVal(listOf(StrVal("cut"), 0.intVal, 0.intVal)), edge["e_child"])
         assertEquals(setOf(child), edge.labels)
@@ -91,18 +93,18 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `removal of the last own label deletes the edge and a label not visible is a no-op`() {
-        graph.addEdge("a", "b", "implied", child)
-        graph.delEdge("a", "b", "implied", other)
+        graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
+        graph.storage.atomic { graph.delEdge("a", "b", "implied", other) }
         assertEquals(setOf(child), graph.getEdge("a", "b", "implied")?.labels)
 
-        graph.delEdge("a", "b", "implied", child)
+        graph.storage.atomic { graph.delEdge("a", "b", "implied", child) }
 
         assertNull(graph.getEdge("a", "b", "implied"))
     }
 
     @Test
     fun `ownsLabel is true for a stored own label and false for an implied one`() {
-        val edge = graph.addEdge("a", "b", "implied", child)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
         graph.log.collapse(child)
 
         assertTrue(graph.implied.ownsLabel(edge, child, StorageLayer.VISIBLE))
@@ -112,10 +114,10 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `indexedLabels adds the frozen row's labels and labelsIn reads one layer`() {
-        val edge = graph.addEdge("a", "b", "implied", child)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
         graph.log.collapse(child)
         graph.storage.freeze()
-        graph.setLabels(edge, setOf(other))
+        graph.storage.atomic { graph.setLabels(edge, setOf(other)) }
 
         assertEquals(setOf(other, child), edge.indexedLabels)
         assertEquals(setOf(child, root), graph.implied.labelsIn(edge, StorageLayer.FROZEN))
@@ -124,10 +126,10 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `asMap leaves out the entries and lists the visible labels`() {
-        val edge = graph.addEdge("a", "b", "implied", child)
-        edge["note"] = StrVal("n")
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
+        graph.storage.atomic { edge["note"] = StrVal("n") }
         graph.log.collapse(child)
-        graph.addEdge("a", "b", "implied", child)
+        graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
 
         val map = edge.asMap()
 
@@ -139,13 +141,13 @@ internal class ImpliedEdgeLabelsTest {
 
     @Test
     fun `writeActive records entries of a fresh active row`() {
-        val edge = graph.addEdge("a", "b", "implied", child)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
         graph.log.collapse(child)
-        graph.addEdge("a", "b", "implied", child)
+        graph.storage.atomic { graph.addEdge("a", "b", "implied", child) }
         graph.storage.freeze()
         val row = graph.storage.registered.getEdgeContents(edge.storageId, StorageLayer.ACTIVE)
 
-        graph.storage.criticalSection { graph.implied.writeActive(graph, edge, row, other) }
+        graph.storage.atomic { graph.implied.writeActive(graph, edge, row, other) }
 
         assertEquals(setOf(other), graph.implied.labelsIn(edge, StorageLayer.ACTIVE))
         val frozen = graph.storage.registered.getEdgeContent(edge.storageId, "e_child", StorageLayer.FROZEN)
@@ -198,6 +200,7 @@ internal class ImpliedEdgeLabelsTest {
 
         override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
 
+        context(scope: GraphWrite<*>)
         override fun addEdge(
             src: NodeID,
             dst: NodeID,
@@ -214,6 +217,7 @@ internal class ImpliedEdgeLabelsTest {
                 }
             }
 
+        context(scope: GraphWrite<*>)
         override fun delEdge(
             src: NodeID,
             dst: NodeID,

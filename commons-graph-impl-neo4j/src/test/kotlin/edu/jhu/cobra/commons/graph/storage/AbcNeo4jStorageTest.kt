@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.InvalidPropNameException
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
@@ -99,7 +100,7 @@ internal class AbcNeo4jStorageTest {
     fun `invalid property name throws InvalidPropNameException`() {
         val id = storage.addNode()
         assertFailsWith<InvalidPropNameException> {
-            storage.setNodeProperties(id, mapOf("__meta_id__" to "value".strVal))
+            storage.atomic { storage.setNodeProperties(id, mapOf("__meta_id__" to "value".strVal)) }
         }
     }
 }

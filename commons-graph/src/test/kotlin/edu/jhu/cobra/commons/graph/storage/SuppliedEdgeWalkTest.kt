@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EdgeDirection
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -96,7 +97,7 @@ internal class SuppliedEdgeWalkTest {
         val e1 = view.addEdge(src, dst1, "keep")
         view.addEdge(src, dst2, "keep")
         val contentHeld = view.openBuffer(ReferenceEnumerationFixture())
-        view.setEdgeProperties(e1, mapOf("k" to StrVal("v")))
+        view.atomic { view.setEdgeProperties(e1, mapOf("k" to StrVal("v"))) }
         contentHeld.hold()
 
         val reported = ArrayList<Set<WriteBuffer>>()

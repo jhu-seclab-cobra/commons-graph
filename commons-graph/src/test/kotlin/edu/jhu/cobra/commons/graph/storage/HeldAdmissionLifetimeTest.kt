@@ -27,6 +27,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.REFERENCE
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.refs
 import edu.jhu.cobra.commons.value.IValue
@@ -105,10 +106,10 @@ internal class HeldAdmissionLifetimeTest {
     fun commit_unrelatedRemovalsSucceedAndTheHeldWriterStaysPublishable() {
         val spare = view.addEdge(other, stored, "spare", emptyMap())
         view.setMeta("unrelated", StrVal("u"))
-        val a = held { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) }
+        val a = held { view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) } }
         val p = view.openBuffer(references)
         view.addNode(named("y"))
-        view.deleteEdge(spare)
+        view.atomic { view.deleteEdge(spare) }
         view.setMeta("unrelated", null)
 
         p.commit()
@@ -122,10 +123,10 @@ internal class HeldAdmissionLifetimeTest {
 
     @Test
     fun commit_refusesRemovingAnEdgeAHeldBufferDeletes() {
-        val a = held { view.deleteEdge(link) }
+        val a = held { view.atomic { view.deleteEdge(link) } }
         val p = view.openBuffer(references)
         view.addNode(named("y"))
-        view.deleteEdge(link)
+        view.atomic { view.deleteEdge(link) }
 
         probe.assertRefused("outside deletion", Refusal(listOf(a, p), open = p)) { p.commit() }
 
@@ -148,7 +149,7 @@ internal class HeldAdmissionLifetimeTest {
             if (kind == "structural") {
                 view.addEdge(y, x, "link2", emptyMap())
             } else {
-                view.setNodeProperties(y, mapOf(REFERENCE to refs(x)))
+                view.atomic { view.setNodeProperties(y, mapOf(REFERENCE to refs(x))) }
             }
             child?.commit()
             val scope = Refusal(listOfNotNull(a, p, child), open = p)
@@ -322,12 +323,12 @@ internal class HeldAdmissionLifetimeTest {
 
     @Test
     fun nonfixed_conflictKeepsTheHeldWriter() {
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v0")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v0"))) }
         val a = view.openBuffer(references)
-        view.setNodeProperties(stored, mapOf("p" to StrVal("vA")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("vA"))) }
         a.hold()
         val p = view.openBuffer()
-        view.setNodeProperties(stored, mapOf("p" to StrVal("vP")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("vP"))) }
         p.commit()
 
         probe.assertConflict("late conflict", Refusal(listOf(a))) { view.publish(listOf(a)) }
@@ -342,7 +343,7 @@ internal class HeldAdmissionLifetimeTest {
         val p = view.openBuffer(references)
         val child = view.openBuffer()
         view.addNode(named("y"))
-        view.setNodeProperties(x, mapOf("p" to StrVal("v")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("v"))) }
         child.commit()
 
         probe.assertRefused("setter", Refusal(listOf(a, p, child), open = p)) { p.commit() }
@@ -353,11 +354,11 @@ internal class HeldAdmissionLifetimeTest {
 
     @Test
     fun nestedOutsideDeletion_isProtected() {
-        val a = held { view.deleteEdge(link) }
+        val a = held { view.atomic { view.deleteEdge(link) } }
         val p = view.openBuffer(references)
         val child = view.openBuffer()
         view.addNode(named("y"))
-        view.deleteEdge(link)
+        view.atomic { view.deleteEdge(link) }
         child.commit()
 
         probe.assertRefused("nested deletion", Refusal(listOf(a, p, child), open = p)) { p.commit() }
@@ -371,10 +372,10 @@ internal class HeldAdmissionLifetimeTest {
     fun nested_unrelatedRemovalsStayIndependent() {
         val spare = view.addEdge(other, stored, "spare", emptyMap())
         view.setMeta("unrelated", StrVal("u"))
-        val a = held { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) }
+        val a = held { view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) } }
         val p = view.openBuffer(references)
         val child = view.openBuffer()
-        view.deleteEdge(spare)
+        view.atomic { view.deleteEdge(spare) }
         view.setMeta("unrelated", null)
         child.commit()
 
@@ -389,9 +390,9 @@ internal class HeldAdmissionLifetimeTest {
 
     @Test
     fun publication_refusesAPendingDeletion() {
-        val a = held { view.deleteEdge(link) }
+        val a = held { view.atomic { view.deleteEdge(link) } }
         val p = view.openBuffer()
-        view.deleteEdge(link)
+        view.atomic { view.deleteEdge(link) }
 
         probe.assertRefused("pending deletion", Refusal(listOf(a, p), open = p)) { view.publish(listOf(a)) }
 
@@ -447,7 +448,7 @@ internal class HeldAdmissionLifetimeTest {
         val a = held { view.addNode(named("x")) }
         notices.clear()
         val p = view.openBuffer()
-        view.setNodeProperties(stored, mapOf("p" to StrVal("vP")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("vP"))) }
         view.setMeta("independent", StrVal("mP"))
 
         p.commit()

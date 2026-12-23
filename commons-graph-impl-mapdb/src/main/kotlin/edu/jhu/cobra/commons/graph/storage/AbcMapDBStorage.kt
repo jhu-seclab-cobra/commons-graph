@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.mapdb.DB
@@ -118,25 +119,33 @@ public abstract class AbcMapDBStorage protected constructor(
             edgeProperties[id]?.toMap() ?: throw EntityNotExistException(id)
         }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         writeGuarded {
             val nodePropMap = nodeProperties[id] ?: throw EntityNotExistException(id)
             nodePropMap.update(properties)
         }
+    }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         writeGuarded {
             val edgePropMap = edgeProperties[id] ?: throw EntityNotExistException(id)
             edgePropMap.update(properties)
         }
+    }
 
-    override fun deleteNode(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteNode(id: Int): Unit {
+        scope.checkWrite()
         writeGuarded {
             if (!nodeProperties.contains(id)) throw EntityNotExistException(id)
             HashSet(inEdges[id] ?: emptySet()).forEach { removeEdgeUnguarded(it) }
@@ -145,12 +154,16 @@ public abstract class AbcMapDBStorage protected constructor(
             outEdges.remove(id)
             inEdges.remove(id)
         }
+    }
 
-    override fun deleteEdge(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteEdge(id: Int): Unit {
+        scope.checkWrite()
         writeGuarded {
             if (!edgeProperties.contains(id)) throw EntityNotExistException(id)
             removeEdgeUnguarded(id)
         }
+    }
 
     private fun removeEdgeUnguarded(id: Int) {
         val src = edgeSrcMap.remove(id) ?: return

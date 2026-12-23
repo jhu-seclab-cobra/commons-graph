@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -41,9 +42,9 @@ internal class PosetTraitRelabelTest {
 
     @Test
     fun `getLabeledEdges returns edges carrying label directly`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
-        val bd = graph.addEdge("b", "d", "rel", c)
-        graph.addEdge("a", "d", "rel", other)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        val bd = graph.storage.atomic { graph.addEdge("b", "d", "rel", c) }
+        graph.storage.atomic { graph.addEdge("a", "d", "rel", other) }
 
         assertEquals(setOf(ab, bd), graph.getLabeledEdges(c).toSet())
     }
@@ -51,35 +52,35 @@ internal class PosetTraitRelabelTest {
     @Test
     fun `getLabeledEdges excludes edges only covered by label`() {
         graph.poset.setParents(c, mapOf("up" to p))
-        graph.addEdge("a", "b", "rel", c)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
         assertTrue(graph.getLabeledEdges(p).none())
     }
 
     @Test
     fun `getLabeledEdges excludes edge after delEdge removes label`() {
-        graph.addEdge("a", "b", "rel", c)
-        graph.addEdge("a", "b", "rel", other)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", other) }
 
-        graph.delEdge("a", "b", "rel", c)
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", c) }
 
         assertTrue(graph.getLabeledEdges(c).none())
     }
 
     @Test
     fun `getLabeledEdges excludes deleted edge`() {
-        graph.addEdge("a", "b", "rel", c)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.delEdge("a", "b", "rel")
+        graph.storage.atomic { graph.delEdge("a", "b", "rel") }
 
         assertTrue(graph.getLabeledEdges(c).none())
     }
 
     @Test
     fun `getLabeledEdges sees labels present before index build`() {
-        graph.addEdge("a", "b", "rel", c)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
         val sameStorage = TestGraph(graph.storage)
-        listOf("a", "b").forEach { sameStorage.claimNode(graph.getNode(it)!!) }
+        listOf("a", "b").forEach { sameStorage.storage.atomic { sameStorage.claimNode(graph.getNode(it)!!) } }
 
         assertEquals(listOf("a-rel-b"), sameStorage.getLabeledEdges(c).map { it.id }.toList())
     }
@@ -91,20 +92,20 @@ internal class PosetTraitRelabelTest {
 
     @Test
     fun `relabel replaces from with to and keeps other labels`() {
-        graph.addEdge("a", "b", "rel", c)
-        val ab = graph.addEdge("a", "b", "rel", other)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", other) }
 
-        graph.relabel(c, p)
+        graph.storage.atomic { graph.relabel(c, p) }
 
         assertEquals(setOf(p, other), ab.labels)
     }
 
     @Test
     fun `relabel skips edges failing cond`() {
-        val ab = graph.addEdge("a", "b", "keep", c)
-        val bd = graph.addEdge("b", "d", "move", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "keep", c) }
+        val bd = graph.storage.atomic { graph.addEdge("b", "d", "move", c) }
 
-        graph.relabel(c, p) { it.eTag == "move" }
+        graph.storage.atomic { graph.relabel(c, p) { it.eTag == "move" } }
 
         assertEquals(setOf(c), ab.labels)
         assertEquals(setOf(p), bd.labels)
@@ -112,18 +113,18 @@ internal class PosetTraitRelabelTest {
 
     @Test
     fun `relabel from equal to is no-op`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.relabel(c, c)
+        graph.storage.atomic { graph.relabel(c, c) }
 
         assertEquals(setOf(c), ab.labels)
     }
 
     @Test
     fun `relabel makes edge a carrier of to`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.relabel(c, p)
+        graph.storage.atomic { graph.relabel(c, p) }
 
         assertEquals(listOf(ab), graph.getLabeledEdges(p).toList())
         assertTrue(graph.getLabeledEdges(c).none())
@@ -135,14 +136,14 @@ internal class PosetTraitRelabelTest {
         val nodes = listOf("a", "b", "d")
         for ((i, src) in nodes.withIndex()) {
             for ((j, dst) in nodes.withIndex()) {
-                graph.addEdge(src, dst, "t$i$j", labels[(i + j) % labels.size])
-                if (i == j) graph.addEdge(src, dst, "t$i$j", labels[(i + 1) % labels.size])
+                graph.storage.atomic { graph.addEdge(src, dst, "t$i$j", labels[(i + j) % labels.size]) }
+                if (i == j) graph.storage.atomic { graph.addEdge(src, dst, "t$i$j", labels[(i + 1) % labels.size]) }
             }
         }
-        graph.relabel(other, c)
-        graph.delEdge("a", "b", "t01", p)
+        graph.storage.atomic { graph.relabel(other, c) }
+        graph.storage.atomic { graph.delEdge("a", "b", "t01", p) }
 
-        graph.relabel(c, p)
+        graph.storage.atomic { graph.relabel(c, p) }
 
         for (label in labels) {
             val scanned = graph.getAllEdges { label in it.labels }.map { it.id }.toSet()
@@ -155,11 +156,11 @@ internal class PosetTraitRelabelTest {
         val storage = LayeredStorageImpl()
         val layered = TestGraph(storage)
         listOf("a", "b").forEach { layered.addNode(it) }
-        layered.addEdge("a", "b", "rel", c)
+        layered.storage.atomic { layered.addEdge("a", "b", "rel", c) }
         storage.freeze()
-        layered.relabel(c, p)
+        layered.storage.atomic { layered.relabel(c, p) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(listOf("a-rel-b"), layered.getLabeledEdges(c).map { it.id }.toList())
         assertTrue(layered.getLabeledEdges(p).none())
@@ -171,19 +172,19 @@ internal class PosetTraitRelabelTest {
         val layered = TestGraph(storage)
         listOf("a", "b").forEach { layered.addNode(it) }
         storage.freeze()
-        layered.addEdge("a", "b", "rel", c)
+        layered.storage.atomic { layered.addEdge("a", "b", "rel", c) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertTrue(layered.getLabeledEdges(c).none())
     }
 
     @Test
     fun `getLabeledEdges finds edge re-added after delete`() {
-        graph.addEdge("a", "b", "rel", c)
-        graph.delEdge("a", "b", "rel", c)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        graph.storage.atomic { graph.delEdge("a", "b", "rel", c) }
 
-        graph.addEdge("a", "b", "rel", c)
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
         assertEquals(listOf("a-rel-b"), graph.getLabeledEdges(c).map { it.id }.toList())
     }
@@ -194,10 +195,10 @@ internal class PosetTraitRelabelTest {
         val layered = TestGraph(storage)
         listOf("a", "b").forEach { layered.addNode(it) }
         storage.freeze()
-        layered.addEdge("a", "b", "rel", c)
-        storage.clearActiveLayer()
+        layered.storage.atomic { layered.addEdge("a", "b", "rel", c) }
+        storage.atomic { storage.clearActiveLayer() }
 
-        layered.addEdge("a", "b", "rel", c)
+        layered.storage.atomic { layered.addEdge("a", "b", "rel", c) }
 
         assertEquals(listOf("a-rel-b"), layered.getLabeledEdges(c).map { it.id }.toList())
     }

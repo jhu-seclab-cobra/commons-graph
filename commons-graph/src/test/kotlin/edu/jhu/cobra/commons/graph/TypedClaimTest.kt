@@ -6,6 +6,7 @@
  */
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeConcurStorageImpl
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -30,13 +31,13 @@ internal class TypedClaimTest {
 
     @Test
     fun `claim once and check the selected type property on repeat`() {
-        val node = graph.claimTyped(source, Kind.SINK, TypeNode::namedKind)
+        val node = storage.atomic { graph.claimTyped(source, Kind.SINK, namedKind) }
         assertEquals(source.storageId, node.storageId)
         assertEquals(Kind.SINK, node.namedKind)
         assertEquals(Kind.SOURCE, node.kind)
-        assertSame(node, graph.claimTyped(source, Kind.SINK, TypeNode::namedKind))
+        assertSame(node, storage.atomic { graph.claimTyped(source, Kind.SINK, namedKind) })
         val failure = assertFailsWith<GraphStructureException> {
-            graph.claimTyped(source, Kind.SOURCE, TypeNode::namedKind)
+            storage.atomic { graph.claimTyped(source, Kind.SOURCE, namedKind) }
         }
         assertEquals(graph.graphId, failure.graph)
         assertEquals(source.id, failure.forNode)
@@ -54,7 +55,7 @@ internal class TypedClaimTest {
                     ready.countDown()
                     check(ready.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
                     try {
-                        graph.claimTyped(source, type, TypeNode::kind)
+                        storage.atomic { graph.claimTyped(source, type, kindField) }
                         type
                     } catch (failure: GraphStructureException) {
                         assertEquals(source.id, failure.forNode)

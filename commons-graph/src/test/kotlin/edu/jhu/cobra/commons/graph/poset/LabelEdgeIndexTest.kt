@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,9 +36,9 @@ internal class LabelEdgeIndexTest {
 
     @Test
     fun `ensureBuilt records every label of every scanned edge`() {
-        val ab = graph.addEdge("a", "b", "rel", Label("x"))
-        graph.addEdge("a", "b", "rel", Label("y"))
-        val bc = graph.addEdge("b", "c", "rel", Label("x"))
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", Label("x")) }
+        graph.storage.atomic { graph.addEdge("a", "b", "rel", Label("y")) }
+        val bc = graph.storage.atomic { graph.addEdge("b", "c", "rel", Label("x")) }
 
         index.ensureBuilt { graph.getAllEdges() }
 
@@ -100,7 +101,7 @@ internal class LabelEdgeIndexTest {
     fun `re-added edge is a candidate apart from its deleted predecessor`() {
         val deleted = graph.addEdge("a", "b", "rel")
         index.record(Label("x"), deleted)
-        graph.delEdge("a", "b", "rel")
+        graph.storage.atomic { graph.delEdge("a", "b", "rel") }
         val readded = graph.addEdge("a", "b", "rel")
 
         index.record(Label("x"), readded)

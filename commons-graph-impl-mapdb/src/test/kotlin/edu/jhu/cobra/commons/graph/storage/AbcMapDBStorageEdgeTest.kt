@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -182,7 +183,7 @@ internal class AbcMapDBStorageEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel", mapOf("a" to 1.intVal))
-        storage.setEdgeProperties(e, mapOf("a" to 10.intVal, "b" to 20.intVal))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("a" to 10.intVal, "b" to 20.intVal)) }
         val props = storage.getEdgeProperties(e)
         assertEquals(10, (props["a"] as IntVal).core)
         assertEquals(20, (props["b"] as IntVal).core)
@@ -193,7 +194,7 @@ internal class AbcMapDBStorageEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel", mapOf("x" to "y".strVal, "z" to "w".strVal))
-        storage.setEdgeProperties(e, mapOf("x" to null))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("x" to null)) }
         val props = storage.getEdgeProperties(e)
         assertNull(props["x"])
         assertEquals("w", (props["z"] as StrVal).core)
@@ -201,7 +202,9 @@ internal class AbcMapDBStorageEdgeTest {
 
     @Test
     fun `setEdgeProperties throws EntityNotExistException for missing edge`() {
-        assertFailsWith<EntityNotExistException> { storage.setEdgeProperties(-1, mapOf("k" to 1.intVal)) }
+        assertFailsWith<EntityNotExistException> {
+            storage.atomic { storage.setEdgeProperties(-1, mapOf("k" to 1.intVal)) }
+        }
     }
 
     // -- deleteEdge --
@@ -211,7 +214,7 @@ internal class AbcMapDBStorageEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertFalse(storage.containsEdge(e))
         assertEquals(0, storage.edgeIDs.size)
     }
@@ -221,13 +224,13 @@ internal class AbcMapDBStorageEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertTrue(storage.containsNode(n1))
         assertTrue(storage.containsNode(n2))
     }
 
     @Test
     fun `deleteEdge throws EntityNotExistException for missing edge`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteEdge(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteEdge(-1) } }
     }
 }

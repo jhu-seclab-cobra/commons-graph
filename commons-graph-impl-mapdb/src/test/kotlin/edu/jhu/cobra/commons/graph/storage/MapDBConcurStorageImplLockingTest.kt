@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -57,7 +58,7 @@ internal class MapDBConcurStorageImplLockingTest {
         val e12 = storage.addEdge(n1, n2, "e12")
         val e13 = storage.addEdge(n1, n3, "e13")
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         assertFalse(storage.containsNode(n1))
         assertFalse(storage.containsEdge(e12))
@@ -68,7 +69,7 @@ internal class MapDBConcurStorageImplLockingTest {
     fun `deleteNode with self loop does not deadlock`() {
         val n = storage.addNode()
         val selfEdge = storage.addEdge(n, n, "self")
-        storage.deleteNode(n)
+        storage.atomic { storage.deleteNode(n) }
         assertFalse(storage.containsNode(n))
         assertFalse(storage.containsEdge(selfEdge))
     }
@@ -98,7 +99,7 @@ internal class MapDBConcurStorageImplLockingTest {
     @Test
     fun `setNodeProperties merges and null removes under write lock`() {
         val n = storage.addNode(mapOf("a" to 1.intVal, "b" to 2.intVal))
-        storage.setNodeProperties(n, mapOf("a" to null, "c" to 3.intVal))
+        storage.atomic { storage.setNodeProperties(n, mapOf("a" to null, "c" to 3.intVal)) }
         val props = storage.getNodeProperties(n)
         assertNull(props["a"])
         assertEquals(2, (props["b"] as IntVal).core)
@@ -116,7 +117,7 @@ internal class MapDBConcurStorageImplLockingTest {
         assertEquals(setOf(e), storage.getOutgoingEdges(n1))
         assertEquals(setOf(e), storage.getIncomingEdges(n2))
 
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
 
         assertTrue(storage.getOutgoingEdges(n1).isEmpty())
         assertTrue(storage.getIncomingEdges(n2).isEmpty())
@@ -131,7 +132,7 @@ internal class MapDBConcurStorageImplLockingTest {
         val e23 = storage.addEdge(n2, n3, "e23")
         val e13 = storage.addEdge(n1, n3, "e13")
 
-        storage.deleteNode(n2)
+        storage.atomic { storage.deleteNode(n2) }
 
         assertFalse(storage.containsEdge(e12))
         assertFalse(storage.containsEdge(e23))
@@ -191,7 +192,7 @@ internal class MapDBConcurStorageImplLockingTest {
                     val end = (t + 1) * (count / 4)
                     for (i in start until end) {
                         try {
-                            storage.deleteNode(nodeIds[i])
+                            storage.atomic { storage.deleteNode(nodeIds[i]) }
                         } catch (e: EntityNotExistException) {
                             // acceptable
                         }
@@ -233,7 +234,7 @@ internal class MapDBConcurStorageImplLockingTest {
                         when (i % 4) {
                             0 -> storage.nodeIDs
                             1 -> storage.getNodeProperties(node1)
-                            2 -> storage.setNodeProperties(node1, mapOf("counter" to i.intVal))
+                            2 -> storage.atomic { storage.setNodeProperties(node1, mapOf("counter" to i.intVal)) }
                             3 -> storage.getOutgoingEdges(node1)
                         }
                     }

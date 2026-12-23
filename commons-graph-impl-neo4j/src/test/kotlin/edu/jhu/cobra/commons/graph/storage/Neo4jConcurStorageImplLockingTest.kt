@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.InvalidPropNameException
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -73,7 +74,7 @@ internal class Neo4jConcurStorageImplLockingTest {
     @Test
     fun `deleteNode removes from node mapping cache`() {
         val n = storage.addNode()
-        storage.deleteNode(n)
+        storage.atomic { storage.deleteNode(n) }
         assertFalse(storage.containsNode(n))
         assertEquals(0, storage.nodeIDs.size)
     }
@@ -96,7 +97,7 @@ internal class Neo4jConcurStorageImplLockingTest {
         val e13 = storage.addEdge(n1, n3, "e13")
         val e23 = storage.addEdge(n2, n3, "e23")
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         assertFalse(storage.containsEdge(e12))
         assertFalse(storage.containsEdge(e13))
@@ -109,7 +110,7 @@ internal class Neo4jConcurStorageImplLockingTest {
     fun `writeTx rolls back on exception`() {
         val n = storage.addNode(mapOf("before" to "original".strVal))
         assertFailsWith<InvalidPropNameException> {
-            storage.setNodeProperties(n, mapOf("__meta_id__" to "hack".strVal))
+            storage.atomic { storage.setNodeProperties(n, mapOf("__meta_id__" to "hack".strVal)) }
         }
         val props = storage.getNodeProperties(n)
         assertEquals("original", (props["before"] as StrVal).core)
@@ -220,7 +221,7 @@ internal class Neo4jConcurStorageImplLockingTest {
                 try {
                     for (i in (t * 25) until ((t + 1) * 25)) {
                         try {
-                            storage.deleteNode(nodeIds[i])
+                            storage.atomic { storage.deleteNode(nodeIds[i]) }
                         } catch (e: EntityNotExistException) {
                             // acceptable
                         }
@@ -259,7 +260,7 @@ internal class Neo4jConcurStorageImplLockingTest {
                         when (i % 4) {
                             0 -> storage.nodeIDs
                             1 -> storage.getNodeProperties(node1)
-                            2 -> storage.setNodeProperties(node1, mapOf("counter" to i.intVal))
+                            2 -> storage.atomic { storage.setNodeProperties(node1, mapOf("counter" to i.intVal)) }
                             3 -> storage.getOutgoingEdges(node1)
                         }
                     }

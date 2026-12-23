@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -144,7 +145,7 @@ internal class AbcMapDBStorageNodeTest {
     @Test
     fun `setNodeProperties updates existing and adds new properties`() {
         val id = storage.addNode(mapOf("a" to 1.intVal))
-        storage.setNodeProperties(id, mapOf("a" to 10.intVal, "b" to 20.intVal))
+        storage.atomic { storage.setNodeProperties(id, mapOf("a" to 10.intVal, "b" to 20.intVal)) }
         val props = storage.getNodeProperties(id)
         assertEquals(10, (props["a"] as IntVal).core)
         assertEquals(20, (props["b"] as IntVal).core)
@@ -153,7 +154,7 @@ internal class AbcMapDBStorageNodeTest {
     @Test
     fun `setNodeProperties with null value removes that property`() {
         val id = storage.addNode(mapOf("a" to 1.intVal, "b" to 2.intVal))
-        storage.setNodeProperties(id, mapOf("a" to null))
+        storage.atomic { storage.setNodeProperties(id, mapOf("a" to null)) }
         val props = storage.getNodeProperties(id)
         assertNull(props["a"])
         assertEquals(2, (props["b"] as IntVal).core)
@@ -162,7 +163,7 @@ internal class AbcMapDBStorageNodeTest {
     @Test
     fun `setNodeProperties throws EntityNotExistException for missing node`() {
         assertFailsWith<EntityNotExistException> {
-            storage.setNodeProperties(-1, mapOf("k" to "v".strVal))
+            storage.atomic { storage.setNodeProperties(-1, mapOf("k" to "v".strVal)) }
         }
     }
 
@@ -171,7 +172,7 @@ internal class AbcMapDBStorageNodeTest {
     @Test
     fun `deleteNode removes node from storage`() {
         val id = storage.addNode()
-        storage.deleteNode(id)
+        storage.atomic { storage.deleteNode(id) }
         assertFalse(storage.containsNode(id))
         assertEquals(0, storage.nodeIDs.size)
     }
@@ -185,7 +186,7 @@ internal class AbcMapDBStorageNodeTest {
         val e31 = storage.addEdge(n3, n1, "in")
         val e23 = storage.addEdge(n2, n3, "other")
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         assertFalse(storage.containsEdge(e12))
         assertFalse(storage.containsEdge(e31))
@@ -194,6 +195,6 @@ internal class AbcMapDBStorageNodeTest {
 
     @Test
     fun `deleteNode throws EntityNotExistException for missing node`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(-1) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(-1) } }
     }
 }

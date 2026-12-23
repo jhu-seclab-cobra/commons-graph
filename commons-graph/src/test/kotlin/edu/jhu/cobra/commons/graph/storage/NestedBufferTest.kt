@@ -5,6 +5,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,7 +51,7 @@ internal class NestedBufferTest {
         val root = view.openBuffer()
         val buffers = listOf(root) + List(depth) { view.openBuffer() }
         for (buffer in buffers.asReversed()) {
-            view.setNodeProperties(source, mapOf("note" to "level".strVal))
+            view.atomic { view.setNodeProperties(source, mapOf("note" to "level".strVal)) }
             if (selected && buffer === buffers.last()) {
                 val target = view.addNode(mapOf("kind" to "type".strVal, "key" to "item".strVal))
                 view.attachExact(source, target)

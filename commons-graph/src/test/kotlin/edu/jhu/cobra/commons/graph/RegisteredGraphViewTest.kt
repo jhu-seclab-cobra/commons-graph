@@ -5,6 +5,7 @@
  */
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.PropertyCodec
 import edu.jhu.cobra.commons.graph.storage.PropertyKey
@@ -29,8 +30,8 @@ internal class RegisteredGraphViewTest {
             val graph = GraphFixtures.TestMultipleGraph(storage)
             val node = graph.addNode("a")
             val edge = graph.addEdge(node.id, node.id, "loop")
-            node[key.name] = StrVal("node")
-            edge[key.name] = StrVal("edge")
+            storage.atomic { node[key.name] = StrVal("node") }
+            storage.atomic { edge[key.name] = StrVal("edge") }
             storage.freeze()
             val before = codec.encodes
             val original = edge[key.name]
@@ -41,9 +42,9 @@ internal class RegisteredGraphViewTest {
             assertSame(original, edge.asMap()[key.name])
             assertSame(node[key.name], node.asMap()[key.name])
             assertEquals(before, codec.encodes)
-            edge[key.name] = null
+            storage.atomic { edge[key.name] = null }
             assertFalse(key.name in edge)
-            storage.clearActiveLayer()
+            storage.atomic { storage.clearActiveLayer() }
             assertSame(original, edge[key.name])
             assertEquals(before, codec.encodes)
         }
@@ -57,8 +58,8 @@ internal class RegisteredGraphViewTest {
             val edge = graph.addEdge(node.id, node.id, "loop")
             for (entity in listOf(node, edge)) {
                 val values = ListVal(listOf(ListVal(StrVal("a"))))
-                entity["values"] = values
-                entity["null"] = NullVal
+                storage.atomic { entity["values"] = values }
+                storage.atomic { entity["null"] = NullVal }
                 ((entity["values"] as ListVal).single() as ListVal).clear()
                 (entity.asMap().getValue("values") as ListVal).clear()
                 assertEquals(values, entity["values"])

@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -67,23 +68,23 @@ internal class AbcNodeTest {
 
     @Test
     fun `get returns value for user property`() {
-        node["name"] = "alice".strVal
+        storage.atomic { node["name"] = "alice".strVal }
 
         assertEquals("alice", (node["name"] as StrVal).core)
     }
 
     @Test
     fun `set stores user property`() {
-        node["count"] = 42.intVal
+        storage.atomic { node["count"] = 42.intVal }
 
         assertEquals(42L, (node["count"] as IntVal).core)
     }
 
     @Test
     fun `set null removes user property`() {
-        node["name"] = "alice".strVal
+        storage.atomic { node["name"] = "alice".strVal }
 
-        node["name"] = null
+        storage.atomic { node["name"] = null }
 
         assertNull(node["name"])
         assertFalse("name" in node)
@@ -91,7 +92,7 @@ internal class AbcNodeTest {
 
     @Test
     fun `contains returns true for existing user property`() {
-        node["name"] = "alice".strVal
+        storage.atomic { node["name"] = "alice".strVal }
 
         assertTrue("name" in node)
     }
@@ -103,8 +104,8 @@ internal class AbcNodeTest {
 
     @Test
     fun `asMap returns all user properties`() {
-        node["a"] = "x".strVal
-        node["b"] = 1.intVal
+        storage.atomic { node["a"] = "x".strVal }
+        storage.atomic { node["b"] = 1.intVal }
 
         val map = node.asMap()
 
@@ -115,17 +116,17 @@ internal class AbcNodeTest {
 
     @Test
     fun `asMap returns snapshot unaffected by later writes`() {
-        node["a"] = "x".strVal
+        storage.atomic { node["a"] = "x".strVal }
 
         val map = node.asMap()
-        node["b"] = "y".strVal
+        storage.atomic { node["b"] = "y".strVal }
 
         assertEquals(1, map.size)
     }
 
     @Test
     fun `update sets multiple user properties`() {
-        node.update(mapOf("a" to "x".strVal, "b" to 2.intVal))
+        storage.atomic { node.update(mapOf("a" to "x".strVal, "b" to 2.intVal)) }
 
         assertEquals("x", (node["a"] as StrVal).core)
         assertEquals(2L, (node["b"] as IntVal).core)

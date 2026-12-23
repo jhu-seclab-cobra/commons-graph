@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -89,7 +90,7 @@ internal class RowPropertiesTest {
     fun `setNodeProperties adds a name to an existing row`() {
         val n1 = storage.addNode(mapOf("a" to "1".strVal))
 
-        storage.setNodeProperties(n1, mapOf("b" to "2".strVal))
+        storage.atomic { storage.setNodeProperties(n1, mapOf("b" to "2".strVal)) }
 
         assertEquals("1", (storage.getNodeProperty(n1, "a") as StrVal).core)
         assertEquals("2", (storage.getNodeProperty(n1, "b") as StrVal).core)
@@ -99,7 +100,7 @@ internal class RowPropertiesTest {
     fun `deleteNode leaves no property for a later node`() {
         val n1 = storage.addNode(mapOf("unique" to "only".strVal))
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         val n2 = storage.addNode()
         assertNull(storage.getNodeProperty(n2, "unique"))
@@ -111,7 +112,7 @@ internal class RowPropertiesTest {
         val n1 = storage.addNode(mapOf("shared" to "A".strVal))
         val n2 = storage.addNode(mapOf("shared" to "B".strVal))
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         assertEquals("B", (storage.getNodeProperty(n2, "shared") as StrVal).core)
     }
@@ -120,7 +121,7 @@ internal class RowPropertiesTest {
     fun `deleteNode with no incident edges succeeds`() {
         val n1 = storage.addNode(mapOf("name" to "isolated".strVal))
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         assertFalse(storage.containsNode(n1))
         assertTrue(storage.nodeIDs.isEmpty())
@@ -236,7 +237,7 @@ internal class RowPropertiesTest {
         val first = String(charArrayOf('n'))
         val n1 = concur.addNode(mapOf(first to 1.intVal))
         val n2 = concur.addNode()
-        concur.setNodeProperties(n2, mapOf(String(charArrayOf('n')) to 2.intVal))
+        concur.atomic { concur.setNodeProperties(n2, mapOf(String(charArrayOf('n')) to 2.intVal)) }
         val edgeName = String(charArrayOf('e'))
         concur.addEdge(n1, n2, "t", mapOf(edgeName to 3.intVal))
         val e2 = concur.addEdge(n2, n1, "t", mapOf(String(charArrayOf('e')) to 4.intVal))
@@ -299,9 +300,9 @@ internal class RowPropertiesTest {
         val e1 = layered.addEdge(n1, n2, "t", mapOf("e" to 1.intVal))
         val e2 = layered.addEdge(n2, n1, "t", mapOf("e" to 2.intVal, "f" to 3.intVal))
         layered.freeze()
-        layered.setNodeProperties(n1, mapOf("n" to null, "k" to 4.intVal))
-        layered.setEdgeProperties(e1, mapOf("e" to null, "g" to 5.intVal))
-        layered.deleteEdge(e2)
+        layered.atomic { layered.setNodeProperties(n1, mapOf("n" to null, "k" to 4.intVal)) }
+        layered.atomic { layered.setEdgeProperties(e1, mapOf("e" to null, "g" to 5.intVal)) }
+        layered.atomic { layered.deleteEdge(e2) }
         val n3 = layered.addNode(mapOf("n" to 6.intVal))
         val e3 = layered.addEdge(n3, n2, "t", mapOf("e" to 7.intVal))
         layered.freeze()
@@ -440,7 +441,7 @@ internal class RowPropertiesTest {
             id: Int,
             updates: Map<String, IValue?>,
         ) {
-            source.setNodeProperties(id, updates)
+            source.atomic { source.setNodeProperties(id, updates) }
             applyUpdates(nodes.getValue(id), updates)
         }
         val check = { assertStorage(source, nodes, edges) }
@@ -454,7 +455,7 @@ internal class RowPropertiesTest {
         check()
         setNode(n1, linkedMapOf("n" to 5.intVal, "m" to null, "k" to 6.intVal))
         setNode(n2, linkedMapOf("x" to null))
-        source.setEdgeProperties(e2, linkedMapOf("e" to null, "g" to 7.intVal))
+        source.atomic { source.setEdgeProperties(e2, linkedMapOf("e" to null, "g" to 7.intVal)) }
         applyUpdates(edges.getValue(e2), linkedMapOf("e" to null, "g" to 7.intVal))
         check()
         setNode(n1, mapOf("m" to 8.intVal))
@@ -473,10 +474,10 @@ internal class RowPropertiesTest {
         val transferredEdges = edges.entries.associate { (id, props) -> edgeIds.getValue(id) to LinkedHashMap(props) }
         assertStorage(target, transferred, transferredEdges)
 
-        source.deleteEdge(e1)
+        source.atomic { source.deleteEdge(e1) }
         edges.remove(e1)
         check()
-        source.deleteNode(n3)
+        source.atomic { source.deleteNode(n3) }
         nodes.remove(n3)
         edges.keys.retainAll(source.edgeIDs)
         assertEquals(emptySet(), edges.keys)

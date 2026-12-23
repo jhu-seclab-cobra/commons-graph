@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -134,7 +135,9 @@ internal class Neo4jConcurStorageImplTest {
                 try {
                     for (i in 0 until iterations) {
                         val current = storage.getNodeProperties(node1)["counter"] as IntVal
-                        storage.setNodeProperties(node1, mapOf("counter" to (current.core.toInt() + 1).intVal))
+                        storage.atomic {
+                            storage.setNodeProperties(node1, mapOf("counter" to (current.core.toInt() + 1).intVal))
+                        }
                     }
                 } catch (e: Exception) {
                     errors.incrementAndGet()
@@ -176,7 +179,7 @@ internal class Neo4jConcurStorageImplTest {
         Thread {
             try {
                 startLatch.await()
-                oddNodes.forEach { storage.deleteNode(it) }
+                oddNodes.forEach { storage.atomic { storage.deleteNode(it) } }
             } catch (e: Exception) {
                 deleteSuccess.set(false)
             } finally {

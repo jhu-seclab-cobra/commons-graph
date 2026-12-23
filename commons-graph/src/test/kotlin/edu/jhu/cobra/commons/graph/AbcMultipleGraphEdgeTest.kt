@@ -5,6 +5,7 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.EDGE_TAG_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_3
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -142,7 +143,7 @@ internal class AbcMultipleGraphEdgeTest {
         graph.addNode(NODE_ID_2)
         graph.addEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
 
-        graph.delEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
+        graph.storage.atomic { graph.delEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1) }
 
         assertFalse(graph.containEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1))
     }
@@ -153,7 +154,7 @@ internal class AbcMultipleGraphEdgeTest {
         graph.addNode(NODE_ID_2)
         graph.addEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
 
-        graph.delEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
+        graph.storage.atomic { graph.delEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1) }
 
         assertTrue(graph.containNode(NODE_ID_1))
         assertTrue(graph.containNode(NODE_ID_2))
@@ -164,7 +165,7 @@ internal class AbcMultipleGraphEdgeTest {
         graph.addNode(NODE_ID_1)
         graph.addNode(NODE_ID_2)
 
-        graph.delEdge(NODE_ID_1, NODE_ID_2, "missing")
+        graph.storage.atomic { graph.delEdge(NODE_ID_1, NODE_ID_2, "missing") }
 
         assertFalse(graph.containEdge(NODE_ID_1, NODE_ID_2, "missing"))
     }

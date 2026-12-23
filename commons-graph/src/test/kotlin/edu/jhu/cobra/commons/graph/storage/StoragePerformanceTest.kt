@@ -2,6 +2,7 @@
 
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.Test
@@ -273,7 +274,7 @@ internal class StoragePerformanceTest {
                 }
             val writeOps =
                 benchmarkOpsPerSec(opCount) { i ->
-                    storage.setNodeProperties(nodeIds[i % nodeCount], mapOf("v" to i.intVal))
+                    storage.atomic { storage.setNodeProperties(nodeIds[i % nodeCount], mapOf("v" to i.intVal)) }
                 }
             println(String.format("%-24s %14s %14s", name, fmt(readOps), fmt(writeOps)))
         }
@@ -324,7 +325,7 @@ internal class StoragePerformanceTest {
                         ref[0] = createStorage(name)
                         nodeIds = populateGraph(ref[0]!!, nodeCount, edgesPerNode)
                     },
-                    operation = { i -> ref[0]!!.deleteNode(nodeIds[i]) },
+                    operation = { i -> ref[0]!!.atomic { ref[0]!!.deleteNode(nodeIds[i]) } },
                 )
             println(String.format("%-24s %14s", name, fmt(ops)))
         }

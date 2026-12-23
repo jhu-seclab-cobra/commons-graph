@@ -7,6 +7,7 @@
  */
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.Test
@@ -21,7 +22,7 @@ internal class NodeAcquisitionTest {
 
     @Test
     fun `reading a foreign identity preserves graph membership and owners`() {
-        val node = source.addNode("node").also { it["value"] = "selected".strVal }
+        val node = source.addNode("node").also { source.storage.atomic { it["value"] = "selected".strVal } }
         val before = storage.getNodeProperties(node.storageId)
         val read = receiver.readNode(identityOf(node))
         assertEquals("selected".strVal, read["value"])
@@ -55,7 +56,7 @@ internal class NodeAcquisitionTest {
     fun `reading an identity rejects a missing row`() {
         val node = source.addNode("node")
         val identity = identityOf(node)
-        source.delNode(node.id)
+        source.storage.atomic { source.delNode(node.id) }
         val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
         assertEquals("Node node does not exist at row ${identity.storageId}", failure.message)
     }

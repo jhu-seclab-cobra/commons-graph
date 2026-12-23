@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.StrVal
@@ -25,7 +26,7 @@ internal class TypedEdgeInsertionTest {
             object : AbcEdge.Type {
                 override val name = "LinkEdge"
             }
-        var linkType: LinkType by EntityType(default = LinkType.LINK)
+        val linkType: LinkType by EntityType(default = LinkType.LINK)
     }
 
     private fun newGraph(storage: IStorage = NativeStorageImpl()) =
@@ -39,12 +40,17 @@ internal class TypedEdgeInsertionTest {
         }
 
     private val graph = newGraph()
-    private val kind = TypedEdgeKind(Kind.SOURCE, Kind.SINK, LinkType.LINK, LinkEdge::linkType, ::kindName)
+    private val linkTypeField = TypeProperty<LinkEdge, LinkType>("linkedge_linkType", LinkType.LINK)
+    private val kind = TypedEdgeKind(Kind.SOURCE, Kind.SINK, LinkType.LINK, linkTypeField, ::kindName)
 
     private fun kindName(node: AbcNode): String? = (node as TypeNode).kind.name
 
-    private val from = graph.addNode("from").also { it.kind = Kind.SOURCE }
-    private val to = graph.addNode("to").also { it.kind = Kind.SINK }
+    private val from = graph.addNode("from").also {
+        graph.storage.atomic { kindField.set(it, Kind.SOURCE) }
+    }
+    private val to = graph.addNode("to").also {
+        graph.storage.atomic { kindField.set(it, Kind.SINK) }
+    }
 
     private fun insert(
         source: AbcNode,
@@ -52,14 +58,14 @@ internal class TypedEdgeInsertionTest {
         initialize: (LinkEdge) -> Unit,
         matches: (LinkEdge) -> Unit,
         validate: () -> Unit = {},
-    ) = graph.addTypedEdgeWithPayload(source, target, kind, validate, initialize, matches)
+    ) = graph.storage.atomic { graph.addTypedEdgeWithPayload(source, target, kind, validate, initialize, matches) }
 
     @Test
     fun `a miss adds the edge with its type and a hit returns the same edge`() {
-        val first = graph.getOrAddTypedEdge(to, to, LinkType.LINK, LinkEdge::linkType)
+        val first = graph.storage.atomic { graph.getOrAddTypedEdge(to, to, LinkType.LINK, linkTypeField) }
         assertEquals("LINK", first.eTag)
         assertEquals(LinkType.LINK, first.linkType)
-        val second = graph.getOrAddTypedEdge(to, to, LinkType.LINK, LinkEdge::linkType)
+        val second = graph.storage.atomic { graph.getOrAddTypedEdge(to, to, LinkType.LINK, linkTypeField) }
         assertEquals(first.storageId, second.storageId)
         assertEquals(1, graph.getAllEdges().count())
     }
@@ -70,7 +76,7 @@ internal class TypedEdgeInsertionTest {
         var matched = 0
         val write = { edge: LinkEdge ->
             initialized++
-            edge["note"] = "one".strVal
+            graph.storage.atomic { edge["note"] = "one".strVal }
         }
         val check = { edge: LinkEdge ->
             matched++
@@ -86,9 +92,9 @@ internal class TypedEdgeInsertionTest {
 
     @Test
     fun `a failing matches writes nothing`() {
-        insert(from, to, { it["note"] = "one".strVal }, {})
+        insert(from, to, { graph.storage.atomic { it["note"] = "one".strVal } }, {})
         val mismatch = { _: LinkEdge -> throw IllegalArgumentException("another note") }
-        val write = { edge: LinkEdge -> edge["note"] = "two".strVal }
+        val write = { edge: LinkEdge -> graph.storage.atomic { edge["note"] = "two".strVal } }
         val failure = assertFailsWith<IllegalArgumentException> { insert(from, to, write, mismatch) }
         assertEquals("another note", failure.message)
         assertEquals("one".strVal, graph.getEdge("from", "to", "LINK")?.get("note"))

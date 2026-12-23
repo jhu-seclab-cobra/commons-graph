@@ -5,6 +5,7 @@
 ## Quick Start
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.strVal
@@ -13,10 +14,12 @@ val storage = NativeStorageImpl()
 val nodeA = storage.addNode(mapOf("name" to "foo".strVal))
 val nodeB = storage.addNode()
 val edgeId = storage.addEdge(nodeA, nodeB, "calls")
-storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
+storage.atomic { storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5))) }
 ```
 
 ## API
+
+- Use `storage.atomic { … }` for property updates, deletion, `clearActiveLayer` and `GraphWriter.write`. The context expires on return or failure. It cannot be used on another thread. Earlier writes survive failure.
 
 ### `IStorage` (extends `Flushable`)
 

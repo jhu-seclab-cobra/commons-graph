@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -81,7 +82,7 @@ internal class MapDBStorageImplTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "e12")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertTrue(storage.getOutgoingEdges(n1).isEmpty())
         assertTrue(storage.getIncomingEdges(n2).isEmpty())
     }
@@ -93,7 +94,7 @@ internal class MapDBStorageImplTest {
         val n3 = storage.addNode()
         val e12 = storage.addEdge(n1, n2, "e12")
         val e13 = storage.addEdge(n1, n3, "e13")
-        storage.deleteEdge(e12)
+        storage.atomic { storage.deleteEdge(e12) }
         assertEquals(setOf(e13), storage.getOutgoingEdges(n1))
     }
 
@@ -108,7 +109,7 @@ internal class MapDBStorageImplTest {
         val e13 = storage.addEdge(n1, n3, "e13")
         val e23 = storage.addEdge(n2, n3, "e23")
 
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
 
         assertFalse(storage.containsEdge(e12))
         assertFalse(storage.containsEdge(e13))
@@ -122,7 +123,7 @@ internal class MapDBStorageImplTest {
     @Test
     fun `setNodeProperties merges and null removes via PropertyMap update`() {
         val n = storage.addNode(mapOf("a" to 1.intVal, "b" to 2.intVal))
-        storage.setNodeProperties(n, mapOf("a" to null, "c" to 3.intVal))
+        storage.atomic { storage.setNodeProperties(n, mapOf("a" to null, "c" to 3.intVal)) }
         val props = storage.getNodeProperties(n)
         assertNull(props["a"])
         assertEquals(2, (props["b"] as IntVal).core)
@@ -134,7 +135,7 @@ internal class MapDBStorageImplTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "e", mapOf("x" to "old".strVal, "y" to "keep".strVal))
-        storage.setEdgeProperties(e, mapOf("x" to null, "z" to "new".strVal))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("x" to null, "z" to "new".strVal)) }
         val props = storage.getEdgeProperties(e)
         assertNull(props["x"])
         assertEquals("keep", (props["y"] as StrVal).core)
@@ -165,7 +166,7 @@ internal class MapDBStorageImplTest {
     fun `deleteNode removes self loop edge`() {
         val n = storage.addNode()
         val selfEdge = storage.addEdge(n, n, "self")
-        storage.deleteNode(n)
+        storage.atomic { storage.deleteNode(n) }
         assertFalse(storage.containsNode(n))
         assertFalse(storage.containsEdge(selfEdge))
     }

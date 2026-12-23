@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -103,7 +104,7 @@ internal class LayeredStorageViewsTest {
         // Add active-only node
         val n2 = storage.addNode()
         // Promote frozen node to active by writing a property
-        storage.setNodeProperties(n1, mapOf("k" to "v".strVal))
+        storage.atomic { storage.setNodeProperties(n1, mapOf("k" to "v".strVal)) }
         // Now n1 is in both frozen global IDs and active outEdges keys
         val ids = storage.nodeIDs
         val idList = ids.toList()
@@ -119,7 +120,7 @@ internal class LayeredStorageViewsTest {
         storage.freeze()
         val n2 = storage.addNode()
         // Promote n1 to active
-        storage.setNodeProperties(n1, mapOf("k" to "v".strVal))
+        storage.atomic { storage.setNodeProperties(n1, mapOf("k" to "v".strVal)) }
         val ids = storage.nodeIDs
         assertEquals(2, ids.size)
     }

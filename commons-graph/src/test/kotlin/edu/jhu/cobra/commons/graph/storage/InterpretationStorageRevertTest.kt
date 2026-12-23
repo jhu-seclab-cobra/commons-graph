@@ -23,6 +23,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
@@ -67,12 +68,12 @@ internal class InterpretationStorageRevertTest {
         val (source, destination, edge) = publishPair()
         val other = view.addEdge(source, destination, "second", properties)
         base.freeze()
-        view.setNodeProperties(source, changed)
-        view.setEdgeProperties(other, changed)
-        view.deleteEdge(edge)
+        view.atomic { view.setNodeProperties(source, changed) }
+        view.atomic { view.setEdgeProperties(other, changed) }
+        view.atomic { view.deleteEdge(edge) }
         notices.clear()
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(
             RevertNotice(
@@ -92,7 +93,7 @@ internal class InterpretationStorageRevertTest {
         val edge = view.addEdge(source, added, tag, properties)
         notices.clear()
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(
             Triple(
@@ -112,9 +113,9 @@ internal class InterpretationStorageRevertTest {
     fun revert_publishedEdgeKeepsLogicalIdAcrossDeletion() {
         val (source, destination, edge) = publishPair()
         base.freeze()
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(
             Triple(true, EdgeStructure(source, destination, tag), setOf(edge)),
@@ -127,11 +128,11 @@ internal class InterpretationStorageRevertTest {
         val (_, _, edge) = publishPair()
         base.freeze()
         val buffer = view.openBuffer()
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
         buffer.commit()
         notices.clear()
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(setOf(edge) to setOf(edge), notices.single().restored.edges to view.edgeIDs)
     }
@@ -146,10 +147,10 @@ internal class InterpretationStorageRevertTest {
         buffer.hold()
         view.publish(listOf(buffer))
         base.freeze()
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
         notices.clear()
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(
             Triple(setOf(edge), EdgeStructure(source, destination, tag), setOf(edge)),
@@ -161,7 +162,7 @@ internal class InterpretationStorageRevertTest {
     fun revert_baseClearDropsEveryTranslation() {
         val (_, _, edge) = publishPair()
         base.freeze()
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
 
         base.clear()
         val node = view.addNode(properties)
@@ -197,8 +198,8 @@ internal class InterpretationStorageRevertTest {
         val destination = view.addNode(properties)
         val edge = view.addEdge(source, destination, tag, properties)
         val child = view.openBuffer()
-        view.setEdgeProperties(edge, changed)
-        view.setNodeProperties(source, changed)
+        view.atomic { view.setEdgeProperties(edge, changed) }
+        view.atomic { view.setNodeProperties(source, changed) }
         notices.clear()
 
         child.discard()
@@ -223,7 +224,7 @@ internal class InterpretationStorageRevertTest {
         val (_, _, edge) = publishPair()
         val parent = view.openBuffer()
         val child = view.openBuffer()
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
         child.commit()
         notices.clear()
 

@@ -14,6 +14,7 @@ package edu.jhu.cobra.commons.graph.export
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.poset.PosetDftImpl
 import edu.jhu.cobra.commons.graph.storage.IStorage
@@ -60,9 +61,11 @@ internal class ExportRecordsTest {
         listOf("a", "b", "c").forEach { addNode(it) }
         for (spec in specs) {
             val edge = addEdge(spec.src, spec.dst, spec.tag)
-            edge["kind"] = StrVal(spec.kind)
-            edge["mark"] = StrVal(spec.tag)
-            edge.storedLabels = spec.labels.map { Label(it) }.toSet()
+            storage.atomic {
+                edge["kind"] = StrVal(spec.kind)
+                edge["mark"] = StrVal(spec.tag)
+                edge.recordStoredLabels(spec.labels.map { Label(it) }.toSet())
+            }
         }
     }
 
@@ -89,7 +92,7 @@ internal class ExportRecordsTest {
     fun `edge records list the sorted labels and the properties in key order`() {
         val storage = NativeStorageImpl()
         val graph = KindGraph(storage).apply { addAll(listOf(Spec("a", "b", "t", "kind", listOf("z", "y")))) }
-        graph.getEdge("a", "b", "t")!!["count"] = IntVal(7)
+        storage.atomic { graph.getEdge("a", "b", "t")!!["count"] = IntVal(7) }
         val record = edgeRecords(storage, graph.getAllEdges()).single()
         assertEquals(listOf("from", "to", "type", "label", "props"), record.keys.toList())
         assertEquals("a", record["from"])

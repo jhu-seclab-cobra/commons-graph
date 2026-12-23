@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.concurrent.locks.Lock
@@ -130,16 +131,21 @@ public class NativeConcurStorageImpl(
             nodeRows[id, name]
         }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             if (id !in outEdges) throw EntityNotExistException(id.toString())
             nodeRows.set(id, properties)
         }
+    }
 
-    override fun deleteNode(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteNode(id: Int): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             if (id !in outEdges) throw EntityNotExistException(id.toString())
             val outEdgeIds = outEdges[id]?.set?.toList() ?: emptyList()
@@ -150,6 +156,7 @@ public class NativeConcurStorageImpl(
             inEdges.remove(id)
             nodeRows.remove(id)
         }
+    }
 
     // ============================================================================
     // EDGE OPERATIONS
@@ -200,20 +207,26 @@ public class NativeConcurStorageImpl(
             edgeRows[id, name]
         }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             if (id !in edgeEndpoints) throw EntityNotExistException(id.toString())
             edgeRows.set(id, properties)
         }
+    }
 
-    override fun deleteEdge(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteEdge(id: Int): Unit {
+        scope.checkWrite()
         lock.writeLock().withLock {
             if (id !in edgeEndpoints) throw EntityNotExistException(id.toString())
             deleteIncidentEdge(id)
         }
+    }
 
     // ============================================================================
     // ADJACENCY QUERIES — cached immutable snapshots, rebuilt on demand

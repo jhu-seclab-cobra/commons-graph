@@ -43,6 +43,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.FIXED
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.REFERENCE
@@ -93,9 +94,9 @@ internal class InterpretationStorageHoldTest {
         val buffer = view.openBuffer(references)
         val added = view.addNode(named("added"))
         val hidden = view.addEdge(added, stored, "link", emptyMap())
-        view.setNodeProperties(stored, changedName())
-        view.setEdgeProperties(link, mapOf("p" to StrVal("changed")))
-        view.deleteEdge(link)
+        view.atomic { view.setNodeProperties(stored, changedName()) }
+        view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("changed"))) }
+        view.atomic { view.deleteEdge(link) }
         view.setMeta("m", StrVal("held"))
         notices.clear()
 
@@ -162,7 +163,7 @@ internal class InterpretationStorageHoldTest {
     @Test
     fun hold_refusesClearAndTransferUntilReleased() {
         val outer = view.openBuffer(references)
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v"))) }
         outer.hold()
         val empty = view.openBuffer(references)
         empty.hold()
@@ -221,7 +222,7 @@ internal class InterpretationStorageHoldTest {
             if (edge) {
                 e = view.addEdge(y, x, "link2", emptyMap())
             } else {
-                view.setNodeProperties(x, mapOf("p" to StrVal("v")))
+                view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("v"))) }
             }
         }
 
@@ -270,12 +271,12 @@ internal class InterpretationStorageHoldTest {
     private fun heldChangeAndDeletion(nested: Boolean): Pair<HoldableBuffer, HoldableBuffer> {
         setUp()
         val a = view.openBuffer(references)
-        view.setEdgeProperties(link, mapOf("p" to StrVal("vA")))
+        view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) }
         a.hold()
         val p = view.openBuffer(references)
         write(nested) {
             view.addNode(named("y"))
-            view.deleteEdge(link)
+            view.atomic { view.deleteEdge(link) }
         }
         return a to p
     }
@@ -314,15 +315,15 @@ internal class InterpretationStorageHoldTest {
             setUp()
             val case = "nested=$nested reversed=$reversed"
             val first = view.openBuffer(references)
-            view.setEdgeProperties(link, mapOf("p" to StrVal("vA")))
+            view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("vA"))) }
             first.hold()
             val second = view.openBuffer(references)
-            view.setEdgeProperties(link, mapOf("q" to StrVal("vB")))
+            view.atomic { view.setEdgeProperties(link, mapOf("q" to StrVal("vB"))) }
             second.hold()
             val deleter = view.openBuffer(references)
             write(nested) {
                 view.addNode(named("y"))
-                view.deleteEdge(link)
+                view.atomic { view.deleteEdge(link) }
             }
             val order = if (reversed) listOf(second, first) else listOf(first, second)
 
@@ -345,7 +346,7 @@ internal class InterpretationStorageHoldTest {
             val p = view.openBuffer(references)
             write(nested) {
                 view.addNode(named("y"))
-                view.deleteEdge(link)
+                view.atomic { view.deleteEdge(link) }
             }
 
             p.commit()
@@ -398,10 +399,10 @@ internal class InterpretationStorageHoldTest {
         for (nested in listOf(false, true)) {
             setUp()
             val a = view.openBuffer(references)
-            view.setNodeProperties(stored, mapOf("p" to StrVal("vA")))
+            view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("vA"))) }
             a.hold()
             val p = view.openBuffer(references)
-            write(nested) { view.setNodeProperties(stored, mapOf("p" to StrVal("vP"))) }
+            write(nested) { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("vP"))) } }
 
             p.commit()
 
@@ -419,7 +420,7 @@ internal class InterpretationStorageHoldTest {
         val first = view.addNode(named("first"))
         val inner = view.openBuffer(references)
         val second = view.addNode(named("second"))
-        view.setNodeProperties(first, changedName())
+        view.atomic { view.setNodeProperties(first, changedName()) }
         inner.commit()
         outer.hold()
         assertEquals(
@@ -441,7 +442,7 @@ internal class InterpretationStorageHoldTest {
         val buffer = view.openBuffer(references)
         val added = view.addNode(named("added"))
         val hidden = view.addEdge(added, stored, "link", emptyMap())
-        view.setNodeProperties(stored, changedName())
+        view.atomic { view.setNodeProperties(stored, changedName()) }
         buffer.hold()
         notices.clear()
 
@@ -462,8 +463,8 @@ internal class InterpretationStorageHoldTest {
         val buffer = view.openBuffer(references)
         val added = view.addNode(named("added"))
         val hidden = view.addEdge(added, stored, "link", named("hidden"))
-        view.setEdgeProperties(link, mapOf("p" to StrVal("changed")))
-        view.deleteEdge(link)
+        view.atomic { view.setEdgeProperties(link, mapOf("p" to StrVal("changed"))) }
+        view.atomic { view.deleteEdge(link) }
         buffer.hold()
         val holders = setOf(buffer)
 
@@ -504,8 +505,8 @@ internal class InterpretationStorageHoldTest {
     @Test
     fun supplied_yieldsHeldEdgeChangesAndHidesNodeChanges() {
         val buffer = view.openBuffer(references)
-        view.setEdgeProperties(link, mapOf("q" to StrVal("held")))
-        view.setNodeProperties(stored, changedName())
+        view.atomic { view.setEdgeProperties(link, mapOf("q" to StrVal("held"))) }
+        view.atomic { view.setNodeProperties(stored, changedName()) }
         buffer.hold()
         val holders = setOf(buffer)
 
@@ -607,7 +608,7 @@ internal class InterpretationStorageHoldTest {
         val edge = view.addEdge(root, target, FIXED, mapOf("p" to StrVal("old")))
         val other = view.addEdge(root, target, "before")
         child.commit()
-        view.setEdgeProperties(edge, mapOf("p" to StrVal("required")))
+        view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("required"))) }
 
         val emptied = view.retire(listOf(child), listOf(root))
 

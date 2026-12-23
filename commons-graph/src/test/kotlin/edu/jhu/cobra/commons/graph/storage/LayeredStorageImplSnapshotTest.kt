@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.intVal
 import java.util.concurrent.CopyOnWriteArrayList
@@ -52,7 +53,7 @@ internal class LayeredStorageImplSnapshotTest {
     fun `edgeIDs taken before clearActiveLayer keeps its edges`() {
         val ids = storage.edgeIDs
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(setOf(edge), ids)
     }
@@ -81,7 +82,7 @@ internal class LayeredStorageImplSnapshotTest {
         val props = storage.getNodeProperties(src)
         props.size
 
-        storage.setNodeProperties(src, mapOf("y" to 3.intVal))
+        storage.atomic { storage.setNodeProperties(src, mapOf("y" to 3.intVal)) }
 
         assertNull(props["y"])
     }
@@ -90,7 +91,7 @@ internal class LayeredStorageImplSnapshotTest {
     fun `getEdgeProperties taken before clearActiveLayer keeps its values`() {
         val props = storage.getEdgeProperties(edge)
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(2.intVal, props["w"])
     }
@@ -121,7 +122,7 @@ internal class LayeredStorageImplSnapshotTest {
             thread {
                 var round = 0
                 while (!stop.get()) {
-                    storage.setNodeProperties(src, mapOf("k${round % DISTINCT_KEYS}" to round.intVal))
+                    storage.atomic { storage.setNodeProperties(src, mapOf("k${round % DISTINCT_KEYS}" to round.intVal)) }
                     round++
                 }
             }

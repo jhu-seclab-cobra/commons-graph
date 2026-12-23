@@ -9,6 +9,7 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.intVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,10 +33,10 @@ internal class OperationLoggingTest {
                     val edge = storage.addEdge(node, node, "tag")
                     repeat(100) {
                         storage.getNodeProperty(node, "value")
-                        storage.setNodeProperties(node, mapOf("value" to it.intVal))
+                        storage.atomic { storage.setNodeProperties(node, mapOf("value" to it.intVal)) }
                         storage.getEdgeStructure(edge)
                         storage.getOutgoingEdges(node)
-                        storage.setEdgeProperties(edge, mapOf("value" to it.intVal))
+                        storage.atomic { storage.setEdgeProperties(edge, mapOf("value" to it.intVal)) }
                         storage.getEdgeProperty(edge, "value")
                     }
                     storage.getNodeProperties(node)
@@ -53,8 +54,8 @@ internal class OperationLoggingTest {
                     assertEquals(1, target.nodeIDs.size)
                     assertEquals(1, target.edgeIDs.size)
                     events.clear()
-                    storage.deleteEdge(edge)
-                    storage.deleteNode(node)
+                    storage.atomic { storage.deleteEdge(edge) }
+                    storage.atomic { storage.deleteNode(node) }
                     assertEquals(0, events.size)
                     storage.addNode()
                     storage.clear()

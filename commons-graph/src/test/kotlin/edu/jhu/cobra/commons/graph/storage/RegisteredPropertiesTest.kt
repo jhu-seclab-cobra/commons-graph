@@ -8,6 +8,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.ListVal
@@ -28,8 +29,10 @@ internal class RegisteredPropertiesTest {
         val key = PropertyKey("payload", Payload::class, codec)
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
             val source = mutableListOf("n7")
-            val id = access.writer.write { write ->
-                write.addNode().also { write.setNodeProperty(it, key, Payload(source)) }
+            val id = access.atomic {
+                access.writer.write { write ->
+                    write.addNode().also { write.setNodeProperty(it, key, Payload(source)) }
+                }
             }
             source += "caller mutation"
             val captured = access.reader.read { it.getNodeProperty(id, key) }
@@ -53,11 +56,13 @@ internal class RegisteredPropertiesTest {
             StorageSchema(listOf(key, PropertyKey("payload", Payload::class, PayloadCodec())))
         }
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
-            val id = access.writer.write { it.addNode(mapOf("payload" to ListVal(StrVal("n7")))) }
+            val id = access.atomic { access.writer.write { it.addNode(mapOf("payload" to ListVal(StrVal("n7")))) } }
             val wrong = PropertyKey("unregistered", Payload::class, codec)
             assertFailsWith<IllegalStateException> { access.reader.read { it.getNodeProperty(id, wrong) } }
             assertFailsWith<IllegalArgumentException> {
-                access.compatibility.setNodeProperties(id, mapOf("before" to StrVal("bad"), "payload" to IntVal(1)))
+                access.compatibility.atomic {
+                    access.compatibility.setNodeProperties(id, mapOf("before" to StrVal("bad"), "payload" to IntVal(1)))
+                }
             }
             assertNull(access.compatibility.getNodeProperty(id, "before"))
             assertEquals(listOf("n7"), access.reader.read { it.getNodeProperty(id, key) }?.items)
@@ -68,24 +73,30 @@ internal class RegisteredPropertiesTest {
     fun `should preserve membership encounter order independently of other rows`() {
         val key = IndexedPropertyKey("labels", "cell:", Payload::class, CellCodec())
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
-            val edge = access.writer.write { write ->
-                val node = write.addNode()
-                val seed = write.addEdge(node, node, "seed")
-                write.setEdgeCell(seed, key, "C", "L1", Payload(listOf("seed")))
-                write.addEdge(node, node, "selected").also {
-                    write.setEdgeCell(it, key, "C", "L2", Payload(listOf("n9")))
-                    write.setEdgeCell(it, key, "C", "L1", Payload(listOf("n7")))
+            val edge = access.atomic {
+                access.writer.write { write ->
+                    val node = write.addNode()
+                    val seed = write.addEdge(node, node, "seed")
+                    write.setEdgeCell(seed, key, "C", "L1", Payload(listOf("seed")))
+                    write.addEdge(node, node, "selected").also {
+                        write.setEdgeCell(it, key, "C", "L2", Payload(listOf("n9")))
+                        write.setEdgeCell(it, key, "C", "L1", Payload(listOf("n7")))
+                    }
                 }
             }
             assertEquals(listOf("L2", "L1"), access.reader.read { it.edgeCells(edge, key).members() })
             assertEquals(ListVal(StrVal("L2"), StrVal("L1")),
                 access.compatibility.getEdgeProperty(edge, "labels"))
-            access.writer.write { write ->
-                write.setEdgeCell(edge, key, "C", "L2", null)
-                write.setEdgeCell(edge, key, "C", "L2", Payload(listOf("n9")))
+            access.atomic {
+                access.writer.write { write ->
+                    write.setEdgeCell(edge, key, "C", "L2", null)
+                    write.setEdgeCell(edge, key, "C", "L2", Payload(listOf("n9")))
+                }
             }
             assertEquals(listOf("L1", "L2"), access.reader.read { it.edgeCells(edge, key).members() })
-            access.compatibility.setEdgeProperties(edge, mapOf("labels" to ListVal(StrVal("L2"), StrVal("L1"))))
+            access.compatibility.atomic {
+                access.compatibility.setEdgeProperties(edge, mapOf("labels" to ListVal(StrVal("L2"), StrVal("L1"))))
+            }
             access.writer.freeze()
             assertEquals(listOf("L2", "L1"), access.reader.read { it.edgeCells(edge, key).members() })
         }
@@ -95,11 +106,11 @@ internal class RegisteredPropertiesTest {
     fun `should select one physical family and expire its reader`() {
         val key = IndexedPropertyKey("labels", "cell:", Payload::class, CellCodec())
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(key)))).use { access ->
-            val node = access.writer.write { it.addNode() }
-            val edge = access.writer.write { it.addEdge(node, node, "call") }
-            access.writer.write { it.setEdgeCell(edge, key, "C", "L", Payload(listOf("n7"))) }
+            val node = access.atomic { access.writer.write { it.addNode() } }
+            val edge = access.atomic { access.writer.write { it.addEdge(node, node, "call") } }
+            access.atomic { access.writer.write { it.setEdgeCell(edge, key, "C", "L", Payload(listOf("n7"))) } }
             access.writer.freeze()
-            access.writer.write { it.setEdgeCell(edge, key, "C", "L2", Payload(listOf("n9"))) }
+            access.atomic { access.writer.write { it.setEdgeCell(edge, key, "C", "L2", Payload(listOf("n9"))) } }
             lateinit var saved: CellReader<Payload>
             access.reader.read { read ->
                 saved = read.edgeCells(edge, key)
@@ -109,19 +120,19 @@ internal class RegisteredPropertiesTest {
                 assertEquals(listOf("n7"), read.edgeCells(edge, key, StorageLayer.FROZEN).lookup("C", "L")?.items)
             }
             assertFailsWith<IllegalStateException> { saved.lookup("C", "L2") }
-            access.writer.write { it.setEdgeCell(edge, key, "C", "L3", Payload(listOf("n10"))) }
+            access.atomic { access.writer.write { it.setEdgeCell(edge, key, "C", "L3", Payload(listOf("n10"))) } }
             access.reader.read { read ->
                 assertEquals(listOf("n9"), read.edgeCells(edge, key).lookup("C", "L2")?.items)
                 assertEquals(listOf("n10"), read.edgeCells(edge, key).lookup("C", "L3")?.items)
             }
-            access.writer.write { it.setEdgeCell(edge, key, "C", "L2", null) }
+            access.atomic { access.writer.write { it.setEdgeCell(edge, key, "C", "L2", null) } }
             access.reader.read { read ->
                 val active = read.edgeCells(edge, key, StorageLayer.ACTIVE)
                 assertTrue(active.hasEdit("C", "L2"))
                 assertNull(active.lookup("C", "L2"))
                 assertFalse(active.hasEdit("C", "absent"))
             }
-            access.writer.clearActiveLayer()
+            access.atomic { access.writer.clearActiveLayer() }
             access.reader.read { read ->
                 assertEquals(listOf("L"), read.edgeCells(edge, key).members())
                 assertEquals(listOf("n7"), read.edgeCells(edge, key).lookup("C", "L")?.items)

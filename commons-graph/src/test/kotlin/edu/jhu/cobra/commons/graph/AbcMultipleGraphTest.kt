@@ -4,6 +4,7 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.EDGE_TAG_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_3
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -73,7 +74,7 @@ internal class AbcMultipleGraphTest {
             }
         assertEquals("é", graph.readNode(identity).id)
         val receiver = GraphFixtures.TestMultipleGraph(storage)
-        assertEquals("é", receiver.claimNode(identity).id)
+        assertEquals("é", receiver.storage.atomic { receiver.claimNode(identity) }.id)
         assertEquals(setOf("é"), receiver.nodeIDs)
         assertEquals("é", GraphFixtures.TestMultipleGraph(storage).readNode(identity).id)
     }
@@ -94,7 +95,7 @@ internal class AbcMultipleGraphTest {
         assertEquals(node.id, graph.resolveNodeId(node.storageId))
         assertNull(graph.resolveNodeId(other.storageId))
         assertEquals(setOf(node.id), graph.nodeIDs)
-        graph.delNode(node.id)
+        graph.storage.atomic { graph.delNode(node.id) }
         assertNull(graph.resolveNodeId(node.storageId))
     }
 
@@ -106,11 +107,11 @@ internal class AbcMultipleGraphTest {
             override val storageId = source.storageId
         }
         val receiver = GraphFixtures.TestMultipleGraph(storage)
-        val claimed = receiver.claimNode(identity)
+        val claimed = receiver.storage.atomic { receiver.claimNode(identity) }
         assertEquals(source.id, claimed.id)
         assertEquals(source.storageId, claimed.storageId)
         assertEquals(setOf(source.id), receiver.nodeIDs)
-        assertEquals(claimed, receiver.claimNode(identity))
+        assertEquals(claimed, receiver.storage.atomic { receiver.claimNode(identity) })
         assertEquals(1, storage.nodeIDs.size)
     }
 
@@ -166,7 +167,7 @@ internal class AbcMultipleGraphTest {
     fun `delNode removes node`() {
         graph.addNode(NODE_ID_1)
 
-        graph.delNode(NODE_ID_1)
+        graph.storage.atomic { graph.delNode(NODE_ID_1) }
 
         assertFalse(graph.containNode(NODE_ID_1))
     }
@@ -177,7 +178,7 @@ internal class AbcMultipleGraphTest {
         graph.addNode(NODE_ID_2)
         graph.addEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1)
 
-        graph.delNode(NODE_ID_1)
+        graph.storage.atomic { graph.delNode(NODE_ID_1) }
 
         assertFalse(graph.containEdge(NODE_ID_1, NODE_ID_2, EDGE_TAG_1))
         assertTrue(graph.containNode(NODE_ID_2))
@@ -185,7 +186,7 @@ internal class AbcMultipleGraphTest {
 
     @Test
     fun `delNode nonexistent is no-op`() {
-        graph.delNode(NODE_ID_1)
+        graph.storage.atomic { graph.delNode(NODE_ID_1) }
 
         assertFalse(graph.containNode(NODE_ID_1))
     }

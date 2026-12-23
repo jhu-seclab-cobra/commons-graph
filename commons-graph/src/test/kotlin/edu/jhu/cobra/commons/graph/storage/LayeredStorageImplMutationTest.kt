@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.graph.FrozenLayerModificationException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
@@ -49,7 +50,7 @@ internal class LayeredStorageImplMutationTest {
     fun `deleteNode on frozen node throws FrozenLayerModificationException`() {
         val node = storage.addNode()
         storage.freeze()
-        assertFailsWith<FrozenLayerModificationException> { storage.deleteNode(node) }
+        assertFailsWith<FrozenLayerModificationException> { storage.atomic { storage.deleteNode(node) } }
         assertTrue(storage.containsNode(node))
     }
 
@@ -57,7 +58,7 @@ internal class LayeredStorageImplMutationTest {
     fun `deleteNode on active-layer node succeeds after freeze`() {
         storage.freeze()
         val node = storage.addNode()
-        storage.deleteNode(node)
+        storage.atomic { storage.deleteNode(node) }
         assertFalse(storage.containsNode(node))
     }
 
@@ -67,7 +68,7 @@ internal class LayeredStorageImplMutationTest {
         val n2 = storage.addNode()
         storage.freeze()
         val edge = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
         assertFalse(storage.containsEdge(edge))
     }
 
@@ -75,8 +76,8 @@ internal class LayeredStorageImplMutationTest {
     fun `deleteNode on promoted node throws FrozenLayerModificationException`() {
         val node = storage.addNode()
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("k" to "v".strVal))
-        assertFailsWith<FrozenLayerModificationException> { storage.deleteNode(node) }
+        storage.atomic { storage.setNodeProperties(node, mapOf("k" to "v".strVal)) }
+        assertFailsWith<FrozenLayerModificationException> { storage.atomic { storage.deleteNode(node) } }
         assertTrue(storage.containsNode(node))
     }
 
@@ -88,7 +89,7 @@ internal class LayeredStorageImplMutationTest {
     fun `setNodeProperties on frozen node creates shadow in active`() {
         val node = storage.addNode(mapOf("a" to "frozen".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("a" to "active".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("a" to "active".strVal)) }
         assertEquals("active", (storage.getNodeProperty(node, "a") as StrVal).core)
     }
 
@@ -98,7 +99,7 @@ internal class LayeredStorageImplMutationTest {
         val n2 = storage.addNode()
         val edge = storage.addEdge(n1, n2, "rel", mapOf("x" to "frozen".strVal))
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("x" to "active".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("x" to "active".strVal)) }
         assertEquals("active", (storage.getEdgeProperty(edge, "x") as StrVal).core)
     }
 
@@ -110,7 +111,7 @@ internal class LayeredStorageImplMutationTest {
     fun `deleted node property of promoted node stays deleted`() {
         val node = storage.addNode(mapOf("keep" to "kv".strVal, "drop" to "dv".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("drop" to null))
+        storage.atomic { storage.setNodeProperties(node, mapOf("drop" to null)) }
         assertNull(storage.getNodeProperty(node, "drop"))
         assertFalse(storage.getNodeProperties(node).containsKey("drop"))
         assertEquals("kv", (storage.getNodeProperty(node, "keep") as StrVal).core)
@@ -122,7 +123,7 @@ internal class LayeredStorageImplMutationTest {
         val n2 = storage.addNode()
         val edge = storage.addEdge(n1, n2, "rel", mapOf("keep" to "kv".strVal, "drop" to "dv".strVal))
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("drop" to null))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("drop" to null)) }
         assertNull(storage.getEdgeProperty(edge, "drop"))
         assertFalse(storage.getEdgeProperties(edge).containsKey("drop"))
         assertEquals("kv", (storage.getEdgeProperty(edge, "keep") as StrVal).core)
@@ -132,7 +133,7 @@ internal class LayeredStorageImplMutationTest {
     fun `deleted node property stays deleted after freeze`() {
         val node = storage.addNode(mapOf("keep" to "kv".strVal, "drop" to "dv".strVal))
         storage.freeze()
-        storage.setNodeProperties(node, mapOf("drop" to null))
+        storage.atomic { storage.setNodeProperties(node, mapOf("drop" to null)) }
         storage.freeze()
         assertNull(storage.getNodeProperty(node, "drop"))
         assertFalse(storage.getNodeProperties(node).containsKey("drop"))
@@ -145,7 +146,7 @@ internal class LayeredStorageImplMutationTest {
         val n2 = storage.addNode()
         val edge = storage.addEdge(n1, n2, "rel", mapOf("keep" to "kv".strVal, "drop" to "dv".strVal))
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("drop" to null))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("drop" to null)) }
         storage.freeze()
         assertNull(storage.getEdgeProperty(edge, "drop"))
         assertFalse(storage.getEdgeProperties(edge).containsKey("drop"))
@@ -158,12 +159,12 @@ internal class LayeredStorageImplMutationTest {
 
     @Test
     fun `deleteNode throws EntityNotExistException for absent node`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(999) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(999) } }
     }
 
     @Test
     fun `deleteEdge throws EntityNotExistException for absent edge`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteEdge(999) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteEdge(999) } }
     }
 
     @Test
@@ -226,7 +227,7 @@ internal class LayeredStorageImplMutationTest {
         val n3 = storage.addNode()
         val e1 = storage.addEdge(n1, n2, "out", mapOf("ep" to "v".strVal))
         val e2 = storage.addEdge(n3, n1, "in", mapOf("ep" to "v2".strVal))
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
         assertFalse(storage.containsEdge(e1))
         assertFalse(storage.containsEdge(e2))
         assertFalse(storage.containsNode(n1))
@@ -235,7 +236,7 @@ internal class LayeredStorageImplMutationTest {
     @Test
     fun `deleteNode with no incident edges succeeds`() {
         val node = storage.addNode()
-        storage.deleteNode(node)
+        storage.atomic { storage.deleteNode(node) }
         assertFalse(storage.containsNode(node))
     }
 

@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.FloatVal
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -110,7 +111,7 @@ internal class NativeConcurStorageImplEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val edgeId = storage.addEdge(n1, n2, "rel", mapOf("a" to "1".strVal, "b" to "2".strVal))
-        storage.setEdgeProperties(edgeId, mapOf("a" to "updated".strVal, "b" to null))
+        storage.atomic { storage.setEdgeProperties(edgeId, mapOf("a" to "updated".strVal, "b" to null)) }
         val props = storage.getEdgeProperties(edgeId)
         assertEquals("updated", (props["a"] as StrVal).core)
         assertFalse(props.containsKey("b"))
@@ -121,7 +122,7 @@ internal class NativeConcurStorageImplEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val edgeId = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(edgeId)
+        storage.atomic { storage.deleteEdge(edgeId) }
         assertFalse(storage.containsEdge(edgeId))
         assertTrue(storage.getOutgoingEdges(n1).isEmpty())
         assertTrue(storage.getIncomingEdges(n2).isEmpty())
@@ -129,7 +130,7 @@ internal class NativeConcurStorageImplEdgeTest {
 
     @Test
     fun `deleteEdge throws EntityNotExistException for absent edge`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteEdge(999) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteEdge(999) } }
     }
 
     // endregion

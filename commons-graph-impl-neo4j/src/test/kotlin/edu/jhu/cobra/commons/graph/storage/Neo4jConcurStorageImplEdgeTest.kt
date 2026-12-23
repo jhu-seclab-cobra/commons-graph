@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -98,7 +99,7 @@ internal class Neo4jConcurStorageImplEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.setEdgeProperties(e, mapOf("w" to 42.intVal))
+        storage.atomic { storage.setEdgeProperties(e, mapOf("w" to 42.intVal)) }
         assertEquals(42, (storage.getEdgeProperties(e)["w"] as IntVal).core)
     }
 
@@ -109,7 +110,7 @@ internal class Neo4jConcurStorageImplEdgeTest {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
         val e = storage.addEdge(n1, n2, "rel")
-        storage.deleteEdge(e)
+        storage.atomic { storage.deleteEdge(e) }
         assertFalse(storage.containsEdge(e))
     }
 

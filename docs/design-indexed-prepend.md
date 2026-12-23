@@ -29,5 +29,5 @@ Steps and counts: [Indexed prepend](spec-indexed-prepend.md).
   with that value; it returns true.
 - **Errors:** `IllegalStateException` (from `checkNotNull`) when the read returns no value; the write has happened and
   `record` is not called.
-- **Threading:** The caller holds the storage critical section; the function takes no lock and the inline lambdas run
+- **Threading:** A [GraphWrite](design-graph.md#graphwrite) is checked before the first read or early return. The caller holds the storage critical section; the function takes no lock and the inline lambdas run
   on the calling thread.

@@ -16,6 +16,7 @@
 
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.AfterTest
@@ -173,7 +174,7 @@ internal class JgraphtPerformanceTest {
             val readOps = benchmarkOpsPerSec(count) { i -> storage.getNodeProperties(nodeIds[i % nodeCount]) }
             val writeOps =
                 benchmarkOpsPerSec(count) { i ->
-                    storage.setNodeProperties(nodeIds[i % nodeCount], mapOf("v" to i.intVal))
+                    storage.atomic { storage.setNodeProperties(nodeIds[i % nodeCount], mapOf("v" to i.intVal)) }
                 }
             println(String.format("%-28s %14s %14s", name, fmt(readOps), fmt(writeOps)))
         }

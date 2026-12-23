@@ -53,6 +53,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset`. Names of propertie
 | `IllegalStateException` | a stored entry or collapse record is not a list of the expected parts or holds a non-integer count |
 | `IllegalArgumentException` | `write` or `writeActive` of a label that is cut on the edge |
 
+The four operations `writeEntries`, `write`, `writeActive` and `remove` require [GraphWrite](design-graph.md#graphwrite) even on a separately constructed instance. Reads are unrestricted.
+
 ## Caller Example
 
 ```kotlin
@@ -63,5 +65,6 @@ class Facts(storage: ContentStorage, log: LabelCollapseLog) {
 }
 
 // In the graph's edge type: labels = implied.labels(this); indexedLabels = implied.indexedLabels(this).
-// In the graph's addEdge, inside storage.criticalSection: implied.write(edge, label), then super.addEdge.
+// Within the labeled addEdge override, before super.addEdge
+implied.write(edge, label)
 ```

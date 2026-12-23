@@ -15,6 +15,8 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 
 ## API
 
+- Call labeled `addEdge` and `delEdge`, `setLabels`, `visitLabeledEdgesSince`, `relabel` and `copyLabel` inside `graph.storage.atomic { … }`. Import `edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic`. `setParents` obtains its own context.
+
 ### `Label` (inline value class)
 
 - **`Label(core: LabelID)`** — Creates a label from a `String` (`LabelID`). Equality for different spellings of the same bytes requires [canonical text conversion](graph.md#gotchas). The standalone commons-value 0.2.0 dependency keeps them distinct.

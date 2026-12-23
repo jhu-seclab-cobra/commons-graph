@@ -27,6 +27,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -161,9 +162,9 @@ internal class ExactAdjacencyTest {
             val classEdge = exact(storage).attachExact(source, classNode)
             assertEquals(setOf(classEdge), exact(storage).getExactOutgoingEdges(source, classKind, key("Aa")))
             assertEquals(setOf(first), select(storage, source, key("Aa")))
-            storage.deleteNode(classNode)
+            storage.atomic { storage.deleteNode(classNode) }
             assertEquals(emptySet(), exact(storage).getExactOutgoingEdges(source, classKind, key("Aa")))
-            storage.deleteEdge(first)
+            storage.atomic { storage.deleteEdge(first) }
             assertEquals(emptySet(), select(storage, source, key("Aa")))
             assertEquals(setOf(second), select(storage, source, key("BB")))
         }
@@ -173,14 +174,14 @@ internal class ExactAdjacencyTest {
     fun `freeze and rollback restore exact rows`() {
         val storage = LayeredStorageImpl(projection = PROJECTION)
         val fixture = fixture(storage, 8, false)
-        storage.setEdgeProperties(fixture.edge, mapOf("payload" to "kept".strVal))
+        storage.atomic { storage.setEdgeProperties(fixture.edge, mapOf("payload" to "kept".strVal)) }
         val before = storage.getEdgeProperties(fixture.edge)
         storage.freeze()
-        storage.deleteEdge(fixture.edge)
+        storage.atomic { storage.deleteEdge(fixture.edge) }
         assertEquals(emptySet(), select(storage, fixture.source, key("selected")))
         val active = attach(storage, fixture.source, key("selected"))
         assertEquals(setOf(active), select(storage, fixture.source, key("selected")))
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         assertEquals(setOf(fixture.edge), select(storage, fixture.source, key("selected")))
         assertEquals(before, storage.getEdgeProperties(fixture.edge))
         assertEquals(9, storage.indexedEdgeCount)
@@ -204,9 +205,9 @@ internal class ExactAdjacencyTest {
             assertEquals(edges, delegated.getExactOutgoingEdges(source, kinds.reversed().toSet(), key("selected")))
             if (storage !is LayeredStorageImpl) continue
             storage.freeze()
-            storage.deleteEdge(edges.first())
+            storage.atomic { storage.deleteEdge(edges.first()) }
             assertEquals(edges - edges.first(), delegated.getExactOutgoingEdges(source, kinds, key("selected")))
-            storage.clearActiveLayer()
+            storage.atomic { storage.clearActiveLayer() }
             assertEquals(edges, delegated.getExactOutgoingEdges(source, kinds, key("selected")))
         }
     }
@@ -232,10 +233,10 @@ internal class ExactAdjacencyTest {
             val fixture = fixture(factory(), 4, false)
             val target = fixture.storage.getEdgeStructure(fixture.edge).dst
             assertFailsWith<IllegalArgumentException> {
-                fixture.storage.setNodeProperties(target, mapOf(KEY to key("different")))
+                fixture.storage.atomic { fixture.storage.setNodeProperties(target, mapOf(KEY to key("different"))) }
             }
             assertEquals(setOf(fixture.edge), select(fixture.storage, fixture.source, key("selected")))
-            fixture.storage.setNodeProperties(target, mapOf("other" to "allowed".strVal))
+            fixture.storage.atomic { fixture.storage.setNodeProperties(target, mapOf("other" to "allowed".strVal)) }
             assertEquals("allowed".strVal, fixture.storage.getNodeProperty(target, "other"))
         }
     }

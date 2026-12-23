@@ -13,6 +13,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -48,7 +49,7 @@ internal class InterpretationStorageInvalidationTest {
 
     @Test
     fun publish_earlyValidActionAndLateConflictChangeNothing() {
-        val changer = held { view.setNodeProperties(stored, mapOf("name" to StrVal("x"))) }
+        val changer = held { view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("x"))) } }
         var added = 0
         val valid =
             held {
@@ -56,7 +57,7 @@ internal class InterpretationStorageInvalidationTest {
                 view.addEdge(added, stored, "link", emptyMap())
                 view.setMeta("valid_meta", IntVal(1))
             }
-        val late = held { view.setNodeProperties(stored, mapOf("name" to StrVal("y"))) }
+        val late = held { view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("y"))) } }
         view.publish(listOf(changer))
         val nodesBefore = base.nodeIDs.toSet()
         val edgesBefore = base.edgeIDs.toSet()
@@ -102,11 +103,11 @@ internal class InterpretationStorageInvalidationTest {
     fun publish_refusesToDeleteAnEdgeAnOutsideBufferWrote() {
         val edge = view.addEdge(stored, other, "link", mapOf("p" to StrVal("v")))
         val spare = view.addEdge(other, stored, "link", mapOf("p" to StrVal("v")))
-        val writer = held { view.setEdgeProperties(edge, mapOf("p" to StrVal("w"))) }
+        val writer = held { view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("w"))) } }
         val remover =
             held {
-                view.deleteEdge(edge)
-                view.deleteEdge(spare)
+                view.atomic { view.deleteEdge(edge) }
+                view.atomic { view.deleteEdge(spare) }
             }
         val edgesBefore = base.edgeIDs.toSet()
         notices.clear()
@@ -150,7 +151,7 @@ internal class InterpretationStorageInvalidationTest {
         view.publish(listOf(buffer))
         notices.clear()
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(
             RevertNotice(
@@ -170,7 +171,7 @@ internal class InterpretationStorageInvalidationTest {
         buffer.discard()
         notices.clear()
 
-        base.clearActiveLayer()
+        base.atomic { base.clearActiveLayer() }
 
         assertEquals(setOf(stored, other), view.nodeIDs)
         assertEquals(emptyList<Int>(), notices.flatMap { it.removed.nodes })

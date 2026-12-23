@@ -43,7 +43,7 @@ Absence, an explicit deletion and stored `NullVal` remain distinct. A codec may 
 
 The public read scope provides typed node/edge property selection and `edgeCells(id, key, layer)`. A key must belong to the storage's construction-time schema. Missing optional content returns absence. `getNodeInt`, `getNodeLong`, `getEdgeInt` and `getEdgeLong` return a required primitive value and reject absence; a stored zero remains a present value. A physical-layer read of an unknown edge returns absence, preserving the existing snapshot contract.
 
-The public write scope provides typed node/edge field updates and selected edge-cell updates. Validation and new-payload capture precede publication. The existing callback exclusion contract applies; this API adds no rollback of earlier successful callback calls.
+Both `ContentAccess.setNodeContents` and `setEdgeContents` require [GraphWrite](design-graph.md#graphwrite). Within that context the public write scope provides typed node/edge field updates and selected edge-cell updates. Validation and new-payload capture precede publication. The existing callback exclusion contract applies; this API adds no rollback of earlier successful callback calls.
 
 Freeze and node promotion transfer captured registered values without a legacy encode/decode cycle. An immutable payload may be shared between captured rows. A frozen cell directory is never mutated: the active family receives its own empty directory on its first write. Freeze may enumerate a complete family once; a selected cell read or update may not enumerate the complete family.
 
@@ -59,14 +59,17 @@ Freeze and node promotion transfer captured registered values without a legacy e
 The caller registers its field codecs before construction and obtains capabilities through `StorageAccess`:
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 val schema = StorageSchema(GraphFields.keys)
 val access = StorageAccess(LayeredStorageImpl(schema, projection, tagGroup))
 val payload = access.reader.read { read ->
     read.edgeCells(edgeId, GraphFields.callInputs, StorageLayer.VISIBLE)
         .lookup(contextId, exactLabelId)
 }
-access.writer.write { write ->
-    write.setEdgeCell(edgeId, GraphFields.callInputs, contextId, exactLabelId, nextPayload)
+access.atomic {
+    access.writer.write { write ->
+        write.setEdgeCell(edgeId, GraphFields.callInputs, contextId, exactLabelId, nextPayload)
+    }
 }
 ```
 

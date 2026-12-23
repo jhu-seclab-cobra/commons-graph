@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.IValue
@@ -31,6 +32,7 @@ internal class EdgeTypePropertyTest {
     private val base = NativeStorageImpl()
     private val counted =
         object : IStorage by base {
+            context(scope: GraphWrite<*>)
             override fun setEdgeProperties(
                 id: Int,
                 properties: Map<String, IValue?>,
@@ -58,11 +60,13 @@ internal class EdgeTypePropertyTest {
         return tag.substringBefore('@')
     }
 
-    private fun assign(value: LinkType) = edge.setEdgeType("type", value, LinkType.UNDEFINED, ::groupOf)
+    private fun assign(value: LinkType) = graph.storage.atomic {
+        edge.setEdgeType("type", value, LinkType.UNDEFINED, ::groupOf)
+    }
 
     @Test
     fun `the unset value removes the property`() {
-        edge["type"] = "LINK".strVal
+        graph.storage.atomic { edge["type"] = "LINK".strVal }
         assign(LinkType.UNDEFINED)
         assertNull(edge["type"])
         assign(LinkType.UNDEFINED)

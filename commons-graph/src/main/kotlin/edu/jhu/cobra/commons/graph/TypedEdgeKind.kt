@@ -1,7 +1,5 @@
 package edu.jhu.cobra.commons.graph
 
-import kotlin.reflect.KMutableProperty1
-
 /**
  * The type contract of one kind of edge: the type its source Node must carry, the type its destination Node must
  * carry, its own edge type and how the types are read.
@@ -17,6 +15,6 @@ public class TypedEdgeKind<E : AbcEdge, T : IEntity.Type>(
     public val fromType: IEntity.Type,
     public val toType: IEntity.Type,
     public val edgeType: T,
-    public val edgeTypeProperty: KMutableProperty1<E, T>,
+    public val edgeTypeProperty: TypeProperty<E, T>,
     public val nodeTypeName: (AbcNode) -> String?,
 )

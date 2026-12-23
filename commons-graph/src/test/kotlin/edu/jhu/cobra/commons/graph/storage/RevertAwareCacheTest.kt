@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -66,7 +67,7 @@ internal class RevertAwareCacheTest {
         cache.complete()
         cache["ab"]
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         cache["ab"]
         cache["ab"]
 

@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IRevertibleStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.RevertNotice
@@ -197,9 +198,9 @@ public class PosetDftImpl(
         label: Label,
         parents: Map<String, Label>,
     ): Unit =
-        storage.criticalSection {
+        storage.atomic {
             val existingId = cachedLabelId(label)
-            if (existingId != null && parentsUnchanged(existingId, parents)) return@criticalSection
+            if (existingId != null && parentsUnchanged(existingId, parents)) return@atomic
             val storageId = existingId ?: ensureLabelNode(label)
             // A label without incoming edges has no descendant row to update.
             val hasDescendants = existingId != null && storage.getIncomingEdges(storageId).isNotEmpty()

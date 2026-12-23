@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -105,7 +106,9 @@ internal class NativeStorageImplTest {
     @Test
     fun `setNodeProperties adds updates and deletes properties atomically`() {
         val nodeId = storage.addNode(mapOf("a" to "1".strVal, "b" to "2".strVal))
-        storage.setNodeProperties(nodeId, mapOf("a" to "updated".strVal, "b" to null, "c" to "3".strVal))
+        storage.atomic {
+            storage.setNodeProperties(nodeId, mapOf("a" to "updated".strVal, "b" to null, "c" to "3".strVal))
+        }
         val props = storage.getNodeProperties(nodeId)
         assertEquals("updated", (props["a"] as StrVal).core)
         assertFalse(props.containsKey("b"))
@@ -115,7 +118,7 @@ internal class NativeStorageImplTest {
     @Test
     fun `deleteNode removes node from storage`() {
         val nodeId = storage.addNode()
-        storage.deleteNode(nodeId)
+        storage.atomic { storage.deleteNode(nodeId) }
         assertFalse(storage.containsNode(nodeId))
     }
 
@@ -126,7 +129,7 @@ internal class NativeStorageImplTest {
         val n3 = storage.addNode()
         val eOut = storage.addEdge(n1, n2, "out")
         val eIn = storage.addEdge(n3, n1, "in")
-        storage.deleteNode(n1)
+        storage.atomic { storage.deleteNode(n1) }
         assertFalse(storage.containsEdge(eOut))
         assertFalse(storage.containsEdge(eIn))
         assertTrue(storage.containsNode(n2))
@@ -135,7 +138,7 @@ internal class NativeStorageImplTest {
 
     @Test
     fun `deleteNode throws EntityNotExistException for absent node`() {
-        assertFailsWith<EntityNotExistException> { storage.deleteNode(999) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteNode(999) } }
     }
 
     // endregion

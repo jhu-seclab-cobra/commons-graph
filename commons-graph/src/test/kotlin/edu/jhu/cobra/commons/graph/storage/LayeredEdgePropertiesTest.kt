@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.intVal
 import java.util.concurrent.CopyOnWriteArrayList
@@ -51,7 +52,7 @@ internal class LayeredEdgePropertiesTest {
     @Test
     fun `promoted edge reads the new row in ACTIVE and VISIBLE and the old row in FROZEN`() {
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("w" to 2.intVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("w" to 2.intVal)) }
 
         assertEquals(mapOf("w" to 2.intVal), storage.getEdgeProperties(edge, StorageLayer.ACTIVE))
         assertEquals(mapOf("w" to 2.intVal), storage.getEdgeProperties(edge, StorageLayer.VISIBLE))
@@ -78,7 +79,7 @@ internal class LayeredEdgePropertiesTest {
     @Test
     fun `deleted frozen edge is null in VISIBLE and ACTIVE and keeps its FROZEN row`() {
         storage.freeze()
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         assertNull(storage.getEdgeProperties(edge, StorageLayer.VISIBLE))
         assertNull(storage.getEdgeProperties(edge, StorageLayer.ACTIVE))
@@ -88,9 +89,9 @@ internal class LayeredEdgePropertiesTest {
     @Test
     fun `clearActiveLayer empties ACTIVE and VISIBLE falls back to FROZEN`() {
         storage.freeze()
-        storage.setEdgeProperties(edge, mapOf("w" to 2.intVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("w" to 2.intVal)) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertNull(storage.getEdgeProperties(edge, StorageLayer.ACTIVE))
         assertEquals(mapOf("w" to 1.intVal), storage.getEdgeProperties(edge, StorageLayer.VISIBLE))
@@ -101,7 +102,7 @@ internal class LayeredEdgePropertiesTest {
     fun `second freeze keeps the global ID readable in FROZEN`() {
         storage.freeze()
         val added = storage.addEdge(storage.addNode(), storage.addNode(), "rel", mapOf("w" to 5.intVal))
-        storage.setEdgeProperties(edge, mapOf("w" to 3.intVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("w" to 3.intVal)) }
 
         storage.freeze()
 
@@ -113,7 +114,7 @@ internal class LayeredEdgePropertiesTest {
     @Test
     fun `edge after an ID gap reads at its global ID in FROZEN`() {
         val second = storage.addEdge(storage.addNode(), storage.addNode(), "rel", mapOf("w" to 4.intVal))
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         storage.freeze()
 
@@ -126,7 +127,7 @@ internal class LayeredEdgePropertiesTest {
     fun `survivor of a second freeze reads at its global ID in FROZEN`() {
         val second = storage.addEdge(storage.addNode(), storage.addNode(), "rel", mapOf("w" to 4.intVal))
         storage.freeze()
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         storage.freeze()
 
@@ -139,7 +140,7 @@ internal class LayeredEdgePropertiesTest {
     fun `a snapshot taken before a write keeps its values`() {
         val before = checkNotNull(storage.getEdgeProperties(edge, StorageLayer.ACTIVE))
 
-        storage.setEdgeProperties(edge, mapOf("w" to 9.intVal, "extra" to 1.intVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("w" to 9.intVal, "extra" to 1.intVal)) }
 
         assertEquals(mapOf("w" to 1.intVal), before)
     }
@@ -153,7 +154,7 @@ internal class LayeredEdgePropertiesTest {
                 var i = 0
                 while (!stop.get()) {
                     i++
-                    storage.setEdgeProperties(edge, mapOf("a" to i.intVal, "b" to i.intVal))
+                    storage.atomic { storage.setEdgeProperties(edge, mapOf("a" to i.intVal, "b" to i.intVal)) }
                 }
             }
         repeat(20_000) {

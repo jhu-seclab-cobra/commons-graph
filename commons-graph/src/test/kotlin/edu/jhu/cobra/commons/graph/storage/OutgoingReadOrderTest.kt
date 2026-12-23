@@ -8,6 +8,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.FIXED
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,7 +28,7 @@ internal class OutgoingReadOrderTest {
         val secondEdge = view.addEdge(source, target, FIXED, emptyMap())
         second.hold()
         val open = view.openBuffer()
-        view.deleteEdge(stored)
+        view.atomic { view.deleteEdge(stored) }
         val openEdge = view.addEdge(source, target, FIXED, emptyMap())
 
         assertReads(view, source, listOf(openEdge), listOf(firstEdge, secondEdge, openEdge), setOf(first, second, open))

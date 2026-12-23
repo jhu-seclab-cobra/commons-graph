@@ -7,6 +7,8 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -56,6 +58,7 @@ internal class CellPublicationTest {
             return properties[name]
         }
 
+        context(scope: GraphWrite<*>)
         override fun setEdgeContents(
             id: Int,
             properties: ContentUpdates,
@@ -93,6 +96,7 @@ internal class CellPublicationTest {
             properties: ContentUpdates,
         ) = error("not used")
 
+        context(scope: GraphWrite<*>)
         override fun setNodeContents(
             id: Int,
             properties: ContentUpdates,
@@ -105,19 +109,21 @@ internal class CellPublicationTest {
         val stored = Root("a")
         row.properties["cell:a"] = PropertyValue.capture(family, stored)
         var prepared = 0
-        row.publishCell(
-            1,
-            family,
-            "cell:a",
-            membership = { it },
-            prepare = { before, _ ->
-                prepared++
-                checkNotNull(before)
-            },
-            record = { _, _ -> error("recorded") },
-            anchor = { error("anchored") },
-            onNewCell = { error("followed up") },
-        )
+        NativeStorageImpl().atomic {
+            row.publishCell(
+                1,
+                family,
+                "cell:a",
+                membership = { it },
+                prepare = { before, _ ->
+                    prepared++
+                    checkNotNull(before)
+                },
+                record = { _, _ -> error("recorded") },
+                anchor = { error("anchored") },
+                onNewCell = { error("followed up") },
+            )
+        }
         assertEquals(1, prepared)
         assertTrue(row.writes.isEmpty())
     }
@@ -127,16 +133,18 @@ internal class CellPublicationTest {
         val row = Row()
         row.properties["cell:a"] = PropertyValue.capture(family, Root("a"))
         val updated = Root("b")
-        row.publishCell(
-            1,
-            family,
-            "cell:a",
-            membership = { "entry" },
-            prepare = { _, _ -> updated },
-            record = { entry, root -> row.events += "record $entry ${root.text}" },
-            anchor = { error("anchored") },
-            onNewCell = { error("followed up") },
-        )
+        NativeStorageImpl().atomic {
+            row.publishCell(
+                1,
+                family,
+                "cell:a",
+                membership = { "entry" },
+                prepare = { _, _ -> updated },
+                record = { entry, root -> row.events += "record $entry ${root.text}" },
+                anchor = { error("anchored") },
+                onNewCell = { error("followed up") },
+            )
+        }
         val write = row.writes.single()
         assertEquals(listOf("cell:a"), write.keys.toList())
         assertSame(updated, write.getValue("cell:a")?.get(family))
@@ -148,16 +156,18 @@ internal class CellPublicationTest {
         val row = Row()
         row.properties["members"] = PropertyValue.membership(family, listOf("x"))
         val updated = Root("b")
-        row.publishCell(
-            1,
-            family,
-            "cell:b",
-            membership = { it },
-            prepare = { _, _ -> updated },
-            record = { _, _ -> row.events += "record" },
-            anchor = { it + "b" },
-            onNewCell = { row.events += "follow-up" },
-        )
+        NativeStorageImpl().atomic {
+            row.publishCell(
+                1,
+                family,
+                "cell:b",
+                membership = { it },
+                prepare = { _, _ -> updated },
+                record = { _, _ -> row.events += "record" },
+                anchor = { it + "b" },
+                onNewCell = { row.events += "follow-up" },
+            )
+        }
         val write = row.writes.single()
         assertEquals(listOf("cell:b", "members"), write.keys.toList())
         assertEquals(listOf("x", "b"), write.getValue("members")?.members(family))

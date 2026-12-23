@@ -10,6 +10,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -55,10 +56,12 @@ internal class CellGroupingTest {
     fun `skips properties outside the family`() {
         StorageAccess(LayeredStorageImpl(StorageSchema(listOf(family)))).use { access ->
             val edge =
-                access.writer.write { write ->
-                    val node = write.addNode()
-                    write.addEdge(node, node, "tag", mapOf("other" to StrVal("ignored"))).also {
-                        write.setEdgeCell(it, family, "a", "r1", Cell("a", listOf("k1")))
+                access.atomic {
+                    access.writer.write { write ->
+                        val node = write.addNode()
+                        write.addEdge(node, node, "tag", mapOf("other" to StrVal("ignored"))).also {
+                            write.setEdgeCell(it, family, "a", "r1", Cell("a", listOf("k1")))
+                        }
                     }
                 }
             val row = checkNotNull(access.getEdgeContents(edge, StorageLayer.ACTIVE))

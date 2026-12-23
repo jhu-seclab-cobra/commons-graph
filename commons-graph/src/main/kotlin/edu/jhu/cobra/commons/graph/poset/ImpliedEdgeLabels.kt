@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.AbcEdge
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.graph.storage.ContentMap
 import edu.jhu.cobra.commons.graph.storage.ContentStorage
 import edu.jhu.cobra.commons.graph.storage.LABELS_KEY
@@ -105,6 +106,7 @@ public class ImpliedEdgeLabels<O>(
      * Writes the entries [updated] over the [before] of [edge]'s row that [property] reads; a [fresh] row has no copy
      * in the layer yet. The stored labels are left to the caller, which records them in the label index.
      */
+    context(scope: GraphWrite<*>)
     public fun writeEntries(
         edge: AbcEdge,
         before: LabelHistory<O>,
@@ -112,6 +114,7 @@ public class ImpliedEdgeLabels<O>(
         property: (String) -> IValue? = { storage.getEdgeProperty(edge.storageId, it) },
         fresh: Boolean = false,
     ) {
+        scope.checkWrite()
         val changes = codec.changes(before.stored, updated, property, fresh)
         if (changes.isNotEmpty()) storage.setEdgeProperties(edge.storageId, changes)
     }
@@ -122,10 +125,12 @@ public class ImpliedEdgeLabels<O>(
      *
      * @throws IllegalArgumentException if [label] is cut on the edge.
      */
+    context(scope: GraphWrite<*>)
     public fun write(
         edge: AbcEdge,
         label: Label,
     ) {
+        scope.checkWrite()
         val entries = entries(edge)
         writeEntries(edge, entries, entries.write(log, label))
     }
@@ -136,12 +141,14 @@ public class ImpliedEdgeLabels<O>(
      *
      * @throws IllegalArgumentException if [label] is cut on the row.
      */
+    context(scope: GraphWrite<*>)
     public fun <E : AbcEdge> writeActive(
         graph: PosetTrait<*, E>,
         edge: E,
         row: ContentMap?,
         label: Label,
     ) {
+        scope.checkWrite()
         val entries = row?.let(codec::decodeRow) ?: LabelHistory()
         val updated = entries.write(log, label)
         writeEntries(edge, entries, updated, { row?.get(it)?.snapshot() }, fresh = row == null)
@@ -155,11 +162,13 @@ public class ImpliedEdgeLabels<O>(
      *
      * @throws IllegalStateException if an entry of the edge is malformed.
      */
+    context(scope: GraphWrite<*>)
     public fun <E : AbcEdge> remove(
         graph: PosetTrait<*, E>,
         edge: E,
         label: Label,
     ) {
+        scope.checkWrite()
         val entries = entries(edge)
         if (label !in entries.visible(log)) return
         val left = entries.remove(log, label)

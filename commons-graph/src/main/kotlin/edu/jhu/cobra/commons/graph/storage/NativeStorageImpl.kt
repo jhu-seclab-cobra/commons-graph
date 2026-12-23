@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.Collections
@@ -100,16 +101,20 @@ public class NativeStorageImpl(
         return nodeRows[id, name]
     }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
     ) {
+        scope.checkWrite()
         if (id !in outEdges) throw EntityNotExistException(id.toString())
         exact?.validateChange(id, properties, ::getNodeProperty)
         nodeRows.set(id, properties)
     }
 
+    context(scope: GraphWrite<*>)
     override fun deleteNode(id: Int) {
+        scope.checkWrite()
         val outSet = outEdges[id] ?: throw EntityNotExistException(id.toString())
         val outEdgeIds = outSet.toList()
         val inEdgeIds = inEdges[id]?.toList() ?: emptyList()
@@ -165,15 +170,19 @@ public class NativeStorageImpl(
         return edgeRows[id, name]
     }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
     ) {
+        scope.checkWrite()
         if (id !in edgeEndpoints) throw EntityNotExistException(id.toString())
         edgeRows.set(id, properties)
     }
 
+    context(scope: GraphWrite<*>)
     override fun deleteEdge(id: Int) {
+        scope.checkWrite()
         val edge = edgeEndpoints.remove(id) ?: throw EntityNotExistException(id.toString())
         tagAdjacency.remove(id, edge)
         pairs.remove(id, edge)

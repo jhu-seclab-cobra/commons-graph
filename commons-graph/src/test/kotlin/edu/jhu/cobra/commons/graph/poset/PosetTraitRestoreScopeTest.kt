@@ -5,6 +5,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.InterpretationStorage
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.FIXED
@@ -47,7 +48,7 @@ internal class PosetTraitRestoreScopeTest {
         val edge = graph.addEdge("a", "b", "rel")
         val label = Label("later")
         assertEquals(emptyList(), graph.getLabeledEdges(label).toList())
-        edge.storedLabels = setOf(label)
+        graph.storage.atomic { edge.recordStoredLabels(setOf(label)) }
 
         graph.restoreLabelIndex(setOf(edge.storageId)) { edge }
 

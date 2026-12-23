@@ -13,6 +13,8 @@ fun nodeIds(reader: GraphReader): Set<Int> =
 
 ## API
 
+- Import `edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic`. Use `access.atomic { access.writer.write { write -> write.deleteEdge(id) } }` for deletion. Keep property, cell and content writes in the same pair of callbacks.
+
 ### `StorageReadScope`
 
 - **`getNodeInt(id: Int, key: PropertyKey<Int>): Int`** — Raises `IllegalStateException` for an absent required value.

@@ -25,6 +25,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.FIXED
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.REFERENCE
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.SEMANTIC
@@ -51,12 +52,12 @@ internal class RequiredContentAdmissionTest {
         view.addNode(mapOf("ref" to refs(u)))
         a.hold()
         val equal = view.openBuffer(codec)
-        view.setNodeProperties(u, mapOf("p" to StrVal("v0")))
+        view.atomic { view.setNodeProperties(u, mapOf("p" to StrVal("v0"))) }
         equal.commit()
         assertEquals(true, base.containsEdge(edge))
         val p = view.openBuffer(codec)
         view.addNode(mapOf("name" to StrVal("y")))
-        view.deleteEdge(edge)
+        view.atomic { view.deleteEdge(edge) }
 
         StorageProbe(view, base, notices).assertRefused("supplied body", Refusal(listOf(a, p), open = p)) { p.commit() }
 
@@ -77,12 +78,12 @@ internal class RequiredContentAdmissionTest {
                 val notices = mutableListOf<RevertNotice>()
                 view.addRevertListener { notices += it }
                 val a = view.openBuffer(ReferenceEnumerationFixture())
-                view.setEdgeProperties(edge, mapOf("p" to StrVal("v0")))
+                view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v0"))) }
                 a.hold()
                 val p = view.openBuffer(ReferenceEnumerationFixture())
                 view.addNode(mapOf("name" to StrVal("y")))
                 val child = if (nested) view.openBuffer() else null
-                view.setEdgeProperties(edge, mapOf("p" to StrVal("v1")))
+                view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) }
                 child?.commit()
                 if (publish) p.hold()
 
@@ -116,7 +117,7 @@ internal class RequiredContentAdmissionTest {
                     }
                 val p = view.openBuffer(yes)
                 view.addNode(emptyMap())
-                view.setEdgeProperties(edge, mapOf("p" to StrVal("v1")))
+                view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) }
                 if (publish) p.hold()
                 val notices = mutableListOf<RevertNotice>()
                 view.addRevertListener { notices += it }
@@ -141,8 +142,8 @@ internal class RequiredContentAdmissionTest {
         view.addNode(mapOf(REFERENCE to refs(u)))
         a.hold()
         val p = view.openBuffer(ReferenceEnumerationFixture())
-        view.deleteNode(view.addNode(emptyMap()))
-        view.setEdgeProperties(edge, mapOf("p" to StrVal("v1")))
+        view.atomic { view.deleteNode(view.addNode(emptyMap())) }
+        view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) }
         val notices = mutableListOf<RevertNotice>()
         view.addRevertListener { notices += it }
 
@@ -206,8 +207,8 @@ internal class RequiredContentAdmissionTest {
 
     private val requiredEffects: Map<String, RequiredEdge.() -> Unit> =
         mapOf(
-            "edge change" to { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) },
-            "edge deletion" to { view.deleteEdge(edge) },
+            "edge change" to { view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v1"))) } },
+            "edge deletion" to { view.atomic { view.deleteEdge(edge) } },
         )
 
     // The unequal effects on required content: a fixed edge changed or deleted, and a required node changed.
@@ -216,7 +217,7 @@ internal class RequiredContentAdmissionTest {
             Triple<String, RequiredEdge, RequiredEdge.() -> Unit>(
                 "node content",
                 RequiredEdge(SEMANTIC, requiredNodeCodec),
-            ) { view.setNodeProperties(source, mapOf("p" to StrVal("v1"))) }
+            ) { view.atomic { view.setNodeProperties(source, mapOf("p" to StrVal("v1"))) } }
 
     @Test
     fun commit_refusesUnequalRequiredFixedContentBeforeMutation() {
@@ -254,8 +255,8 @@ internal class RequiredContentAdmissionTest {
             val required = RequiredEdge(FIXED)
             val p =
                 required.write(nested = false) {
-                    view.setEdgeProperties(edge, mapOf("p" to StrVal("v0")))
-                    view.setNodeProperties(source, mapOf("p" to StrVal("v0")))
+                    view.atomic { view.setEdgeProperties(edge, mapOf("p" to StrVal("v0"))) }
+                    view.atomic { view.setNodeProperties(source, mapOf("p" to StrVal("v0"))) }
                 }
             if (published) {
                 p.hold()
@@ -284,7 +285,9 @@ internal class RequiredContentAdmissionTest {
         for (published in listOf(false, true)) {
             for (nested in listOf(false, true)) {
                 val required = RequiredEdge(SEMANTIC, requiredNodeCodec)
-                val p = required.write(nested) { view.setNodeProperties(source, mapOf("p" to StrVal("v0"))) }
+                val p = required.write(nested) {
+                    view.atomic { view.setNodeProperties(source, mapOf("p" to StrVal("v0"))) }
+                }
                 if (published) {
                     p.hold()
                     required.view.publish(listOf(p))
@@ -310,7 +313,7 @@ internal class RequiredContentAdmissionTest {
     @Test
     fun commit_comparisonAsksOnlyForUnequalEffectsOnStoredContent() {
         val required = RequiredEdge(FIXED)
-        val p = required.write(nested = false) { view.deleteEdge(edge) }
+        val p = required.write(nested = false) { view.atomic { view.deleteEdge(edge) } }
 
         assertFailsWith<IllegalStateException> { p.commit() }
 
@@ -426,7 +429,7 @@ internal class RequiredContentAdmissionTest {
         countingView.addNode(mapOf(REFERENCE to refs(u)))
         naming.hold()
         val writer = countingView.openBuffer()
-        countingView.setEdgeProperties(edge, mapOf("p" to ListVal(StrVal("v1"))))
+        countingView.atomic { countingView.setEdgeProperties(edge, mapOf("p" to ListVal(StrVal("v1")))) }
         propertyReads = 0
         comparisons = 0
         val countingNotices = mutableListOf<RevertNotice>()

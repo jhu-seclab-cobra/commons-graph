@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcNode
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.graph.IGraph
 import edu.jhu.cobra.commons.graph.MergeConflictException
 import edu.jhu.cobra.commons.graph.NodeID
@@ -51,26 +52,31 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
     /** The storage whose critical section guards label assignments and direct carrier selection. */
     public val storage: IStorage
 
+    context(scope: GraphWrite<*>)
     public fun addEdge(
         src: NodeID,
         dst: NodeID,
         tag: String,
         label: Label,
-    ): E =
-        storage.criticalSection {
+    ): E {
+        scope.checkWrite()
+        return storage.criticalSection {
             labelIndex.ensureBuilt { getAllEdges() }
             val edge = getEdge(src, dst, tag) ?: addEdge(src, dst, tag)
-            edge.storedLabels = edge.storedLabels + label
+            edge.recordStoredLabels(edge.storedLabels + label)
             labelIndex.record(label, edge)
             edge
         }
+    }
 
+    context(scope: GraphWrite<*>)
     public fun delEdge(
         src: NodeID,
         dst: NodeID,
         tag: String,
         label: Label,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         storage.criticalSection {
             // Build before the removal, so a storage revert restoring the label finds it indexed.
             labelIndex.ensureBuilt { getAllEdges() }
@@ -78,20 +84,24 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
             // A label the edge does not carry is a no-op: an unlabeled edge must not be deleted.
             if (label !in edge.storedLabels) return@criticalSection
             val remaining = edge.storedLabels - label
-            edge.storedLabels = remaining
+            edge.recordStoredLabels(remaining)
             if (remaining.isEmpty()) delEdge(src, dst, tag)
         }
+    }
 
     /** Replaces the labels of [edge] with [labels]; the edge stays in the graph even when [labels] is empty. */
+    context(scope: GraphWrite<*>)
     public fun setLabels(
         edge: E,
         labels: Set<Label>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         storage.criticalSection {
             labelIndex.ensureBuilt { getAllEdges() }
-            edge.storedLabels = labels
+            edge.recordStoredLabels(labels)
             for (label in labels) labelIndex.record(label, edge)
         }
+    }
 
     /** Edges carrying [label] directly, whose endpoints belong to this graph — no covering through the poset. */
     public fun getLabeledEdges(label: Label): Sequence<E> =
@@ -106,17 +116,20 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
      * when its labels did not change. A callback returns the label whose contribution it added, else null; only that
      * label is added when absent and recorded. Returns the record cursor after the visits, including those new contribution records.
      */
-    public fun visitLabeledEdgesSince(label: Label, since: Long = 0, visit: (E) -> Label?): Long =
-        storage.criticalSection {
+    context(scope: GraphWrite<*>)
+    public fun visitLabeledEdgesSince(label: Label, since: Long = 0, visit: (E) -> Label?): Long {
+        scope.checkWrite()
+        return storage.criticalSection {
             labelIndex.ensureBuilt { getAllEdges() }
             carriersAmong(labelIndex.candidatesSince(label, since), label).forEach { edge ->
                 visit(edge)?.let { target ->
-                    if (target !in edge.storedLabels) edge.storedLabels = edge.storedLabels + target
+                    if (target !in edge.storedLabels) edge.recordStoredLabels(edge.storedLabels + target)
                     labelIndex.record(target, edge)
                 }
             }
             labelIndex.recordCount
         }
+    }
 
     /**
      * Re-records the final labels of the edges [ids] that [resolve] maps to an edge of this graph. A graph
@@ -138,15 +151,17 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
         }
 
     /** On every edge carrying [from] that satisfies [cond], replaces [from] by [to]. */
+    context(scope: GraphWrite<*>)
     public fun relabel(
         from: Label,
         to: Label,
         cond: (E) -> Boolean = { true },
     ) {
+        scope.checkWrite()
         if (from == to) return
         storage.criticalSection {
             for (edge in getLabeledEdges(from).filter(cond)) {
-                edge.storedLabels = edge.storedLabels - from + to
+                edge.recordStoredLabels(edge.storedLabels - from + to)
                 labelIndex.record(to, edge)
             }
         }
@@ -162,24 +177,27 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
      * once. An edge read by one copy is read again only after a new record under [from]: a later loss of [to],
      * or a [cond] that later holds, does not bring it back by itself.
      */
+    context(scope: GraphWrite<*>)
     public fun copyLabel(
         from: Label,
         to: Label,
         since: Long = 0,
         cond: (E) -> Boolean = { true },
-    ): Long =
-        storage.criticalSection {
+    ): Long {
+        scope.checkWrite()
+        return storage.criticalSection {
             labelIndex.ensureBuilt { getAllEdges() }
             if (from != to) {
                 for (edge in carriersAmong(labelIndex.candidatesSince(from, since), from)) {
                     val labels = edge.storedLabels
                     if (to in labels || !cond(edge)) continue
-                    edge.storedLabels = labels + to
+                    edge.recordStoredLabels(labels + to)
                     labelIndex.record(to, edge)
                 }
             }
             labelIndex.recordCount
         }
+    }
 
     public fun getOutgoingEdges(
         of: NodeID,

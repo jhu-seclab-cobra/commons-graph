@@ -55,6 +55,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.GraphMergeLaws
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.PropertyMergeLaw
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture.Companion.REFERENCE
@@ -262,8 +263,8 @@ internal class PublicationMergeTest {
 
     @Test
     fun publish_conflictingRemovalFailsBeforeAnyWrite() {
-        val remover = held { view.setNodeProperties(stored, mapOf("name" to null)) }
-        val writer = held { view.setNodeProperties(stored, mapOf("name" to StrVal("x"))) }
+        val remover = held { view.atomic { view.setNodeProperties(stored, mapOf("name" to null)) } }
+        val writer = held { view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("x"))) } }
         view.publish(listOf(remover))
         notices.clear()
 
@@ -277,10 +278,10 @@ internal class PublicationMergeTest {
 
     @Test
     fun publish_undeclaredKeyFailsClosed() {
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v0")))
-        val first = held { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) }
-        val equal = held { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) }
-        val differing = held { view.setNodeProperties(stored, mapOf("p" to StrVal("v2"))) }
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v0"))) }
+        val first = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) } }
+        val equal = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) } }
+        val differing = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v2"))) } }
 
         view.publish(listOf(first))
         view.publish(listOf(equal))
@@ -294,8 +295,8 @@ internal class PublicationMergeTest {
 
     @Test
     fun publish_groupWritersOfOneKeyMustAgree() {
-        val first = held { view.setNodeProperties(stored, mapOf("p" to StrVal("a"))) }
-        val second = held { view.setNodeProperties(stored, mapOf("p" to StrVal("b"))) }
+        val first = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("a"))) } }
+        val second = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("b"))) } }
 
         probe.assertConflict("publish", Refusal(listOf(first, second))) { view.publish(listOf(first, second)) }
 
@@ -304,7 +305,7 @@ internal class PublicationMergeTest {
 
     @Test
     fun publish_changesStoredValueEqualToBeforeImage() {
-        val buffer = held { view.setNodeProperties(stored, mapOf("name" to StrVal("changed"))) }
+        val buffer = held { view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("changed"))) } }
         assertEquals(StrVal("stored"), view.getNodeProperty(stored, "name"))
 
         view.publish(listOf(buffer))
@@ -315,9 +316,9 @@ internal class PublicationMergeTest {
     @Test
     fun publish_writerWithTwoSegmentsKeepsItsFirstBeforeImage() {
         val holdable = view.openBuffer(references)
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v1")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) }
         val child = view.openBuffer()
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v2")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v2"))) }
         child.commit()
         holdable.hold()
 
@@ -344,8 +345,8 @@ internal class PublicationMergeTest {
     fun publish_lateEdgePropertyConflictChangesNothing() {
         val edge = view.addEdge(stored, other, LINK, mapOf("w" to StrVal("0")))
         val valid = held { view.addEdge(other, stored, LINK, emptyMap()) }
-        val first = held { view.setEdgeProperties(edge, mapOf("w" to StrVal("a"))) }
-        val second = held { view.setEdgeProperties(edge, mapOf("w" to StrVal("b"))) }
+        val first = held { view.atomic { view.setEdgeProperties(edge, mapOf("w" to StrVal("a"))) } }
+        val second = held { view.atomic { view.setEdgeProperties(edge, mapOf("w" to StrVal("b"))) } }
         val stateBefore = listOf(base.edgeIDs.toSet(), view.edgeIDs.toSet(), base.getEdgeProperty(edge, "w"))
         notices.clear()
 
@@ -385,9 +386,9 @@ internal class PublicationMergeTest {
 
     @Test
     fun publish_keepsTheValueAnOpenBufferSawWhenAnotherGroupMovesTheKey() {
-        val moving = held { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) }
+        val moving = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) } }
         val open = view.openBuffer(references)
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v2")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v2"))) }
         view.publish(listOf(moving))
         open.hold()
 
@@ -398,10 +399,10 @@ internal class PublicationMergeTest {
 
     @Test
     fun publish_keyWrittenAfterAnotherGroupMovedItUsesTheMovedValue() {
-        val moving = held { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) }
+        val moving = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) } }
         val open = view.openBuffer(references)
         view.publish(listOf(moving))
-        view.setNodeProperties(stored, mapOf("p" to StrVal("v2")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v2"))) }
         open.hold()
 
         view.publish(listOf(open))
@@ -428,7 +429,7 @@ internal class PublicationMergeTest {
         val node = view.addNode(mapOf("name" to StrVal("vA")))
         added.hold()
         val changing = view.openBuffer(references)
-        view.setNodeProperties(node, mapOf("name" to StrVal("vB")))
+        view.atomic { view.setNodeProperties(node, mapOf("name" to StrVal("vB"))) }
         changing.hold()
 
         view.publish(listOf(added))
@@ -443,7 +444,7 @@ internal class PublicationMergeTest {
         val node = view.addNode(mapOf("name" to StrVal("vA")))
         added.hold()
         val changing = view.openBuffer(references)
-        view.setNodeProperties(node, mapOf("name" to StrVal("vB")))
+        view.atomic { view.setNodeProperties(node, mapOf("name" to StrVal("vB"))) }
         changing.hold()
 
         view.publish(listOf(added, changing))
@@ -458,10 +459,10 @@ internal class PublicationMergeTest {
                 setUp()
                 var x = 0
                 val a = held { x = node("vA") }
-                val c = held { view.setNodeProperties(x, mapOf("name" to StrVal("vC"))) }
+                val c = held { view.atomic { view.setNodeProperties(x, mapOf("name" to StrVal("vC"))) } }
                 val b = view.openBuffer(references)
                 val child = if (nested) view.openBuffer() else null
-                view.setNodeProperties(x, mapOf("name" to StrVal("vB")))
+                view.atomic { view.setNodeProperties(x, mapOf("name" to StrVal("vB"))) }
                 child?.commit()
                 view.publish(if (reverse) listOf(c, a) else listOf(a, c))
                 b.hold()
@@ -478,11 +479,11 @@ internal class PublicationMergeTest {
         val a = view.openBuffer(references)
         val x = node("v0")
         val child = view.openBuffer()
-        view.setNodeProperties(x, mapOf("name" to StrVal("vA")))
+        view.atomic { view.setNodeProperties(x, mapOf("name" to StrVal("vA"))) }
         child.commit()
         a.hold()
         val b = view.openBuffer(references)
-        view.setNodeProperties(x, mapOf("name" to StrVal("vB")))
+        view.atomic { view.setNodeProperties(x, mapOf("name" to StrVal("vB"))) }
         view.retire(listOf(child), listOf(x))
         b.hold()
         view.publish(listOf(a))
@@ -659,16 +660,16 @@ internal class PublicationMergeTest {
         val a = view.openBuffer(references)
         val x = node("x")
         val first = view.openBuffer()
-        view.setNodeProperties(x, mapOf("p" to StrVal("middle")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("middle"))) }
         first.commit()
         val second = view.openBuffer()
-        view.setNodeProperties(x, mapOf("p" to null))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to null)) }
         second.commit()
         a.hold()
         val b = view.openBuffer(references)
-        view.setNodeProperties(x, mapOf("p" to StrVal("b1")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("b1"))) }
         view.retire(listOf(second), listOf(x))
-        view.setNodeProperties(x, mapOf("p" to StrVal("b2")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("b2"))) }
         view.retire(listOf(first), listOf(x))
         b.hold()
 
@@ -683,17 +684,17 @@ internal class PublicationMergeTest {
         val a = view.openBuffer(references)
         val x = node("x")
         val first = view.openBuffer()
-        view.setNodeProperties(x, mapOf("p" to StrVal("one")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("one"))) }
         first.commit()
         val second = view.openBuffer()
-        view.setNodeProperties(x, mapOf("p" to StrVal("two")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("two"))) }
         second.commit()
         a.hold()
         val b = view.openBuffer(references)
-        view.setNodeProperties(x, mapOf("p" to StrVal("b1")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("b1"))) }
         view.retire(listOf(second), listOf(x))
         val firstPin = b.pins.values.map { it.nodes[x]?.get("p")?.snapshot() }
-        view.setNodeProperties(x, mapOf("p" to StrVal("b2")))
+        view.atomic { view.setNodeProperties(x, mapOf("p" to StrVal("b2"))) }
         view.retire(listOf(first), listOf(x))
 
         assertEquals<List<Any?>>(
@@ -713,7 +714,7 @@ internal class PublicationMergeTest {
         moveEdgeAndCounter(edge, 7)
 
         view.publish(listOf(a))
-        view.setEdgeProperties(edge, mapOf(WEIGHT to IntVal(8)))
+        view.atomic { view.setEdgeProperties(edge, mapOf(WEIGHT to IntVal(8))) }
         view.publish(listOf(c))
 
         val images = b.pins.values.single()
@@ -727,17 +728,17 @@ internal class PublicationMergeTest {
         edge: Int,
         value: Long,
     ) {
-        view.setEdgeProperties(edge, mapOf(WEIGHT to IntVal(value)))
+        view.atomic { view.setEdgeProperties(edge, mapOf(WEIGHT to IntVal(value))) }
         view.setMeta(COUNTER, IntVal(value))
     }
 
     @Test
     fun publish_discardedChildPinsAreUnused() {
-        val moving = held { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) }
+        val moving = held { view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("v1"))) } }
         val parent = view.openBuffer(references)
-        view.setNodeProperties(stored, mapOf("name" to StrVal("vB")))
+        view.atomic { view.setNodeProperties(stored, mapOf("name" to StrVal("vB"))) }
         val child = view.openBuffer()
-        view.setNodeProperties(stored, mapOf("p" to StrVal("child")))
+        view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("child"))) }
         child.commit()
         view.publish(listOf(moving))
         child.discard()

@@ -6,6 +6,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,13 +25,13 @@ internal class TagGroupStorageTest {
             val other = store.addEdge(source, target, "OTHER")
             val duplicate = store.addEdge(source, target, "BIND_WITH@1")
             assertReads(store)
-            store.deleteEdge(first)
+            store.atomic { store.deleteEdge(first) }
             assertEquals(duplicate, store.findEdge(source, target, "BIND_WITH@1"))
             assertEquals(other, store.findEdge(source, target))
             assertReads(store)
             store.addEdge(source, target, "BIND_WITH@2")
             assertReads(store)
-            store.deleteNode(target)
+            store.atomic { store.deleteNode(target) }
             assertReads(store)
             store.clear()
             assertEquals(emptySet(), store.edgeIDs)
@@ -52,14 +53,14 @@ internal class TagGroupStorageTest {
             val snapshot = store.getOutgoingEdges(source, "BIND_WITH").toList()
             store.freeze()
             assertReads(store)
-            store.setEdgeProperties(second, mapOf("p" to "promoted".strVal))
+            store.atomic { store.setEdgeProperties(second, mapOf("p" to "promoted".strVal)) }
             store.addEdge(source, target, "BIND_WITH@3")
-            store.deleteEdge(first)
+            store.atomic { store.deleteEdge(first) }
             assertReads(store)
-            store.clearActiveLayer()
+            store.atomic { store.clearActiveLayer() }
             assertReads(store)
             assertEquals(snapshot, store.getOutgoingEdges(source, "BIND_WITH").toList())
-            store.deleteEdge(first)
+            store.atomic { store.deleteEdge(first) }
             store.freeze()
             assertReads(store)
             assertEquals(listOf(second), store.getOutgoingEdges(source, "BIND_WITH").toList())
@@ -72,9 +73,9 @@ internal class TagGroupStorageTest {
         val source = store.addNode()
         val target = store.addNode()
         val ids = (0 until 200).map { index -> store.addEdge(source, target, "g${index % 17}@$index") }
-        for (id in ids.filterIndexed { index, _ -> index % 3 == 0 }) store.deleteEdge(id)
+        for (id in ids.filterIndexed { index, _ -> index % 3 == 0 }) store.atomic { store.deleteEdge(id) }
         assertReads(store)
-        for (id in ids.filter { store.containsEdge(it) }) store.deleteEdge(id)
+        for (id in ids.filter { store.containsEdge(it) }) store.atomic { store.deleteEdge(id) }
         assertReads(store)
     }
 
@@ -94,16 +95,16 @@ internal class TagGroupStorageTest {
             assertEquals(second, store.findEdge(source, target, "BIND_WITH@1"))
             assertEquals("second".strVal, store.getEdgeProperty(second, "row"))
             val snapshot = store.getEdges(source, target).toList()
-            store.setEdgeProperties(first, mapOf("p" to "promoted".strVal))
+            store.atomic { store.setEdgeProperties(first, mapOf("p" to "promoted".strVal)) }
             assertPairs(store)
-            store.deleteEdge(second)
-            store.deleteEdge(other)
+            store.atomic { store.deleteEdge(second) }
+            store.atomic { store.deleteEdge(other) }
             store.addEdge(source, target, "BIND_WITH@1")
             assertPairs(store)
-            store.clearActiveLayer()
+            store.atomic { store.clearActiveLayer() }
             assertPairs(store)
             assertEquals(snapshot, store.getEdges(source, target).toList())
-            store.deleteEdge(first)
+            store.atomic { store.deleteEdge(first) }
             store.freeze()
             assertPairs(store)
             store.addEdge(source, target, "OTHER")

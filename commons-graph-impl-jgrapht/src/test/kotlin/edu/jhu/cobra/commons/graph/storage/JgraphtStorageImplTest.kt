@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.intVal
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -101,7 +102,7 @@ internal class JgraphtStorageImplTest {
     fun `deleteNode cascading deletes self loop edge`() {
         val node1 = storage.addNode()
         val selfEdge = storage.addEdge(node1, node1, "self")
-        storage.deleteNode(node1)
+        storage.atomic { storage.deleteNode(node1) }
         assertFalse(storage.containsNode(node1))
         assertFalse(storage.containsEdge(selfEdge))
     }

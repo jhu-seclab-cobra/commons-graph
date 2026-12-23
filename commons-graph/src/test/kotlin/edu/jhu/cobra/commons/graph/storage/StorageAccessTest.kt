@@ -9,6 +9,7 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.NullVal
@@ -29,8 +30,8 @@ internal class StorageAccessTest {
     @Test
     fun `should expire scopes and iterators on every exit`() {
         StorageAccess(LayeredStorageImpl()).use { access ->
-            val id = access.writer.write { it.addNode() }
-            val edge = access.writer.write { it.addEdge(id, id, "selected") }
+            val id = access.atomic { access.writer.write { it.addNode() } }
+            val edge = access.atomic { access.writer.write { it.addEdge(id, id, "selected") } }
             lateinit var saved: StorageReadScope
             lateinit var iterator: Iterator<Int>
             access.reader.read { read ->
@@ -61,16 +62,18 @@ internal class StorageAccessTest {
                 access.reader.read { saved = it; throw IllegalArgumentException("action") }
             }
             assertFailsWith<IllegalStateException> { saved.containsNode(id) }
-            val writer = access.writer.write { it }
+            val writer = access.atomic { access.writer.write { it } }
             assertFailsWith<IllegalStateException> { writer.addNode() }
             lateinit var savedWriter: StorageWriteScope
             var committedNode: Int? = null
             val failure = IllegalArgumentException("write action")
             val thrown = assertFailsWith<IllegalArgumentException> {
-                access.writer.write { write ->
-                    savedWriter = write
-                    committedNode = write.addNode()
-                    throw failure
+                access.atomic {
+                    access.writer.write { write ->
+                        savedWriter = write
+                        committedNode = write.addNode()
+                        throw failure
+                    }
                 }
             }
             assertSame(failure, thrown)
@@ -81,7 +84,7 @@ internal class StorageAccessTest {
             val executor = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().factory())
             try {
                 val freshNode = executor.submit(Callable {
-                    access.writer.write { it.addNode() }
+                    access.atomic { access.writer.write { it.addNode() } }
                 }).get(10, TimeUnit.SECONDS)
                 assertTrue(access.reader.read { it.containsNode(freshNode) })
             } finally {
@@ -93,16 +96,18 @@ internal class StorageAccessTest {
     @Test
     fun `should reject every mutation path in a read scope`() {
         StorageAccess(LayeredStorageImpl()).use { access ->
-            val id = access.writer.write { it.addNode() }
-            access.reader.read { read ->
-                assertFailsWith<IllegalStateException> { access.writer.write { it.addNode() } }
-                assertFailsWith<IllegalStateException> { access.compatibility.addNode() }
-                assertFailsWith<IllegalStateException> { access.compatibility.criticalSection { } }
-                assertFailsWith<IllegalStateException> { access.writer.freeze() }
-                assertFailsWith<IllegalStateException> { access.writer.clearActiveLayer() }
-                assertFailsWith<IllegalStateException> { access.writer.clear() }
-                assertFailsWith<IllegalStateException> { access.close() }
-                assertEquals(setOf(id), read.getNodeIDs())
+            val id = access.atomic { access.writer.write { it.addNode() } }
+            access.atomic {
+                access.reader.read { read ->
+                    assertFailsWith<IllegalStateException> { access.writer.write { it.addNode() } }
+                    assertFailsWith<IllegalStateException> { access.compatibility.addNode() }
+                    assertFailsWith<IllegalStateException> { access.compatibility.criticalSection { } }
+                    assertFailsWith<IllegalStateException> { access.writer.freeze() }
+                    assertFailsWith<IllegalStateException> { access.writer.clearActiveLayer() }
+                    assertFailsWith<IllegalStateException> { access.writer.clear() }
+                    assertFailsWith<IllegalStateException> { access.close() }
+                    assertEquals(setOf(id), read.getNodeIDs())
+                }
             }
         }
     }
@@ -112,7 +117,7 @@ internal class StorageAccessTest {
         StorageAccess(LayeredStorageImpl()).use { access ->
             val expected = ListVal(mutableListOf(ListVal(mutableListOf(IntVal(1)))))
             val source = expected.deepCopy()
-            val id = access.writer.write { it.addNode(mapOf("list" to source, "null" to NullVal)) }
+            val id = access.atomic { access.writer.write { it.addNode(mapOf("list" to source, "null" to NullVal)) } }
             (source[0] as ListVal).add(IntVal(2))
             val before = access.reader.read { it.getNodeProperties(id) }
             assertEquals(expected, before["list"])
@@ -130,16 +135,20 @@ internal class StorageAccessTest {
             assertEquals(expected, access.compatibility.getEdgeProperty(edge, "list"))
             assertEquals(expected, access.compatibility.getMeta("list"))
             access.writer.freeze()
-            access.writer.write { it.setNodeProperties(id, mapOf("list" to ListVal(), "null" to null)) }
+            access.atomic {
+                access.writer.write { it.setNodeProperties(id, mapOf("list" to ListVal(), "null" to null)) }
+            }
             assertNull(access.reader.read { it.getNodeProperty(id, "null") })
             assertEquals(NullVal, before["null"])
             assertEquals(expected, before["list"])
-            access.writer.clearActiveLayer()
+            access.atomic { access.writer.clearActiveLayer() }
             assertEquals(before, access.compatibility.getNodeProperties(id))
             val cyclic = ListVal()
             cyclic.add(cyclic)
             assertFailsWith<IllegalArgumentException> {
-                access.writer.write { it.setNodeProperties(id, mapOf("first" to IntVal(9), "bad" to cyclic)) }
+                access.atomic {
+                    access.writer.write { it.setNodeProperties(id, mapOf("first" to IntVal(9), "bad" to cyclic)) }
+                }
             }
             assertNull(access.compatibility.getNodeProperty(id, "first"))
         }
@@ -148,14 +157,16 @@ internal class StorageAccessTest {
     @Test
     fun `should exclude concurrent compound updates`() {
         StorageAccess(LayeredStorageImpl()).use { access ->
-            val id = access.writer.write { it.addNode(mapOf("count" to IntVal(0))) }
+            val id = access.atomic { access.writer.write { it.addNode(mapOf("count" to IntVal(0))) } }
             val executor = Executors.newFixedThreadPool(4)
             try {
                 val tasks = List(4) { Callable {
                     repeat(100) {
-                        access.writer.write { write ->
-                            val before = access.reader.read { it.getNodeProperty(id, "count") as IntVal }
-                            write.setNodeProperties(id, mapOf("count" to IntVal(before.core + 1)))
+                        access.atomic {
+                            access.writer.write { write ->
+                                val before = access.reader.read { it.getNodeProperty(id, "count") as IntVal }
+                                write.setNodeProperties(id, mapOf("count" to IntVal(before.core + 1)))
+                            }
                         }
                     }
                 } }
@@ -198,10 +209,10 @@ internal class StorageAccessTest {
         val edge = storage.addEdge(source, target, "opaque:@tag")
         access.writer.freeze()
         val frozen = storage.getEdgeProperties(edge, StorageLayer.FROZEN)
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
         assertFalse(storage.containsEdge(edge))
         assertEquals(frozen, storage.getEdgeProperties(edge, StorageLayer.FROZEN))
-        access.writer.clearActiveLayer()
+        access.atomic { access.writer.clearActiveLayer() }
         assertTrue(storage.containsEdge(edge))
         access.writer.freeze()
         assertEquals(listOf(edge), storage.getOutgoingEdges(source).toList())
@@ -214,6 +225,6 @@ internal class StorageAccessTest {
         assertFailsWith<IllegalStateException> { storage.addNode() }
         assertFailsWith<IllegalStateException> { storage.nodeIDs }
         assertFailsWith<IllegalStateException> { access.reader.read { it.getNodeIDs() } }
-        assertFailsWith<IllegalStateException> { access.writer.write { it.addNode() } }
+        NativeStorageImpl().atomic { assertFailsWith<IllegalStateException> { access.writer.write { it.addNode() } } }
     }
 }

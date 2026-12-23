@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 
 /** Graph storage with registered property access and the buffer owner, when interpreting a run. */
@@ -48,7 +49,9 @@ public interface ContentAccess : ContentReads {
     public fun captureEdge(tag: String, properties: Map<String, IValue?>): ContentUpdates
     public fun validateNode(properties: ContentUpdates)
     public fun validateEdge(tag: String, properties: ContentUpdates)
+    context(scope: GraphWrite<*>)
     public fun setNodeContents(id: Int, properties: ContentUpdates)
+    context(scope: GraphWrite<*>)
     public fun setEdgeContents(id: Int, properties: ContentUpdates)
 }
 
@@ -69,29 +72,41 @@ internal fun ContentStorage.edgeContent(
     return registered.getEdgeContent(id, name)
 }
 
+context(scope: GraphWrite<*>)
 internal fun ContentStorage.setNodeContents(
     id: Int,
     properties: ContentUpdates,
-) = registered.setNodeContents(id, properties)
+) {
+    scope.checkWrite()
+    registered.setNodeContents(id, properties)
+}
 
+context(scope: GraphWrite<*>)
 internal fun ContentStorage.setEdgeContents(
     id: Int,
     properties: ContentUpdates,
-) = registered.setEdgeContents(id, properties)
+) {
+    scope.checkWrite()
+    registered.setEdgeContents(id, properties)
+}
 
+context(scope: GraphWrite<*>)
 internal fun ContentStorage.addNodeContents(properties: ContentMap): Int {
+    scope.checkWrite()
     if (this is StorageAccess) return addCapturedNode(properties)
     val access = registered
     access.validateNode(properties)
     return addNode().also { id -> access.setNodeContents(id, properties) }
 }
 
+context(scope: GraphWrite<*>)
 internal fun ContentStorage.addEdgeContents(
     src: Int,
     dst: Int,
     tag: String,
     properties: ContentMap,
 ): Int {
+    scope.checkWrite()
     if (this is StorageAccess) return addCapturedEdge(src, dst, tag, properties)
     val access = registered
     access.validateEdge(tag, properties)

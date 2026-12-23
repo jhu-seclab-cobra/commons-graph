@@ -7,6 +7,7 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.graph.GraphMergeLaws
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.PropertyMergeLaw
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -68,8 +69,8 @@ internal class BufferedProjectionTest {
     fun `a deleted addition cannot receive another edit`() {
         val root = view.openBuffer()
         val edge = view.attachExact(shelf, view.addNode(book))
-        view.deleteEdge(edge)
-        assertFailsWith<EntityNotExistException> { view.setEdgeProperties(edge, book) }
+        view.atomic { view.deleteEdge(edge) }
+        assertFailsWith<EntityNotExistException> { view.atomic { view.setEdgeProperties(edge, book) } }
         root.discard()
     }
 }

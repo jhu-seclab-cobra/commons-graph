@@ -52,6 +52,7 @@ subprojects {
         explicitApi()
         compilerOptions {
             jvmTarget.set(JvmTarget.fromTarget(targetJavaVersion.toString()))
+            freeCompilerArgs.add("-Xcontext-parameters")
             freeCompilerArgs.add("-Xjdk-release=$minJava")
         }
     }

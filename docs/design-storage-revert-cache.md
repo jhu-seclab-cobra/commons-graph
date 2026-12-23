@@ -39,6 +39,7 @@ The cache raises none. A loader exception leaves the key unkept and the kept res
 ## Caller Examples
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.RevertAwareCache
 
@@ -49,7 +50,7 @@ lengths["abc"]         // loads: the run is not complete
 lengths.complete()
 lengths["abc"]         // loads and keeps
 lengths["abc"]         // hit: the loader is not called
-storage.clearActiveLayer()
+storage.atomic { storage.clearActiveLayer() }
 lengths["abc"]         // loads: the revert dropped the kept result and the mark
 lengths.restart()      // the next run begins; the mark is already clear
 ```

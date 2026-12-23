@@ -8,6 +8,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import com.sun.management.ThreadMXBean
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import java.lang.management.ManagementFactory
 import kotlin.test.Test
@@ -35,7 +36,7 @@ internal class MetadataPointGrowthTest {
     private fun verifyNodeOwnershipIgnoresUnrelatedProjections(size: Int) = withPrefix(size) { view, _ ->
         val target = view.addNode()
         val counts = measureRead({ view.segmentReadForTest = it }, { target in it.nodes.added }) {
-            view.deleteNode(target)
+            view.atomic { view.deleteNode(target) }
         }
         println("nodeOwnership size=$size $counts")
         assertEquals(false, view.containsNode(target))

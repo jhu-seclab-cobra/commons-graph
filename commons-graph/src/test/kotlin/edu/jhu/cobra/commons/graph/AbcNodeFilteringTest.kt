@@ -2,6 +2,7 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
@@ -46,7 +47,7 @@ internal class AbcNodeFilteringTest {
     @Test
     fun `set rejects PROP_NODE_ID`() {
         assertFailsWith<IllegalArgumentException> {
-            node[AbcMultipleGraph.PROP_NODE_ID] = "bad".strVal
+            storage.atomic { node[AbcMultipleGraph.PROP_NODE_ID] = "bad".strVal }
         }
     }
 
@@ -65,7 +66,7 @@ internal class AbcNodeFilteringTest {
     @Test
     fun `update rejects PROP_NODE_ID`() {
         assertFailsWith<IllegalArgumentException> {
-            node.update(mapOf(AbcMultipleGraph.PROP_NODE_ID to "bad".strVal))
+            storage.atomic { node.update(mapOf(AbcMultipleGraph.PROP_NODE_ID to "bad".strVal)) }
         }
     }
 
@@ -75,7 +76,7 @@ internal class AbcNodeFilteringTest {
 
     @Test
     fun `get filters PROP_OWNERS`() {
-        storage.setNodeProperties(node.storageId, mapOf(AbcMultipleGraph.PROP_OWNERS to "g".strVal))
+        storage.atomic { storage.setNodeProperties(node.storageId, mapOf(AbcMultipleGraph.PROP_OWNERS to "g".strVal)) }
 
         assertNull(node[AbcMultipleGraph.PROP_OWNERS])
     }
@@ -83,20 +84,20 @@ internal class AbcNodeFilteringTest {
     @Test
     fun `set rejects PROP_OWNERS`() {
         assertFailsWith<IllegalArgumentException> {
-            node[AbcMultipleGraph.PROP_OWNERS] = "bad".strVal
+            storage.atomic { node[AbcMultipleGraph.PROP_OWNERS] = "bad".strVal }
         }
     }
 
     @Test
     fun `contains filters PROP_OWNERS`() {
-        storage.setNodeProperties(node.storageId, mapOf(AbcMultipleGraph.PROP_OWNERS to "g".strVal))
+        storage.atomic { storage.setNodeProperties(node.storageId, mapOf(AbcMultipleGraph.PROP_OWNERS to "g".strVal)) }
 
         assertFalse(AbcMultipleGraph.PROP_OWNERS in node)
     }
 
     @Test
     fun `asMap filters PROP_OWNERS`() {
-        storage.setNodeProperties(node.storageId, mapOf(AbcMultipleGraph.PROP_OWNERS to "g".strVal))
+        storage.atomic { storage.setNodeProperties(node.storageId, mapOf(AbcMultipleGraph.PROP_OWNERS to "g".strVal)) }
 
         assertFalse(node.asMap().containsKey(AbcMultipleGraph.PROP_OWNERS))
     }
@@ -104,7 +105,7 @@ internal class AbcNodeFilteringTest {
     @Test
     fun `update rejects PROP_OWNERS`() {
         assertFailsWith<IllegalArgumentException> {
-            node.update(mapOf(AbcMultipleGraph.PROP_OWNERS to "bad".strVal))
+            storage.atomic { node.update(mapOf(AbcMultipleGraph.PROP_OWNERS to "bad".strVal)) }
         }
     }
 

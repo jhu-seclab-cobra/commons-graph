@@ -28,6 +28,8 @@ The adapter holds the storage's reentrant exclusive guard throughout the action 
 
 ### Write scope
 
+`GraphWriter.write` and `clearActiveLayer` require [GraphWrite](design-graph.md#graphwrite). The callback’s `StorageWriteScope` additionally checks its own lifetime for each call. Row updates and deletion require both checks. Creation, metadata, whole-store clear and close require no graph context.
+
 `GraphWriter.write(action: (StorageWriteScope) -> R): R` holds the same exclusive guard across all calls of the action. Other threads cannot observe or interleave a partial compound operation. The write scope expires on exit and is confined to the entering thread. It provides entity creation/deletion, property/meta updates and family binding; it exposes no read capability. A read needed for a read-modify-write operation uses a nested reader action before the update.
 
 Each property map and mutable `IValue` descendant is captured with `deepCopy` before the corresponding storage mutation. Null in an update deletes a name; `NullVal` is stored content; a missing name remains absent. Capture failure changes no property of that call. The callback is not a transaction: an exception in a later call does not roll back earlier successful calls. Endpoint, frozen-node and family-binding errors retain the existing storage contract.
@@ -56,15 +58,16 @@ The storage owner captures admission values and returns independent property val
 ## Caller Examples
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 val access = StorageAccess(LayeredStorageImpl())
 access.use {
-    val source = it.writer.write { write -> write.addNode() }
-    val target = it.writer.write { write -> write.addNode() }
-    it.writer.write { write -> write.addEdge(source, target, "calls") }
+    val source = it.atomic { it.writer.write { write -> write.addNode() } }
+    val target = it.atomic { it.writer.write { write -> write.addNode() } }
+    it.atomic { it.writer.write { write -> write.addEdge(source, target, "calls") } }
     val ids = it.reader.read { read -> read.getOutgoingEdges(source).asSequence().toList() }
     check(ids.size == 1)
     it.writer.freeze()
-    it.writer.clearActiveLayer()
+    it.atomic { it.writer.clearActiveLayer() }
 }
 ```
 

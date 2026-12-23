@@ -48,13 +48,14 @@ Storage and importer exceptions propagate without interception by logging code.
 ## Caller Examples
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 
 val storage = LayeredStorageImpl()
 val node = storage.addNode()
 storage.freeze()
-storage.setNodeProperties(node, emptyMap())
-storage.clearActiveLayer()
+storage.atomic { storage.setNodeProperties(node, emptyMap()) }
+storage.atomic { storage.clearActiveLayer() }
 check(storage.nodeIDs == setOf(node))
 storage.clear()
 ```

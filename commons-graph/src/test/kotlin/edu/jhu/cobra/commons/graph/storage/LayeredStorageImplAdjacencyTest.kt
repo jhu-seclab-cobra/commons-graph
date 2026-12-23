@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
@@ -173,7 +174,7 @@ internal class LayeredStorageImplAdjacencyTest {
         val node = storage.addNode(mapOf("frozen_key" to "frozen_val".strVal))
         storage.freeze()
         // Promote node to active layer by writing a different property
-        storage.setNodeProperties(node, mapOf("active_key" to "active_val".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("active_key" to "active_val".strVal)) }
         // Promotion copied "frozen_key" into the active row; reads never leave the active copy
         assertEquals("frozen_val", (storage.getNodeProperty(node, "frozen_key") as StrVal).core)
         assertEquals("active_val", (storage.getNodeProperty(node, "active_key") as StrVal).core)
@@ -187,7 +188,7 @@ internal class LayeredStorageImplAdjacencyTest {
         val edge = storage.addEdge(n1, n2, "rel", mapOf("frozen_key" to "frozen_val".strVal))
         storage.freeze()
         // Promote edge to active layer by writing a different property
-        storage.setEdgeProperties(edge, mapOf("active_key" to "active_val".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("active_key" to "active_val".strVal)) }
         // Promotion copied "frozen_key" into the active row; reads never leave the active copy
         assertEquals("frozen_val", (storage.getEdgeProperty(edge, "frozen_key") as StrVal).core)
         assertEquals("active_val", (storage.getEdgeProperty(edge, "active_key") as StrVal).core)

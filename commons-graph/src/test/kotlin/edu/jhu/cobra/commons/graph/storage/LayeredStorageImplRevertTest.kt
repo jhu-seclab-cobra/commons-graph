@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.strVal
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -39,7 +40,7 @@ internal class LayeredStorageImplRevertTest {
 
     @Test
     fun `deleteEdge on frozen edge hides it from containment and enumeration`() {
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         assertFalse(storage.containsEdge(edge))
         assertFalse(edge in storage.edgeIDs)
@@ -47,47 +48,49 @@ internal class LayeredStorageImplRevertTest {
 
     @Test
     fun `deleteEdge on frozen edge hides it from both endpoints' adjacency`() {
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         assertEquals(emptySet(), storage.getOutgoingEdges(src) + storage.getIncomingEdges(dst))
     }
 
     @Test
     fun `deleteEdge on promoted edge hides it`() {
-        storage.setEdgeProperties(edge, mapOf("k" to "active".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("k" to "active".strVal)) }
 
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         assertEquals(emptySet(), storage.edgeIDs + storage.getOutgoingEdges(src))
     }
 
     @Test
     fun `getEdgeStructure on deleted frozen edge throws EntityNotExistException`() {
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         assertFailsWith<EntityNotExistException> { storage.getEdgeStructure(edge) }
     }
 
     @Test
     fun `setEdgeProperties on deleted frozen edge throws EntityNotExistException`() {
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
-        assertFailsWith<EntityNotExistException> { storage.setEdgeProperties(edge, mapOf("k" to "v".strVal)) }
+        assertFailsWith<EntityNotExistException> {
+            storage.atomic { storage.setEdgeProperties(edge, mapOf("k" to "v".strVal)) }
+        }
     }
 
     @Test
     fun `deleteEdge twice on frozen edge throws EntityNotExistException`() {
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
-        assertFailsWith<EntityNotExistException> { storage.deleteEdge(edge) }
+        assertFailsWith<EntityNotExistException> { storage.atomic { storage.deleteEdge(edge) } }
     }
 
     @Test
     fun `clearActiveLayer restores deleted frozen edge`() {
-        storage.setEdgeProperties(edge, mapOf("k" to "active".strVal))
-        storage.deleteEdge(edge)
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("k" to "active".strVal)) }
+        storage.atomic { storage.deleteEdge(edge) }
 
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(setOf(edge), storage.getOutgoingEdges(src))
         assertEquals("frozen".strVal, storage.getEdgeProperty(edge, "k"))
@@ -95,10 +98,10 @@ internal class LayeredStorageImplRevertTest {
 
     @Test
     fun `freeze removes deleted frozen edge permanently`() {
-        storage.deleteEdge(edge)
+        storage.atomic { storage.deleteEdge(edge) }
 
         storage.freeze()
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
 
         assertEquals(emptySet(), storage.edgeIDs + storage.getOutgoingEdges(src))
     }

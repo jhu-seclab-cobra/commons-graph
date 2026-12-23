@@ -5,16 +5,19 @@
 ## Quick Start
 
 ```kotlin
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.graph.IEntity
 import edu.jhu.cobra.commons.value.StrVal
 
-fun setColor(entity: IEntity): StrVal? {
+context(scope: GraphWrite<*>) fun setColor(entity: IEntity): StrVal? {
     entity["color"] = StrVal("red")
     return entity["color"] as? StrVal
 }
 ```
 
 ## API
+
+- Declare `context(scope: GraphWrite<*>)` for `set`, indexed assignment and `update`, or call them inside `graph.storage.atomic { … }`. Read delegated fields as `val`.
 
 ### `IEntity` (sealed interface)
 
@@ -29,9 +32,9 @@ fun setColor(entity: IEntity): StrVal? {
 ### `AbcEntity` (sealed class, implements `IEntity`)
 
 - **`inline fun <reified T : IValue> getTypeProp(name: String): T?`** -- Type-safe property retrieval. Returns `null` on type mismatch.
-- **`protected inline fun <reified T : IValue> EntityProperty(optName: String? = null, default: T): ReadWriteProperty<IEntity, T>`** -- Delegate for non-nullable typed property with default.
-- **`protected inline fun <reified T : IValue?> EntityProperty(optName: String? = null): ReadWriteProperty<IEntity, T?>`** -- Delegate for nullable typed property.
-- **`protected inline fun <reified T : IEntity.Type> EntityType(optName: String? = null, default: T): ReadWriteProperty<IEntity, T>`** -- Delegate for enum-based `IEntity.Type` property.
+- **`protected inline fun <reified T : IValue> EntityProperty(optName: String? = null, default: T): ReadOnlyProperty<IEntity, T>`** -- Delegate for non-nullable typed property with default.
+- **`protected inline fun <reified T : IValue?> EntityProperty(optName: String? = null): ReadOnlyProperty<IEntity, T?>`** -- Delegate for nullable typed property.
+- **`protected inline fun <reified T : IEntity.Type> EntityType(optName: String? = null, default: T): ReadOnlyProperty<IEntity, T>`** -- Delegate for enum-based `IEntity.Type` property.
 
 ### `AbcNode` (abstract class, extends `AbcEntity`)
 
@@ -46,7 +49,7 @@ fun setColor(entity: IEntity): StrVal? {
 - **`val dstNid: NodeID`** -- Destination node ID.
 - **`val eTag: String`** -- Edge tag.
 - **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
-- **`var storedLabels: Set<Label>`** — Read the assigned labels. The setter is internal.
+- **`val storedLabels: Set<Label>`** — Read the assigned labels.
 - **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Use `graph.setLabels(edge, edge.storedLabels + label)` to update stored labels.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
 - **`val type: IEntity.Type`** — An Edge subclass can narrow the inherited property to `AbcEdge.Type`.
@@ -64,4 +67,4 @@ fun setColor(entity: IEntity): StrVal? {
 - `EntityType` delegate persists the enum name as a `StrVal` property. Renaming enum entries breaks deserialization.
 - `EntityProperty` nullable delegate propagates `null` to `IEntity.set(name, null)`, which removes the property.
 - Property reads and writes go directly to storage. No local caching in the entity object.
-- Each `entity["key"]` read and write is atomic on a thread-safe storage. A read-modify-write is not: wrap `entity["n"] = next(entity["n"])` in `graph.storage.criticalSection { }`.
+- Each `entity["key"]` read and write is atomic on a thread-safe storage. A read-modify-write is not: wrap `entity["n"] = next(entity["n"])` in `graph.storage.atomic { }`.

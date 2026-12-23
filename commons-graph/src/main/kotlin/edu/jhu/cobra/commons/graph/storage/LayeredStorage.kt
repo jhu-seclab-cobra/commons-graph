@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 
 /** Combined compatibility access to a layered storage; capability clients use [StorageAccess]. */
@@ -11,6 +12,7 @@ public interface LayeredStorage : IRevertibleStorage, LayerReads, ExactAdjacency
     public fun freeze()
 
     /** Drops active edits and notifies revert listeners under the storage guard. */
+    context(scope: GraphWrite<*>)
     public fun clearActiveLayer()
 
     /** Captures the selected layer's property row, or null when that layer holds no row. */

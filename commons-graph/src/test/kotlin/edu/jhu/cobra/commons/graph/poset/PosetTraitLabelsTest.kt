@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.poset
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,18 +32,18 @@ internal class PosetTraitLabelsTest {
 
     @Test
     fun `setLabels replaces the label set`() {
-        val edge = graph.addEdge("a", "b", "rel", c)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.setLabels(edge, setOf(p, q))
+        graph.storage.atomic { graph.setLabels(edge, setOf(p, q)) }
 
         assertEquals(setOf(p, q), edge.labels)
     }
 
     @Test
     fun `setLabels with an empty set clears the labels and keeps the edge`() {
-        val edge = graph.addEdge("a", "b", "rel", c)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.setLabels(edge, emptySet())
+        graph.storage.atomic { graph.setLabels(edge, emptySet()) }
 
         assertTrue(edge.labels.isEmpty())
         assertEquals(edge.storageId, graph.getEdge("a", "b", "rel")?.storageId)
@@ -50,9 +51,9 @@ internal class PosetTraitLabelsTest {
 
     @Test
     fun `getLabeledEdges finds the edge under each new label`() {
-        val edge = graph.addEdge("a", "b", "rel", c)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
 
-        graph.setLabels(edge, setOf(p, q))
+        graph.storage.atomic { graph.setLabels(edge, setOf(p, q)) }
 
         assertEquals(setOf(edge), graph.getLabeledEdges(p).toSet())
         assertEquals(setOf(edge), graph.getLabeledEdges(q).toSet())
@@ -60,20 +61,20 @@ internal class PosetTraitLabelsTest {
 
     @Test
     fun `getLabeledEdges excludes the edge under a replaced label`() {
-        val edge = graph.addEdge("a", "b", "rel", c)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
         assertEquals(setOf(edge), graph.getLabeledEdges(c).toSet())
 
-        graph.setLabels(edge, setOf(p))
+        graph.storage.atomic { graph.setLabels(edge, setOf(p)) }
 
         assertTrue(graph.getLabeledEdges(c).toList().isEmpty())
     }
 
     @Test
     fun `setLabels leaves other carriers of the replaced label indexed`() {
-        val edge = graph.addEdge("a", "b", "rel", c)
-        val other = graph.addEdge("b", "a", "rel", c)
+        val edge = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        val other = graph.storage.atomic { graph.addEdge("b", "a", "rel", c) }
 
-        graph.setLabels(edge, setOf(q))
+        graph.storage.atomic { graph.setLabels(edge, setOf(q)) }
 
         assertEquals(setOf(edge), graph.getLabeledEdges(q).toSet())
         assertEquals(setOf(other), graph.getLabeledEdges(c).toSet())
@@ -81,10 +82,10 @@ internal class PosetTraitLabelsTest {
 
     @Test
     fun `setLabels leaves the labels of another edge untouched`() {
-        val ab = graph.addEdge("a", "b", "rel", c)
-        val ba = graph.addEdge("b", "a", "rel", c)
+        val ab = graph.storage.atomic { graph.addEdge("a", "b", "rel", c) }
+        val ba = graph.storage.atomic { graph.addEdge("b", "a", "rel", c) }
 
-        graph.setLabels(ab, setOf(p))
+        graph.storage.atomic { graph.setLabels(ab, setOf(p)) }
 
         assertEquals(setOf(c), ba.labels)
         assertEquals(setOf(p), ab.labels)

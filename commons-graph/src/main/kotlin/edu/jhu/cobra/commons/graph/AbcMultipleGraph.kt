@@ -8,7 +8,6 @@ import edu.jhu.cobra.commons.graph.storage.criticalSection
 import edu.jhu.cobra.commons.graph.storage.textPropertyKey
 import edu.jhu.cobra.commons.value.strVal
 import java.util.Collections
-import kotlin.reflect.KMutableProperty1
 
 /**
  * Abstract directed multi-graph allowing multiple edges between the same pair of
@@ -119,13 +118,16 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
             cache.node(cache.register(stored.core, storageId))
         }
 
-    override fun claimNode(from: NodeIdentity): N =
-        storage.criticalSection {
+    context(scope: GraphWrite<*>)
+    override fun claimNode(from: NodeIdentity): N {
+        scope.checkWrite()
+        return storage.criticalSection {
             val id = canonicalId(from.id)
             cache.entryOfCanonical(id)?.let { return@criticalSection cache.node(it) }
             owners.mark(from.storageId)
             cache.node(cache.register(id, from.storageId))
         }
+    }
 
     /**
      * Claims [from] and sets [typeProperty] to [type] on first registration.
@@ -135,22 +137,26 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
      * @throws EntityNotExistException if the source row is missing on first registration.
      * @throws GraphStructureException if the registered Node carries a different type.
      */
-    public fun <T : Any> claimTyped(
+    context(scope: GraphWrite<*>)
+    public fun <T : IEntity.Type> claimTyped(
         from: NodeIdentity,
         type: T,
-        typeProperty: KMutableProperty1<N, T>,
-    ): N = storage.criticalSection {
-        val entry = cache.entryOf(from.id)
-        if (entry == null) {
-            claimNode(from).also { typeProperty.set(it, type) }
-        } else {
-            val node = cache.node(entry)
-            val claimed = typeProperty.get(node)
-            if (claimed != type) {
-                val message = "$graphId node ${node.id} has type $claimed, expected $type"
-                throw GraphStructureException(graphId, node.id, message)
+        typeProperty: TypeProperty<N, T>,
+    ): N {
+        scope.checkWrite()
+        return storage.criticalSection {
+            val entry = cache.entryOf(from.id)
+            if (entry == null) {
+                claimNode(from).also { typeProperty.set(it, type) }
+            } else {
+                val node = cache.node(entry)
+                val claimed = typeProperty.get(node)
+                if (claimed != type) {
+                    val message = "$graphId node ${node.id} has type $claimed, expected $type"
+                    throw GraphStructureException(graphId, node.id, message)
+                }
+                node
             }
-            node
         }
     }
 
@@ -178,7 +184,9 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
 
     override fun resolveNodeId(storageId: Int): NodeID? = storage.criticalSection { cache.resolveNodeId(storageId) }
 
-    override fun delNode(whoseID: NodeID): Unit =
+    context(scope: GraphWrite<*>)
+    override fun delNode(whoseID: NodeID): Unit {
+        scope.checkWrite()
         storage.criticalSection {
             val entry = cache.entryOf(whoseID) ?: return@criticalSection
             val allEdges =
@@ -190,6 +198,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
             cache.removeNode(entry)
             storage.deleteNode(entry.storageId)
         }
+    }
 
     override fun getAllNodes(doSatisfy: (N) -> Boolean): Sequence<N> =
         storage.criticalSection {
@@ -239,11 +248,13 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
             findEdge(src, dst, tag) != null
         }
 
+    context(scope: GraphWrite<*>)
     override fun delEdge(
         src: NodeID,
         dst: NodeID,
         tag: String,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         storage.criticalSection {
             if (!cache.containsNode(src)) return@criticalSection
             if (!cache.containsNode(dst)) return@criticalSection
@@ -251,6 +262,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
             cache.evictEdge(storageId)
             storage.deleteEdge(storageId)
         }
+    }
 
     override fun getAllEdges(doSatisfy: (E) -> Boolean): Sequence<E> =
         storage.criticalSection {

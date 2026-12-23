@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
@@ -114,7 +115,7 @@ internal class LayeredStorageImplTest {
         storage.freeze()
         // Promote node to active layer by setting an unrelated property, then freeze again.
         // The node now exists in both layers, but the "original" property has no active overlay.
-        storage.setNodeProperties(node, mapOf("extra" to "active_val".strVal))
+        storage.atomic { storage.setNodeProperties(node, mapOf("extra" to "active_val".strVal)) }
         storage.freeze()
         assertEquals("frozen_val", (storage.getNodeProperty(node, "original") as StrVal).core)
         assertEquals("active_val", (storage.getNodeProperty(node, "extra") as StrVal).core)
@@ -184,7 +185,7 @@ internal class LayeredStorageImplTest {
         val edge = storage.addEdge(n1, n2, "rel", mapOf("k" to "frozen_val".strVal))
         storage.freeze()
         // Promote edge to active without adding properties (just structural promotion)
-        storage.setEdgeProperties(edge, emptyMap())
+        storage.atomic { storage.setEdgeProperties(edge, emptyMap()) }
         storage.freeze()
         assertEquals("frozen_val", (storage.getEdgeProperty(edge, "k") as StrVal).core)
     }
@@ -213,7 +214,7 @@ internal class LayeredStorageImplTest {
         val edge = storage.addEdge(n1, n2, "rel", mapOf("base" to "frozen_v".strVal))
         storage.freeze()
         // Promote edge to active and add overlay property
-        storage.setEdgeProperties(edge, mapOf("overlay" to "active_v".strVal))
+        storage.atomic { storage.setEdgeProperties(edge, mapOf("overlay" to "active_v".strVal)) }
         storage.freeze()
         assertEquals("frozen_v", (storage.getEdgeProperty(edge, "base") as StrVal).core)
         assertEquals("active_v", (storage.getEdgeProperty(edge, "overlay") as StrVal).core)
@@ -233,7 +234,7 @@ internal class LayeredStorageImplTest {
         // Add active-only data
         val n3 = storage.addNode()
         storage.setMeta("active_m", "amv".strVal)
-        storage.clearActiveLayer()
+        storage.atomic { storage.clearActiveLayer() }
         // Frozen data still accessible
         assertTrue(storage.containsNode(n1))
         assertTrue(storage.containsNode(n2))

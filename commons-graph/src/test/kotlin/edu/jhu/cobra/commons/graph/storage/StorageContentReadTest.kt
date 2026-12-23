@@ -7,6 +7,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.IntVal
 import java.util.concurrent.CountDownLatch
@@ -46,14 +47,14 @@ internal class StorageContentReadTest {
             }
             access.freeze()
             assertNull(access.getEdgeContents(edge, StorageLayer.ACTIVE))
-            access.setNodeProperties(node, mapOf("n" to IntVal(3)))
-            access.setEdgeProperties(edge, mapOf("n" to IntVal(4)))
+            access.atomic { access.setNodeProperties(node, mapOf("n" to IntVal(3))) }
+            access.atomic { access.setEdgeProperties(edge, mapOf("n" to IntVal(4))) }
             assertEquals(IntVal(1), nodeRow["n"]?.snapshot())
             assertEquals(IntVal(2), edgeRow["n"]?.snapshot())
             assertEquals(IntVal(3), access.getNodeContent(node, "n")?.snapshot())
             assertEquals(IntVal(4), access.getEdgeContent(edge, "n", StorageLayer.ACTIVE)?.snapshot())
             assertEquals(IntVal(2), access.getEdgeContent(edge, "n", StorageLayer.FROZEN)?.snapshot())
-            access.clearActiveLayer()
+            access.atomic { access.clearActiveLayer() }
             assertEquals(IntVal(2), access.getEdgeContent(edge, "n", StorageLayer.VISIBLE)?.snapshot())
             access.clear()
             assertNull(access.getEdgeContents(edge, StorageLayer.VISIBLE))
@@ -85,13 +86,15 @@ internal class StorageContentReadTest {
                     started.countDown()
                     access.getNodeContent(node, "n")?.snapshot()
                 }
-            access.writer.write { write ->
-                write.setNodeProperties(node, mapOf("n" to IntVal(1)))
-                assertEquals(IntVal(1), access.getNodeContent(node, "n")?.snapshot())
-                Thread.ofPlatform().daemon().start(reader)
-                assertTrue(started.await(5, TimeUnit.SECONDS))
-                assertFalse(reader.isDone)
-                write.setNodeProperties(node, mapOf("n" to IntVal(2)))
+            access.atomic {
+                access.writer.write { write ->
+                    write.setNodeProperties(node, mapOf("n" to IntVal(1)))
+                    assertEquals(IntVal(1), access.getNodeContent(node, "n")?.snapshot())
+                    Thread.ofPlatform().daemon().start(reader)
+                    assertTrue(started.await(5, TimeUnit.SECONDS))
+                    assertFalse(reader.isDone)
+                    write.setNodeProperties(node, mapOf("n" to IntVal(2)))
+                }
             }
             assertEquals(IntVal(2), reader.get(5, TimeUnit.SECONDS))
         }

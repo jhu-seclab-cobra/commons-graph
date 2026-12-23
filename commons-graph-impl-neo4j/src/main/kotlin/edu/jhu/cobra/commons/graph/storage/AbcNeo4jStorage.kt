@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
+import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.nio.file.Path
@@ -174,29 +175,37 @@ public abstract class AbcNeo4jStorage protected constructor(
             edge.propertyEntries()
         }
 
+    context(scope: GraphWrite<*>)
     override fun setNodeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         writeTx {
             val node = findNodeBySid(id) ?: throw EntityNotExistException(id)
             for ((name, value) in properties) {
                 if (value != null) node[name] = value else node.removeProperty(name)
             }
         }
+    }
 
+    context(scope: GraphWrite<*>)
     override fun setEdgeProperties(
         id: Int,
         properties: Map<String, IValue?>,
-    ): Unit =
+    ): Unit {
+        scope.checkWrite()
         writeTx {
             val edge = findEdgeBySid(id) ?: throw EntityNotExistException(id)
             for ((name, value) in properties) {
                 if (value != null) edge[name] = value else edge.removeProperty(name)
             }
         }
+    }
 
-    override fun deleteNode(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteNode(id: Int): Unit {
+        scope.checkWrite()
         writeTx {
             val node = findNodeBySid(id) ?: throw EntityNotExistException(id)
             for (edge in node.relationships) {
@@ -204,12 +213,16 @@ public abstract class AbcNeo4jStorage protected constructor(
             }
             node.delete()
         }
+    }
 
-    override fun deleteEdge(id: Int): Unit =
+    context(scope: GraphWrite<*>)
+    override fun deleteEdge(id: Int): Unit {
+        scope.checkWrite()
         writeTx {
             val edge = findEdgeBySid(id) ?: throw EntityNotExistException(id)
             edge.delete()
         }
+    }
 
     override fun getEdgeStructure(id: Int): IStorage.EdgeStructure =
         readTx {

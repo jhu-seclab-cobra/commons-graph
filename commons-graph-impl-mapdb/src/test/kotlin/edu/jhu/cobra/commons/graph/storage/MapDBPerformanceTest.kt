@@ -21,6 +21,7 @@
 
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.strVal
 import java.lang.management.ManagementFactory
@@ -182,7 +183,7 @@ internal class MapDBPerformanceTest {
             val readOps = benchmarkOpsPerSec(count) { i -> s.getNodeProperties(nodeIds[i % nodeCount]) }
             val writeOps =
                 benchmarkOpsPerSec(count) { i ->
-                    s.setNodeProperties(nodeIds[i % nodeCount], mapOf("v" to i.intVal))
+                    s.atomic { s.setNodeProperties(nodeIds[i % nodeCount], mapOf("v" to i.intVal)) }
                 }
             println(String.format("%-28s %14s %14s", cfg.label, fmt(readOps), fmt(writeOps)))
         }
