@@ -303,21 +303,27 @@ public class PosetDftImpl(
     private fun walkAncestors(startId: Int): List<Label> {
         val visited = hashSetOf(startId)
         val queue = ArrayDeque<Int>()
-        for (parentInt in parentsOf(startId).nodeIds) {
-            if (visited.add(parentInt)) queue.add(parentInt)
-        }
+        enqueueParents(startId, visited, queue)
         val result = mutableListOf<Label>()
         while (queue.isNotEmpty()) {
             val currentId = queue.removeFirst()
             val labelCore = intToLabel[currentId]
             if (labelCore != null) {
                 result.add(Label(labelCore))
-                for (parentInt in parentsOf(currentId).nodeIds) {
-                    if (visited.add(parentInt)) queue.add(parentInt)
-                }
+                enqueueParents(currentId, visited, queue)
             }
         }
         return result
+    }
+
+    private fun enqueueParents(
+        labelId: Int,
+        visited: MutableSet<Int>,
+        queue: ArrayDeque<Int>,
+    ) {
+        for (parentInt in parentsOf(labelId).nodeIds) {
+            if (visited.add(parentInt)) queue.add(parentInt)
+        }
     }
 
     override fun compare(
