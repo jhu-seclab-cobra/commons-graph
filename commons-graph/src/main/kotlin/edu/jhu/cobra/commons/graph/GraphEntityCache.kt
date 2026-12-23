@@ -30,7 +30,8 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     )
 
     // A cached edge wrapper with the storage IDs of its endpoints. A storage never changes the endpoints of an edge
-    // ID and never gives the ID to another edge.
+    // ID and gives the ID to no other edge until a clear. The clear of an [IRevertibleStorage] sends a notice that
+    // evicts the wrapper of every edge it removes; the clear of another storage sends no notice.
     // Size: the two IDs add 8 bytes to the reference of each entry of the edge cache; the cache gains no entry.
     // Release: with the entry, in [evictEdge] (the graph deletes the edge), [onRevert] (a revert removes the edge)
     // and [clear]. An entry whose wrapper the collector cleared keeps its reference and IDs until one of the three.

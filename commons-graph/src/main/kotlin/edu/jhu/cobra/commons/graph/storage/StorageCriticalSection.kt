@@ -53,7 +53,8 @@ private const val RELEASE_FRAMES = 16
  * overflow it raises leaves no hold behind.
  *
  * A thread that already holds the lock takes no hold in the section, so the section has no release of its own to
- * reserve stack for: the holder that took the lock reserved it at its own frame and releases down to its entry holds.
+ * reserve stack for. A holder that is itself a section reserved stack at its own frame and releases down to its entry
+ * holds; a holder that takes the lock with a plain `withLock` reserves none.
  * Such an entry runs only the checks the lock applies after an acquisition ([HoldCountingLock.checkHeldEntry]).
  */
 @PublishedApi

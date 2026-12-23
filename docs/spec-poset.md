@@ -93,9 +93,12 @@ the number of labels.
 
 ### Precondition
 
-Label nodes and their parent edges are written only by `setParents` of this poset
-and by a storage revert. A freeze keeps the order of the edges of a node
-([Storage access](design-storage-access.md#istorage)).
+One storage has one poset: label nodes and their parent edges are written only by
+`setParents` of this poset and by a storage revert. A freeze keeps the order of
+the edges of a node when the frozen layer is the default `NativeStorageImpl`; a
+custom frozen-layer factory may reorder them
+([Storage access](design-storage-access.md#istorage)). Between a storage revert
+and this poset's own notification, a read may give the state before the revert.
 
 ### Steps
 
@@ -116,8 +119,9 @@ the node IDs of its parents in storage order.
 
 ### Invariants
 
-- A memoized entry equals what a read of storage gives for the parent edges of
-  the same label, in content and in order.
+- Except between a storage revert and this poset's own notification, a memoized
+  entry equals what a read of storage gives for the parent edges of the same
+  label, in content and in order.
 - The memo is keyed by label node and lives under the same critical section as
   the label registry.
 - The memo holds at most one entry per label node of the storage.

@@ -72,7 +72,7 @@ All run inside `storage.criticalSection` of the caller.
 
 ## Complexity
 
-- `decode`: one property read per stored label; `decodeRow` reads each of them from the row snapshot. `entries` and the default reads of `writeEntries` make the reads of one call through one reader of the edge: a storage with an interpretation view resolves the restored image, the property family and the tag of the edge once per call, and each label then costs one read of its own property.
+- `decode`: one property read per stored label; `decodeRow` reads each of them from the row snapshot. `entries` and the default reads of `writeEntries` make the reads of one call through one reader of the edge: a storage with an interpretation view resolves the restored image, the property family and the tag of the edge once per call, and each label then costs one read of its own property, preceded by one `hasActiveEdgeProperty` read of the family anchor when the property has one.
 - `changes` reads each distinct Label property in the union at most once, skipping the old value for a fresh stored Label.
 - `write` leaves the Label update to the caller. `writeActive` calls `setLabels` once. `remove` skips invisible Labels and otherwise deletes or updates the Edge. Only nonempty property changes require a batch. See [counted label history](spec-label-history.md) for traversal costs.
 - `labels` decodes only eligible Edges. `asMap` decodes the row and computes visibility only for an existing `labels` field.

@@ -27,9 +27,11 @@ internal const val LABEL_PROP = "label"
  * [getParents] and [getAncestors] read the parent edges of a label from storage once and answer
  * later calls from a memo of parent edges keyed by the label's node, one entry per label and no
  * ancestor list, until [setParents] changes the parents of the label or the storage reverts.
- * [getAncestors] walks the memoized parent edges on every call. The label nodes and their
- * parent edges are written only through this instance, and a freeze of the storage keeps the
- * order of a node's edges. All caching state is private.
+ * [getAncestors] walks the memoized parent edges on every call. One storage has one poset: the label
+ * nodes and their parent edges are written only through this instance. Between a storage revert and
+ * this poset's own notification, a read may give the state before the revert. A freeze keeps the
+ * order of a node's edges when the frozen layer is the default `NativeStorageImpl`; a custom
+ * frozen-layer factory may reorder them. All caching state is private.
  * Consumers interact only through the [IPoset] interface.
  *
  * Every public operation runs inside [criticalSection] on [storage] — the same
