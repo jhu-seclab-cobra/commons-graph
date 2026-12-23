@@ -85,11 +85,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
     protected open fun onRestoredEdges(ids: Set<Int>) {}
 
     /** The visible edge under [storageId] with both endpoints registered, or null. */
-    protected fun edgeByStorageId(storageId: Int): E? {
-        val (src, dst) = storage.getEdgeStructure(storageId)
-        if (!cache.containsStorageId(src) || !cache.containsStorageId(dst)) return null
-        return cache.edge(storageId).takeIf(::isEdgeVisible)
-    }
+    protected fun edgeByStorageId(storageId: Int): E? = cache.registeredEdge(storageId)?.takeIf(::isEdgeVisible)
 
     // Registry first, so edges whose endpoints this graph newly owns resolve; then the derived state.
     private fun repairAfterRevert(notice: RevertNotice) {

@@ -29,9 +29,17 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
         var ref: SoftReference<N>?,
     )
 
+    // A cached edge wrapper with the storage IDs of its endpoints. A storage never changes the endpoints of an edge
+    // ID and never gives the ID to another edge, and the entry leaves when the edge is deleted or reverted.
+    private class EdgeRef<E>(
+        edge: E,
+        val src: Int,
+        val dst: Int,
+    ) : SoftReference<E>(edge)
+
     private var nodeEntries: MutableMap<NodeID, NodeEntry<N>> = HashMap()
     private val nodeByStorageId = HashMap<Int, NodeEntry<N>>()
-    private val edgeCache = HashMap<Int, SoftReference<E>>()
+    private val edgeCache = HashMap<Int, EdgeRef<E>>()
 
     val nodeIds: Set<NodeID> get() = nodeEntries.keys
 
@@ -79,12 +87,35 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
 
     fun edge(storageId: Int): E {
         edgeCache[storageId]?.get()?.let { return it }
+        return bindEdge(storageId, storage.getEdgeStructure(storageId))
+    }
+
+    /**
+     * The wrapper of the edge [storageId] of storage when both its endpoints are registered, or null.
+     *
+     * A cached wrapper answers from the endpoint IDs kept with it and reads no storage; otherwise one structure
+     * read gives the endpoints and binds the wrapper.
+     */
+    fun registeredEdge(storageId: Int): E? {
+        val cached = edgeCache[storageId]
+        val edge = cached?.get()
+        if (cached != null && edge != null) {
+            return edge.takeIf { cached.src in nodeByStorageId && cached.dst in nodeByStorageId }
+        }
         val structure = storage.getEdgeStructure(storageId)
+        if (structure.src !in nodeByStorageId || structure.dst !in nodeByStorageId) return null
+        return bindEdge(storageId, structure)
+    }
+
+    private fun bindEdge(
+        storageId: Int,
+        structure: IStorage.EdgeStructure,
+    ): E {
         val srcEntry = nodeByStorageId.getValue(structure.src)
         val dstEntry = nodeByStorageId.getValue(structure.dst)
         val edge = newEdge()
         edge.bind(storage, storageId, srcEntry.nodeId, dstEntry.nodeId, structure.tag)
-        edgeCache[storageId] = SoftReference(edge)
+        edgeCache[storageId] = EdgeRef(edge, structure.src, structure.dst)
         return edge
     }
 

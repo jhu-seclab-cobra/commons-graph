@@ -5,6 +5,7 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestEdge
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
+import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.graph.storage.RevertNotice
 import edu.jhu.cobra.commons.graph.storage.StorageEntityIds
@@ -28,6 +29,8 @@ import kotlin.test.assertTrue
  * - `node by storage ID resolves through the index` -- storage ID lookup
  * - `node by unknown storage ID throws NoSuchElementException` -- unknown storage ID
  * - `edge binds endpoints and tag from the storage structure and caches the wrapper` -- edge binding
+ * - `registeredEdge reads the structure once and answers the cached wrapper without a read` -- structure read count
+ * - `registeredEdge is null while an endpoint is unregistered, with and without a cached wrapper` -- registry check
  * - `evictEdge drops the cached wrapper so the next call rebinds` -- edge eviction
  * - `removeNode drops both index entries` -- node removal
  * - `clear empties indexes and edge cache` -- reset
@@ -114,6 +117,47 @@ internal class GraphEntityCacheTest {
         assertEquals(EDGE_TAG_1, edge.eTag)
         assertEquals(eid, edge.storageId)
         assertSame(edge, cache.edge(eid))
+    }
+
+    @Test
+    fun `registeredEdge reads the structure once and answers the cached wrapper without a read`() {
+        var structureReads = 0
+        val counted =
+            object : IStorage by storage {
+                override fun getEdgeStructure(id: Int) = storage.getEdgeStructure(id).also { structureReads++ }
+            }
+        val counting = GraphEntityCache(counted, { TestNode() }, { TestEdge() }) { it in ownedRows }
+        val src = storage.addNode()
+        val dst = storage.addNode()
+        counting.register(NODE_ID_1, src)
+        counting.register(NODE_ID_2, dst)
+        val eid = storage.addEdge(src, dst, EDGE_TAG_1)
+
+        val edge = checkNotNull(counting.registeredEdge(eid))
+
+        assertEquals(1, structureReads)
+        assertEquals(NODE_ID_1, edge.srcNid)
+        assertEquals(NODE_ID_2, edge.dstNid)
+        assertSame(edge, counting.registeredEdge(eid))
+        assertSame(edge, counting.edge(eid))
+        assertEquals(1, structureReads)
+    }
+
+    @Test
+    fun `registeredEdge is null while an endpoint is unregistered, with and without a cached wrapper`() {
+        val src = storage.addNode()
+        val dst = storage.addNode()
+        cache.register(NODE_ID_1, src)
+        val eid = storage.addEdge(src, dst, EDGE_TAG_1)
+        assertNull(cache.registeredEdge(eid))
+
+        val target = cache.register(NODE_ID_2, dst)
+        val edge = checkNotNull(cache.registeredEdge(eid))
+        cache.removeNode(target)
+
+        assertNull(cache.registeredEdge(eid))
+        cache.register(NODE_ID_2, dst)
+        assertSame(edge, cache.registeredEdge(eid))
     }
 
     @Test
