@@ -411,8 +411,9 @@ public class InterpretationStorage(
     override fun bindPropertyFamilies(families: EdgePropertyFamilies): Unit = base.bindPropertyFamilies(families)
 
     override fun hasActiveEdgeProperty(id: Int, name: String): Boolean {
-        val presence = stack.points.segment(true, id, null)
-        val selected = stack.points.segment(true, id, name)
+        val entity = stack.points.entity(edge = true, id = id)
+        val presence = entity?.newestPresence()
+        val selected = entity?.newest(name)
         return when {
             presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) ->
                 presence.edges.added[id]?.containsKey(name) == true
@@ -440,8 +441,9 @@ public class InterpretationStorage(
                 }
 
                 StorageLayer.ACTIVE -> {
-                    val presence = stack.points.segment(true, id, null)
-                    val selected = stack.points.segment(true, id, name)
+                    val entity = stack.points.entity(edge = true, id = id)
+                    val presence = entity?.newestPresence()
+                    val selected = entity?.newest(name)
                     when {
                         presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) -> {
                             presence.edges.added[id]?.get(name)

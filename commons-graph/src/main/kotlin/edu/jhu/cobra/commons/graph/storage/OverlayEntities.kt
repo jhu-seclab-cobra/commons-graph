@@ -97,8 +97,9 @@ internal class OverlayEntities(
         id: Int,
         name: String,
     ): PropertyValue? {
-        val presence = stack.points.segment(edge, id, null)
-        val selected = stack.points.segment(edge, id, name)
+        val entity = stack.points.entity(edge, id)
+        val presence = entity?.newestPresence()
+        val selected = entity?.newest(name)
         return when {
             presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) -> {
                 val writes = writesOf(presence)

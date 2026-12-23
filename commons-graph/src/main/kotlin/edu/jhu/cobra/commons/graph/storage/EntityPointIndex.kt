@@ -11,6 +11,12 @@ internal class EntityPointWrites {
     val properties = HashMap<String, TreeMap<Long, Segment>>()
     val rows = TreeMap<Long, Segment>()
     val suppliedRows = TreeMap<Long, Segment>()
+
+    /** The newest segment that wrote the presence of the entity. */
+    fun newestPresence(): Segment? = presence.lastEntry()?.value
+
+    /** The newest segment that wrote property [name]; the newest presence segment when no segment wrote it. */
+    fun newest(name: String): Segment? = (properties[name] ?: presence).lastEntry()?.value
 }
 
 // The plain view's one per-entity access path to existing segment writes. Values remain in EntityWrites.
@@ -80,9 +86,10 @@ internal class EntityPointIndex {
     }
 
     fun segment(edge: Boolean, id: Int, name: String?): Segment? =
-        writes[EntityKey(edge, id)]?.let { entity ->
-            (name?.let(entity.properties::get) ?: entity.presence).lastEntry()?.value
-        }
+        entity(edge, id)?.let { if (name == null) it.newestPresence() else it.newest(name) }
+
+    /** The point writes of one entity, for a read that needs its presence segment and a property segment. */
+    fun entity(edge: Boolean, id: Int): EntityPointWrites? = writes[EntityKey(edge, id)]
 }
 
 // Selects plain presence writes by entity kind at the existing point order.
