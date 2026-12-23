@@ -1,6 +1,6 @@
 # Algorithm Specification — Poset Queries
 
-The [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) follows the [parent relation](model.md#relations) and [acyclicity invariant](model.md#invariants). Ancestor queries use a memoized closure. [Carrier queries](spec-poset-label-index.md) use a separate index.
+The [Label hierarchy](glossary/glossary-labels.md#label-hierarchy) follows the [parent relation](model.md#relations) and [acyclicity invariant](model.md#invariants). Ancestor queries use a memoized closure. Parent and ancestor reads use a memo per label. [Carrier queries](spec-poset-label-index.md) use a separate index.
 
 ## Ancestor Closure (DAG reachability)
 
@@ -80,3 +80,48 @@ hierarchy depth never consumes call-stack frames.
 - Query: O(1) expected (set membership). Space: O(V²) worst case.
 
 Rationale: [concept](concept.md#label-hierarchy-queries).
+
+## Parent and Ancestor Reads
+
+### Problem
+
+Given a label `l`, return its named parents (`getParents`) or its ancestors in
+breadth-first order over the named parents (`getAncestors`). A read under a label
+asks both for the same label many times between two changes of the hierarchy, so
+a repeated read must not read storage again.
+
+### Precondition
+
+Label nodes and their parent edges are written only by `setParents` of this poset
+and by a storage revert. A freeze keeps the order of the edges of a node
+([Storage access](design-storage-access.md#istorage)).
+
+### Steps
+
+1. `getParents(l)` returns the memoized map of `l`. With none, it reads the parent
+   edges of `l` in storage order, memoizes the read-only map and returns it.
+2. `getAncestors(l)` returns the memoized list of `l`. With none, it walks the
+   parent edges breadth-first from `l`, visits each label once, memoizes the list
+   and returns it.
+3. `setParents(l, parents)` that changes the parents of `l` discards the map and
+   the list of `l` before its first edge write. If `l` has a child label, it
+   discards every list, since each descendant of `l` lists the ancestors of `l`.
+4. A storage revert discards every map and every list.
+
+### Invariants
+
+- A memoized map or list equals the answer a read of storage gives for the same
+  label, in content and in order.
+- The memo is keyed by label node and lives under the same critical section as
+  the label registry.
+
+### Termination
+
+The walk marks each label when it enqueues it, so it visits each label once.
+
+### Complexity
+
+- First `getParents(l)`: O(k) for `k` parent edges. First `getAncestors(l)`:
+  O(A + E_A) for `A` ancestors and their `E_A` parent edges.
+- Repeated read: O(1) expected, without a storage read.
+- Space: the sum of the sizes of the memoized answers, O(V · A) worst case.

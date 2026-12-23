@@ -27,6 +27,10 @@ import kotlin.test.assertNull
  * - `compare of a parentless frozen label that gained only new parents is restored after revert` -- no restored edge
  * - `revert keeps the rows when only a parent edge property was promoted` -- promoted edge, same structure
  * - `revert keeps the rows when a surviving label gains and loses a child` -- removed edge of a removed source
+ * - `a repeated getParents and getAncestors read no storage` -- the memo answers the second read
+ * - `getParents and getAncestors read after setParents give the new parents` -- the label's own entries
+ * - `getAncestors of a descendant read after its ancestor is reparented gives the new ancestors` -- other entries
+ * - `getParents and getAncestors read after a revert give the restored parents` -- every entry
  */
 internal class PosetDftImplRevertTest {
     private val frozen = Label("frozen")
@@ -195,5 +199,58 @@ internal class PosetDftImplRevertTest {
 
         val reads = counted.readsDuring { assertEquals(1, poset.compare(frozenParent, frozen)) }
         assertEquals(0, reads)
+    }
+
+    @Test
+    fun `a repeated getParents and getAncestors read no storage`() {
+        poset.setParents(child, mapOf("p" to frozen))
+        val parents = poset.getParents(child)
+        val ancestors = poset.getAncestors(child).toList()
+
+        val reads =
+            counted.readsDuring {
+                assertEquals(parents, poset.getParents(child))
+                assertEquals(ancestors, poset.getAncestors(child).toList())
+            }
+
+        assertEquals(mapOf("p" to frozen), parents)
+        assertEquals(listOf(frozen, frozenParent), ancestors)
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun `getParents and getAncestors read after setParents give the new parents`() {
+        poset.setParents(child, mapOf("p" to frozen))
+        assertEquals(mapOf("p" to frozen), poset.getParents(child))
+        assertEquals(listOf(frozen, frozenParent), poset.getAncestors(child).toList())
+
+        poset.setParents(child, mapOf("q" to other))
+
+        assertEquals(mapOf("q" to other), poset.getParents(child))
+        assertEquals(listOf(other), poset.getAncestors(child).toList())
+    }
+
+    @Test
+    fun `getAncestors of a descendant read after its ancestor is reparented gives the new ancestors`() {
+        poset.setParents(child, mapOf("p" to frozen))
+        assertEquals(mapOf("p" to frozen), poset.getParents(child))
+        assertEquals(listOf(frozen, frozenParent), poset.getAncestors(child).toList())
+
+        poset.setParents(frozen, mapOf("x" to other))
+
+        assertEquals(mapOf("p" to frozen), poset.getParents(child))
+        assertEquals(listOf(frozen, other), poset.getAncestors(child).toList())
+    }
+
+    @Test
+    fun `getParents and getAncestors read after a revert give the restored parents`() {
+        poset.setParents(frozen, mapOf("x" to other))
+        assertEquals(mapOf("x" to other), poset.getParents(frozen))
+        assertEquals(listOf(other), poset.getAncestors(frozen).toList())
+
+        storage.atomic { storage.clearActiveLayer() }
+
+        assertEquals(mapOf("orig" to frozenParent), poset.getParents(frozen))
+        assertEquals(listOf(frozenParent), poset.getAncestors(frozen).toList())
     }
 }
