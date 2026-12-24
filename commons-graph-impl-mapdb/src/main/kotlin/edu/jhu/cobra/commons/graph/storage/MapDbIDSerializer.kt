@@ -8,6 +8,8 @@ import org.mapdb.DataOutput2
 import org.mapdb.Serializer
 import java.io.Serializable
 
+// Design: docs/design-storage-backends.md#mapdb-records
+
 public class MapDbIDSerializer :
     Serializer<Int>,
     Serializable {

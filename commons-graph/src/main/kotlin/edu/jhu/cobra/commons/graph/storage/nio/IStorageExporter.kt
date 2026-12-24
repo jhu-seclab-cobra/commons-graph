@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage.nio
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import java.nio.file.Path
 
+// Design: docs/design-storage.md#storage-exportimport
+
 /**
  * Filter function for selecting entities in storage based on their Int ID.
  */

@@ -6,6 +6,8 @@ import edu.jhu.cobra.commons.value.IValue
 import java.io.Flushable
 import java.util.concurrent.locks.Lock
 
+// Design: docs/design-storage.md#istorage
+
 /**
  * Core interface for graph storage with auto-generated Int IDs.
  *

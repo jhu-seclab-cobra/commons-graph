@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-fields.md#indexedpropertykey-and-cellreader
+
 /** A pair-addressed reader confined to its entering thread and guarded read scope. */
 public class CellReader<T : Any> internal constructor(
     private val family: CapturedFamily<T>?,

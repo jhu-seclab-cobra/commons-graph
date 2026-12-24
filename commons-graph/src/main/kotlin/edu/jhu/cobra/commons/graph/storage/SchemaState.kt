@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-fields.md#captured-rows-and-admission
+
 // Mutable dictionaries belong to one constructed storage, never to a shared schema declaration.
 internal class SchemaState(val schema: StorageSchema) {
     val symbols = PropertySymbols()

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.WriterChange
 
+// Design: docs/design-storage-publication.md#publication-planning
+
 public typealias ContentMap = Map<String, PropertyValue>
 public typealias ContentUpdates = Map<String, PropertyValue?>
 public typealias ContentChange = WriterChange<PropertyValue?>

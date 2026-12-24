@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-exact-attachment.md#istoragesupportsexactattachmentprojection
+
 /**
  * Whether this storage is an [ExactAdjacencyStorage] whose [ExactAdjacencyStorage.attachmentProjection] equals
  * [projection], so that [attachExactOrNull] attaches under it. One type check and one comparison.

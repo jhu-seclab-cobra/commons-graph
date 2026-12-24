@@ -7,6 +7,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jgrapht.Graph
 import org.jgrapht.graph.DirectedPseudograph
 
+// Design: docs/design-storage.md#backend-base-classes
+
 private val operationLogger = KotlinLogging.logger {}
 
 /**

@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.reflect.KClass
 
+// Design: docs/design-storage-fields.md#storageschema-and-propertykey
+
 /** Captures one immutable payload and converts its independent compatibility representation. */
 public interface PropertyCodec<T : Any> {
     /** Captures caller aliases and validates the complete value before admission. */

@@ -30,6 +30,8 @@ The cache serves a caller that reads keyed results derived from a storage and wa
 
 The loader runs once per miss and once per read before `complete`, and never on a hit. A hit allocates and calls nothing beyond the map lookup.
 
+Code: `storage/RevertAwareCache.kt`
+
 A revert listener calls `restart`. The storage invokes it inside its critical section; it reads and writes only the cache.
 
 ## Exception / Error Types

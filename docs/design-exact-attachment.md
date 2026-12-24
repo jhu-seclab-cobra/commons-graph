@@ -29,6 +29,8 @@ with `attachExact`, which fails before any mutation. Steps and bounds: [Exact at
 - **Verification:** `ExactAttachmentTest` checks a supporting storage, an ordinary storage and a storage with another
   projection.
 
+Code: `storage/ExactAttachment.kt`
+
 ### `IStorage.attachExactOrNull(projection, source, target, properties)`
 
 - **Visibility:** Public inline extension of `IStorage`.

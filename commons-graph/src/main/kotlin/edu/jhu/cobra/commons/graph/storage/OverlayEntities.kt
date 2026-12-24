@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.graph.GraphWrite
 
+// Design: docs/design-storage-interpretation.md#overlay-entity-reads-and-writes
+
 // The underlying storage's operations on one entity kind, in storage IDs.
 internal open class BaseEntities(
     val ids: () -> Set<Int>,

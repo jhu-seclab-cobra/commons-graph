@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-cell-selection.md#cellselectiont--any-k--any
+
 /**
  * Reads and checks the cells of one indexed property family on an edge.
  *

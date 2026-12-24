@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import java.nio.file.Path
 
+// Design: docs/design-storage.md#backend-base-classes
+
 /**
  * Non-concurrent [IStorage] using Neo4j 5.x embedded mode with zero in-memory ID mappings.
  *

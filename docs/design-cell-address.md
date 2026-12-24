@@ -24,6 +24,8 @@ is its decimal length, a colon and that many characters, so a component may cont
 - **State:** `prefix` only; no mutable state.
 - **Threading:** Safe for concurrent use.
 
+Code: `storage/CellCoordinates.kt`
+
 ## Function Specifications
 
 ### `encode(vararg components: String): String`

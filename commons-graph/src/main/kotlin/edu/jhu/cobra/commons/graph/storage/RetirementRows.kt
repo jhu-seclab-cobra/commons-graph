@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import java.util.TreeMap
 
+// Design: docs/design-storage-retirement.md#retirementindex
+
 internal class OriginalRow {
     val presence = TreeMap<Long, Segment>()
     val properties = LinkedHashMap<String, TreeMap<Long, Segment>>()

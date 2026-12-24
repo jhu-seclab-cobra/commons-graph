@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-buffer-scope.md#interpretationstoragewithbuffercompleted-body
+
 /**
  * Runs [body] in a write buffer opened with [InterpretationStorage.openBuffer], commits the buffer when [completed]
  * returns true for the result, discards it otherwise, and returns that result.

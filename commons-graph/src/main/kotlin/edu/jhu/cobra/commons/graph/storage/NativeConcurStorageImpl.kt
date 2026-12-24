@@ -8,6 +8,8 @@ import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.withLock
 
+// Design: docs/design-storage.md#nativeconcurstorageimpl
+
 private val operationLogger = KotlinLogging.logger {}
 
 /**

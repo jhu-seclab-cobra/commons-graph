@@ -20,6 +20,8 @@ A caller keeps one exported graph per cache directory and replaces it whole. Rea
 
 **State:** none. The lock lives in the file system and in the lock channel of one call; no registry of locks stays in memory.
 
+Code: `storage/nio/GraphCacheDirectory.kt`
+
 **Sibling names:** for a cache directory `<parent>/<name>`:
 
 | Sibling | Name | Lifetime |

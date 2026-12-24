@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.value.IPrimitiveVal
 import edu.jhu.cobra.commons.value.IValue
 import java.util.Collections
 
+// Design: docs/design-storage-fields.md#function-specifications
+
 /** Immutable admitted property content, transportable through caller-owned buffers and fixed images. */
 public sealed class PropertyValue {
     /** The registered field identity; null for an unregistered legacy extension. */

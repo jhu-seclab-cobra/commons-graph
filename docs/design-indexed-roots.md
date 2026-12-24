@@ -12,13 +12,15 @@ A caller that keeps one root node for each source of a graph (for example one fo
 
 ## Class / Type Specifications
 
-### `IndexedRoots(storage: IStorage, counterKey: String, idKeyPrefix: String, pathKeyPrefix: String, numberKeyPrefix: String)`
+### `IndexedRoots(storage: IStorage, counterKey: String, idKeyPrefix: String, pathKeyPrefix: String, numberKeyPrefix: String)` <a id="indexedroots"></a>
 
 - **Visibility:** Public final class.
 - **Responsibility:** Number the roots of one storage from 0 and answer the three lookups from the metadata entries.
 - **State:** The counter, opened when the object is made from the stored value of `counterKey` (0 when absent). No other state.
 - **Entries:** The counter entry `counterKey`, an `IntVal` holding the count of numbered roots; `idKeyPrefix + number`, a `StrVal` holding the root ID; `pathKeyPrefix + number`, a `StrVal` holding the path; `numberKeyPrefix + path`, an `IntVal` holding the number. The prefixes are concatenated as given.
 - **Lifetime:** One object per storage and counter entry, as long as the caller numbers. It is thread-safe through the critical section of the storage; two objects over one storage and one counter entry do not see each other's unsaved counts, so the caller keeps one.
+
+Code: `storage/IndexedRoots.kt`
 
 ## Function Specifications
 

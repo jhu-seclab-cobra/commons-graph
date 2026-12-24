@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.NodeIdentity
 
+// Design: docs/design-buffer-ownership.md#bufferrunso-tstorage
+
 /**
  * The writes of one scope split into runs by owner, each run in a buffer of its own. A run is one uninterrupted stretch
  * of writes of the body or of one nested owner; a nested owner ends the run of its invoker and the invoker's next run

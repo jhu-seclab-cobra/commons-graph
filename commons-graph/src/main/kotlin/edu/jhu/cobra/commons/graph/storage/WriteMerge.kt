@@ -8,6 +8,8 @@ import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 import java.util.IdentityHashMap
 
+// Design: docs/design-storage-publication.md#publication-planning
+
 /**
  * The laws a publication merges its writes under: the graphs' laws for node and edge properties and for metadata
  * names. A property or name without a declared law must be equal to the stored value or leave a stored value that

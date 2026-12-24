@@ -5,6 +5,8 @@ import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.SetVal
 import edu.jhu.cobra.commons.value.StrVal
 
+// Design: docs/design-storage-fields.md#captured-rows-and-admission
+
 // A transfer image contains captured values, not a second authoritative row store.
 internal typealias CapturedRow = Map<String, CapturedProperty>
 

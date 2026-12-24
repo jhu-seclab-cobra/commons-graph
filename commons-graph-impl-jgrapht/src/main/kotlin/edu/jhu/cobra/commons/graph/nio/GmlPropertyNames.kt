@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.nio
 
+// Design: docs/design-storage.md#storage-exportimport
+
 // GML keys contain only letters and digits; fixed-width UTF-16 encoding preserves every Kotlin name.
 private const val PROPERTY_ATTRIBUTE_PREFIX = "property"
 private const val PROPERTY_NAME_RADIX = 16

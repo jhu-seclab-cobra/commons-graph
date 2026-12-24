@@ -22,7 +22,7 @@ Completion records follow [Storage operation logging](design-storage-logging.md)
 
 ### IStorage
 
-**Responsibility:** Minimum capability contract for all storage backends. All entity IDs are auto-generated `Int` values. Extends `Flushable` for persistent backends. `IStorage` promises no iteration order for the maps `getNodeProperties` and `getEdgeProperties` return. `NativeStorageImpl` and `NativeConcurStorageImpl` iterate an entity's properties in the order their names were first set; a name deleted and set again moves to the end. `LayeredStorageImpl` promises no order for any of its property reads.
+**Responsibility:** Minimum capability contract for all storage backends. All entity IDs are auto-generated `Int` values. Extends `Flushable` for persistent backends. `IStorage` promises no iteration order for the maps `getNodeProperties` and `getEdgeProperties` return. `NativeStorageImpl` and `NativeConcurStorageImpl` iterate an entity's properties in the order their names were first set; a name deleted and set again moves to the end. `LayeredStorageImpl` promises no order for any of its property reads. Code: `storage/IStorage.kt`
 
 **Methods:**
 
@@ -84,7 +84,7 @@ Native, concurrent and layered capabilities remain available. JGraphT interopera
 
 ### IRevertibleStorage
 
-**Responsibility:** An `IStorage` that removes entities, or exposes dropped entities and property images again, without a `deleteNode`/`deleteEdge` call (a revert). Consumers holding state derived from storage IDs subscribe to learn which IDs a revert removed or restored.
+**Responsibility:** An `IStorage` that removes entities, or exposes dropped entities and property images again, without a `deleteNode`/`deleteEdge` call (a revert). Consumers holding state derived from storage IDs subscribe to learn which IDs a revert removed or restored. Code: `storage/IRevertibleStorage.kt`
 
 | Method | Behavior | Input | Output | Errors |
 |--------|----------|-------|--------|--------|
@@ -96,7 +96,7 @@ Native, concurrent and layered capabilities remain available. JGraphT interopera
 
 ### RevertNotice and StorageEntityIds
 
-**Responsibility:** Data of one revert, in the ID namespace of the notifying storage. Every set and map is a snapshot. `StorageEntityIds(nodes, edges)` holds node IDs and edge IDs.
+**Responsibility:** Data of one revert, in the ID namespace of the notifying storage. Every set and map is a snapshot. `StorageEntityIds(nodes, edges)` holds node IDs and edge IDs. Code: `storage/LayeredRevertNotice.kt`
 
 | Field | Content |
 |-------|---------|
@@ -106,7 +106,7 @@ Native, concurrent and layered capabilities remain available. JGraphT interopera
 
 ### NativeStorageImpl
 
-**Responsibility:** Pure in-memory `IStorage` implementation. Not thread-safe. `flush()` is a no-op. Optional fixed projection: [exact adjacency access](design-exact-adjacency.md), also supported by `LayeredStorageImpl`. **Name pool:** each `RowProperties` store keeps every property name set since its last `clear` and gives every row the same `String` instance for one name; a name stays in the pool after the last row holding it drops it. The pool therefore holds at most the distinct property names written into the store since its last `clear`: for `NativeStorageImpl` and `NativeConcurStorageImpl` since their last `clear()`, for the Active layer of `LayeredStorageImpl` since the last `freeze`, `clearActiveLayer` or `clear`, and a Frozen layer is a new storage built at each `freeze`. A program bounds it by the distinct property names its analysis writes.
+**Responsibility:** Pure in-memory `IStorage` implementation. Not thread-safe. `flush()` is a no-op. Optional fixed projection: [exact adjacency access](design-exact-adjacency.md), also supported by `LayeredStorageImpl`. **Name pool:** each `RowProperties` store keeps every property name set since its last `clear` and gives every row the same `String` instance for one name; a name stays in the pool after the last row holding it drops it. The pool therefore holds at most the distinct property names written into the store since its last `clear`: for `NativeStorageImpl` and `NativeConcurStorageImpl` since their last `clear()`, for the Active layer of `LayeredStorageImpl` since the last `freeze`, `clearActiveLayer` or `clear`, and a Frozen layer is a new storage built at each `freeze`. A program bounds it by the distinct property names its analysis writes. Code: `storage/NativeStorageImpl.kt`, `storage/RowProperties.kt`
 
 ### NativeConcurStorageImpl
 
@@ -115,11 +115,11 @@ Native, concurrent and layered capabilities remain available. JGraphT interopera
 - Multiple concurrent reads allowed (read lock); a property read returns a copy taken under the read lock, in first-set order
 - Writes are exclusive (write lock); only writes add names to the name pool, so every read and write of the property rows and the name pool holds the lock
 - `nodeIDs` and `edgeIDs` return snapshot copies for thread safety
-- `criticalSectionLock` is the write lock
+- `criticalSectionLock` is the write lock. Code: `storage/NativeConcurStorageImpl.kt`
 
 ### LayeredStorageImpl
 
-**Responsibility:** Multi-layer freeze-and-stack `IRevertibleStorage` for phased analysis pipelines. Active layer data stored inline using global `Int` IDs. Frozen layer is an independent `IStorage` instance with its own local IDs. ID mapping (global to frozen local) maintained internally. `flush()` is a no-op.
+**Responsibility:** Multi-layer freeze-and-stack `IRevertibleStorage` for phased analysis pipelines. Active layer data stored inline using global `Int` IDs. Frozen layer is an independent `IStorage` instance with its own local IDs. ID mapping (global to frozen local) maintained internally. `flush()` is a no-op. Code: `storage/ActiveLayer.kt`, `storage/FrozenLayer.kt`, `storage/LayerStack.kt`, `storage/LayeredStorageImpl.kt`, `storage/LayeredStorageViews.kt`, `storage/StorageLayer.kt`
 
 **Layer management API (concrete class methods, not inherited from IStorage):**
 
@@ -160,13 +160,13 @@ Each backend module folds its plain and concurrent implementations into one abst
 | `AbcMapDBStorage` | `commons-graph-impl-mapdb` | `MapDBStorageImpl`, `MapDBConcurStorageImpl` |
 | `AbcNeo4jStorage` | `commons-graph-impl-neo4j` | `Neo4jStorageImpl`, `Neo4jConcurStorageImpl` |
 
-Each base declares `protected abstract fun <R> readGuarded(action: () -> R): R` and `writeGuarded`. Plain subclasses pass through and leave `criticalSectionLock` `null`; concurrent subclasses guard with a `ReentrantReadWriteLock` and expose its write lock as `criticalSectionLock`. `NativeStorageImpl` and `NativeConcurStorageImpl` remain separate classes: they differ in read-path strategy (live views vs snapshot copies) as specified by their collection-return contracts.
+Each base declares `protected abstract fun <R> readGuarded(action: () -> R): R` and `writeGuarded`. Plain subclasses pass through and leave `criticalSectionLock` `null`; concurrent subclasses guard with a `ReentrantReadWriteLock` and expose its write lock as `criticalSectionLock`. `NativeStorageImpl` and `NativeConcurStorageImpl` remain separate classes: they differ in read-path strategy (live views vs snapshot copies) as specified by their collection-return contracts. Code: `storage/AbcJgraphtStorage.kt`, `storage/JgraphtStorageImpl.kt`, `storage/JgraphtConcurStorageImpl.kt`, `storage/AbcMapDBStorage.kt`, `storage/MapDBStorageImpl.kt`, `storage/MapDBConcurStorageImpl.kt`, `storage/AbcNeo4jStorage.kt`, `storage/Neo4jStorageImpl.kt`, `storage/Neo4jConcurStorageImpl.kt`
 
 ### Storage export/import
 
-[`GraphCacheDirectory`](design-storage-graph-cache.md) stages a Storage export and [publishes it under a lock](spec-storage-graph-cache.md) that also guards recovery of an interrupted replacement. A Storage export with an entity filter writes the nodes accepted by the filter. It writes an edge only if the filter accepts the edge and the export writes both its source and destination nodes. `NativeCsvIOImpl` (public object) exposes `isValidFile`, `export`, `import` and `importWithNodeOrder`. The CSV format constants and escaping live in `NativeCsvFormat`, streaming write in `NativeCsvWriter`, and streaming read in `NativeCsvReader`. Both import entry points use the same reader lifetime and completion record. The private `importNodes` applies the node predicate, creates accepted nodes, and returns the source-to-destination ID map and filtered source IDs before any edge is imported. Edge import uses both results to exclude filtered endpoints and reject unknown endpoints. Metadata is imported last. `importWithNodeOrder(srcFile, into)` imports every row and returns the destination storage IDs of the nodes in CSV row order.
+[`GraphCacheDirectory`](design-storage-graph-cache.md) stages a Storage export and [publishes it under a lock](spec-storage-graph-cache.md) that also guards recovery of an interrupted replacement. A Storage export with an entity filter writes the nodes accepted by the filter. It writes an edge only if the filter accepts the edge and the export writes both its source and destination nodes. `NativeCsvIOImpl` (public object) exposes `isValidFile`, `export`, `import` and `importWithNodeOrder`. The CSV format constants and escaping live in `NativeCsvFormat`, streaming write in `NativeCsvWriter`, and streaming read in `NativeCsvReader`. Both import entry points use the same reader lifetime and completion record. The private `importNodes` applies the node predicate, creates accepted nodes, and returns the source-to-destination ID map and filtered source IDs before any edge is imported. Edge import uses both results to exclude filtered endpoints and reject unknown endpoints. Metadata is imported last. `importWithNodeOrder(srcFile, into)` imports every row and returns the destination storage IDs of the nodes in CSV row order. Code: `storage/nio/IStorageExporter.kt`, `storage/nio/IStorageImporter.kt`, `storage/nio/NativeCsvFormat.kt`, `storage/nio/NativeCsvIOImpl.kt`, `storage/nio/NativeCsvReader.kt`, `storage/nio/NativeCsvWriter.kt`
 
-`JgraphtGmlIOImpl.export` writes serialized structural fields `nid`, `esrc`, `edst`, and `etype` under those GML attribute names. Internal `encodePropertyName` and `decodePropertyName` in `GmlPropertyNames.kt` own property-name conversion in the JGraphT module. Every user property name is encoded as `property` followed by four lowercase hexadecimal digits for each UTF-16 code unit, including empty names and names reserved by GML. This injective encoding uses only letters and digits and separates user properties from structural fields. Import removes the structural fields before decoding user property names; a name without the prefix is retained, while a prefixed name must consist of complete hexadecimal groups. Property values use the existing Value serializer. Thus `weight`, `nid`, `id`, `label`, and names beginning with `property` retain their names and values after export/import.
+`JgraphtGmlIOImpl.export` writes serialized structural fields `nid`, `esrc`, `edst`, and `etype` under those GML attribute names. Internal `encodePropertyName` and `decodePropertyName` in `GmlPropertyNames.kt` own property-name conversion in the JGraphT module. Every user property name is encoded as `property` followed by four lowercase hexadecimal digits for each UTF-16 code unit, including empty names and names reserved by GML. This injective encoding uses only letters and digits and separates user properties from structural fields. Import removes the structural fields before decoding user property names; a name without the prefix is retained, while a prefixed name must consist of complete hexadecimal groups. Property values use the existing Value serializer. Thus `weight`, `nid`, `id`, `label`, and names beginning with `property` retain their names and values after export/import. Code: `nio/JgraphtGmlIOImpl.kt`, `nio/GmlPropertyNames.kt`
 
 ## Exception / Error Types
 

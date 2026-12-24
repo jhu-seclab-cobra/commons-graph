@@ -9,6 +9,8 @@ import org.mapdb.DataOutput2
 import org.mapdb.Serializer
 import java.io.Serializable
 
+// Design: docs/design-storage-backends.md#mapdb-records
+
 /**
  * Serializer implementation for [T] objects using MapDB's serialization framework.
  * This class bridges between the custom [IValSerializer] and MapDB's [Serializer] interface,

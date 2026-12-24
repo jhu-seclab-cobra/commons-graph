@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.NodeID
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-publication.md#reference-enumeration
+
 /**
  * A whole record of the interpretation view that a [ReferenceEnumeration] may select as required content: the node
  * or edge with every property it holds. All IDs are logical IDs.

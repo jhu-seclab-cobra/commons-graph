@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-interpretation.md#write-buffers
+
 /**
  * The writes of one scoped evaluation on an [InterpretationStorage]: every node, edge, property and metadata write
  * made while it is the innermost open buffer stays private to the view until the outermost buffer commits.

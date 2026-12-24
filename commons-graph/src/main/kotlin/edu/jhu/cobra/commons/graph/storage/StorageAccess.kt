@@ -5,6 +5,8 @@ import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 import java.util.concurrent.locks.Lock
 
+// Design: docs/design-storage-capabilities.md#storageaccess
+
 /** Supplies a read capability whose borrowed scope expires when [read] returns or throws. */
 public interface GraphReader {
     /** Calls [action] under one storage guard; mutation on this thread is rejected until exit. */

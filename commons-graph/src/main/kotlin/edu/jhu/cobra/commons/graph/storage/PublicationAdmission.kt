@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-publication.md#publication-admission
 
 /**
  * The entities of the underlying storage by logical ID: the one presence test of H's reference checks and of the

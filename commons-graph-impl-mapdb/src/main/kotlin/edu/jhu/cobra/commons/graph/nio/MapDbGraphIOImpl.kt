@@ -24,6 +24,8 @@ import kotlin.io.path.fileSize
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.notExists
 
+// Design: docs/design-storage-backends.md#mapdb-export-files
+
 private val operationLogger = KotlinLogging.logger {}
 
 /**

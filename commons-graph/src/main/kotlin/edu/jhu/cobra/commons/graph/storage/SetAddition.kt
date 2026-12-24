@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-set-addition.md#istorageaddmembermember-v-read----setv-write-setv---unit-boolean
+
 /**
  * Adds [member] to a stored set and returns whether [write] ran successfully. A hit on the first [read] skips
  * the critical section. A miss rechecks inside [criticalSection] before writing the union.

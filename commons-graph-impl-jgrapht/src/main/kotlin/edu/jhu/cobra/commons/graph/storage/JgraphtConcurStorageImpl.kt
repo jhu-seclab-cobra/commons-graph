@@ -5,6 +5,8 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
 
+// Design: docs/design-storage.md#backend-base-classes
+
 /**
  * Thread-safe implementation of the [IStorage] interface using total in-memory storage backed by the JGraphT library.
  * Please notice that there are performance overheads for the concurrency features.

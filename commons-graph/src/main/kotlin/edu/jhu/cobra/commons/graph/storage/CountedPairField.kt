@@ -6,6 +6,8 @@ import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.newestFirst
 
+// Design: docs/design-counted-pair-field.md#countedpairfieldp--any
+
 /**
  * A stored list of ordered pairs of two texts, each with a count, in the persistent list layout of [StoredTrees].
  *

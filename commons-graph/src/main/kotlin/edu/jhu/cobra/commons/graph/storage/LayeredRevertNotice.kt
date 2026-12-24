@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage.md#revertnotice-and-storageentityids
+
 /**
  * The notice of dropping [active]'s data over [frozen], read before the drop.
  *

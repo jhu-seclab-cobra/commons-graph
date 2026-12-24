@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-observed-images.md#observedreads
+
 /**
  * The reads of one storage that report the buffers each value came from. With an observer a read is the supplied read
  * of [SuppliedReads] and gives each supplied value's suppliers to the observer; without one it is the plain read of the

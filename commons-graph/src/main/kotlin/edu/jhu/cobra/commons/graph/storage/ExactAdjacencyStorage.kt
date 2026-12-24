@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-exact-adjacency.md#exactadjacencystorage
+
 /**
  * One fixed relation projection, selected before storage is populated.
  *

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage.md#layeredstorageimpl
+
 /**
  * Mutable active layer of [LayeredStorageImpl].
  *

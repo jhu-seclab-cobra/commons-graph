@@ -26,6 +26,8 @@ The function carries no tag grammar of any application: the caller supplies the 
 - **Returns:** `Sequence<E>` in the encounter order of the chosen read.
 - **Verification:** `GroupedEdgeReadTest` checks identity match, mismatch (default identity and distinct equal lambda), order preservation, single read invocation, and `filterIndexed = true`.
 
+Code: `storage/GroupedEdgeRead.kt`
+
 ## Caller Examples
 
 ```kotlin

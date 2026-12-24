@@ -6,6 +6,8 @@ import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
 import edu.jhu.cobra.commons.value.strVal
 
+// Design: docs/design-indexed-roots.md#indexedroots
+
 /**
  * Numbers the root nodes of one [IStorage] from 0 and keeps three indexes in its metadata: the ID of the root of each
  * number, the path of each number and the number of each path. Each entry is read and written directly, so a lookup

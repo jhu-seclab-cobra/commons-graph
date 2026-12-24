@@ -31,3 +31,5 @@ Steps and counts: [Indexed prepend](spec-indexed-prepend.md).
   `record` is not called.
 - **Threading:** A [GraphWrite](design-graph.md#graphwrite) is checked before the first read or early return. The caller holds the storage critical section; the function takes no lock and the inline lambdas run
   on the calling thread.
+
+Code: `storage/IndexedPrepend.kt`

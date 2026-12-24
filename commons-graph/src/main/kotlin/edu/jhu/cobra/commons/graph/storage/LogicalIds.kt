@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
 
+// Design: docs/design-storage-interpretation.md#logical-ids
+
 /**
  * Logical IDs of one entity kind. An entity of the underlying storage keeps its storage ID; an entity a buffer adds
  * takes a negative ID that stays its ID after publication, so a cache keyed by storage ID never sees it change.

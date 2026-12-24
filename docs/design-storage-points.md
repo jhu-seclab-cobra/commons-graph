@@ -21,13 +21,19 @@ Whole-ID enumeration starts with the underlying IDs translated to logical IDs. F
 
 The read folds each selected segment in increasing point order, adding IDs before removing deleted IDs. It visits only those segments and their additions and deletions. A fixed set of presence writes therefore gives the same segment visit count as unrelated empty held projections are added. Whole-group reference validation retains its separate traversal.
 
+Code: `storage/EntityPointIndex.kt`
+
 ### Relation selection
 
 `RelationReads` checks node presence and translates stored edge IDs to logical IDs. It folds matching plain blocks from `RelationEffects` over the stored selection in point order. Surviving stored edges precede surviving additions. Direction and group, endpoint pair, triple and exact adjacency each select their own memberships. Supplied blocks retain their owners separately. A scalar pair or triple lookup checks the first stored match again on each read. A deleted first match requires the full matching selection.
 
+Code: `storage/RelationReads.kt`
+
 ### MetadataEffects
 
 Each name has a history of visible segment references keyed by point order. A repeated write in one segment replaces the value in that segment. Removing the last membership removes the history. Held metadata stays hidden from plain reads. A committed child contributes through its parent. Discarding the parent exposes the preceding values.
+
+Code: `storage/MetadataEffects.kt`
 
 ## Function Specifications
 

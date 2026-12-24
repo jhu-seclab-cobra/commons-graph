@@ -55,6 +55,8 @@ A property promotion records its existing structure in the active buckets; tombs
 
 **Responsibility:** Retain structural membership in core Storage implementations. Membership follows immutable complete tags and endpoint IDs; each physical create/delete updates it under the same guard as adjacency. An edge property write cannot change a Tag group.
 
+Code: `storage/TagAdjacencyIndex.kt`, `storage/EdgePairIndex.kt`
+
 ### FrozenEdgeOrder
 
 **Responsibility:** Preserve frozen outgoing encounter ranks for the pair/triple index across property promotion and revert. `LayeredStorageImpl` owns this table. The rank table retains one primitive entry per frozen edge until the next Freeze or clear; capacity conversion is checked before allocating primitive rank slots.

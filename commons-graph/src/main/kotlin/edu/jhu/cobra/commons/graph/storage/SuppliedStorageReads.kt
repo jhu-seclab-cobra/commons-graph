@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-observed-images.md#design-overview
+
 /** The supplied reads of [view]; each read reports its suppliers to [report] once, and [identity] reports one buffer. */
 internal class SuppliedStorageReads(
     private val view: InterpretationStorage,

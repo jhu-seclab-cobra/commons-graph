@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-retirement.md#design-overview
 
 /**
  * The retirement of superseded evaluations: the writes of the superseded buffers that no longer matter leave the

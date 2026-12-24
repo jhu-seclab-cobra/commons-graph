@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-buffer-ownership.md#interpretationstorageretirewithrootsdropped-explicit-edges
+
 /**
  * Retires [dropped] under the retirement roots of [explicit] and [edges], and returns the buffers of [dropped] the
  * retirement kept: the ones it did not release.

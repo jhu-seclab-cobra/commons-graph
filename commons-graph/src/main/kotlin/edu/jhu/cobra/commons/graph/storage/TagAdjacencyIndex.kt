@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-access.md#tagadjacencyindex-and-edgepairindex
+
 // The storage guards these memberships with the same lock as its physical adjacency.
 internal class TagAdjacencyIndex(
     private val tagGroup: (String) -> String = { it },

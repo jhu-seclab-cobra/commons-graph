@@ -41,6 +41,8 @@ accepted cell's payload keys to the set of second coordinates that carry them. S
   cells, grouping across cells, deduplicating repeated keys within one cell, preserving key and member encounter order,
   and propagating codec address errors.
 
+Code: `storage/CellGrouping.kt`
+
 ## Exception / Error Types
 
 The function introduces no exception type.

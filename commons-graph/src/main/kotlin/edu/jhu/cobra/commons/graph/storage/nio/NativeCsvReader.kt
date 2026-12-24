@@ -13,6 +13,8 @@ import kotlin.io.path.bufferedReader
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
 
+// Design: docs/design-storage.md#storage-exportimport
+
 /** One decoded node row of a [NativeCsvFormat] directory. */
 internal data class NodeRecord(
     val nodeId: String,

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-capabilities.md#read-scope
+
 /** Read-only operations valid on the entering thread during one [GraphReader.read] callback. */
 @Suppress("TooManyFunctions") // One guarded read facade; storage owns the query algorithms.
 public class StorageReadScope internal constructor(

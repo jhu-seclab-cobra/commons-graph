@@ -13,6 +13,8 @@ import java.nio.file.StandardOpenOption.WRITE
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 
+// Design: docs/design-storage-graph-cache.md#graphcachedirectory
+
 /**
  * Guards a cache directory that holds an export of a storage.
  *

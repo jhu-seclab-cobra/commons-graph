@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-cell-address.md#cellcoordinates
+
 /**
  * Property names made of a [prefix] and length-prefixed text components, the stored form of a cell address.
  *

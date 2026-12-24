@@ -26,6 +26,8 @@ and checks them against the anchor. Steps and read counts: [Cell selection](spec
 - **State:** None beyond the constructor values; no mutable state.
 - **Threading:** The caller holds whatever lock the reads need; the class adds none.
 
+Code: `storage/CellSelection.kt`
+
 ### `CellSelection.Failures(keyMismatch, nameMismatch, membershipMismatch)`
 
 - **Responsibility:** The messages of the failures of `select`, `collect` and `complete`.

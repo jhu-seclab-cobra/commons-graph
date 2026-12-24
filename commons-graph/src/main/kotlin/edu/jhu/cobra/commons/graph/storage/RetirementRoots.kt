@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-retirement.md#retirementroots
+
 // A serial-operation root source; its iterator denotes the complete collection of node roots.
 internal class RetirementRoots(
     val excluded: Set<Segment>,

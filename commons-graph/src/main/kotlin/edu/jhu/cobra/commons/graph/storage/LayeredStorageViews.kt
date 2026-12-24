@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage.md#layeredstorageimpl
+
 // Read-only view collections backing LayeredStorageImpl query results.
 // Each view resolves lazily against the underlying layer data instead of copying it.
 

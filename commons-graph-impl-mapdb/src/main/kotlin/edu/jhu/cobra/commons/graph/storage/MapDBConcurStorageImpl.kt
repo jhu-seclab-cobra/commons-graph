@@ -6,6 +6,8 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
 
+// Design: docs/design-storage.md#backend-base-classes
+
 /**
  * Thread-safe implementation of the [IStorage] interface using MapDB for off-heap storage.
  * This implementation uses a [ReentrantReadWriteLock] to ensure thread safety.

@@ -22,6 +22,8 @@ Algorithm: [Buffer scope and supplier observation specification](spec-storage-bu
 - **Buffer-state guarantee:** Opens one buffer via `openBuffer()` before `body`. When `body` returns normally and `completed(result)` is true, commits the buffer; otherwise discards it. On exit without a successful commit, `finally` calls `discard` once if the buffer remains open. Successful cleanup restores the enclosing buffer. If `discard` throws, the exception propagates without a retry and the buffer may remain open.
 - **Cost:** Opens one buffer and closes it once per call; being `inline`, it allocates no function object for `completed` or `body`.
 
+Code: `storage/WriteBufferScope.kt`
+
 ### `Supplied<T>.observed(observe)`
 
 - **Visibility:** Public inline extension function on `Supplied<T>`.
@@ -30,6 +32,8 @@ Algorithm: [Buffer scope and supplier observation specification](spec-storage-bu
   - `observe: (Set<WriteBuffer>) -> Unit` — observer receiving the `suppliers` set of the `Supplied<T>` receiver.
 - **Buffer-state guarantee:** Opens, commits, holds, publishes and discards no buffer; leaves every buffer in the stack and every supplier buffer's `WriteBuffer.state` unchanged unless `observe` itself mutates a buffer.
 - **Cost:** Zero allocations; `inline` passes `suppliers` directly to `observe` and returns `value`.
+
+Code: `storage/SuppliedObservation.kt`
 
 ## Caller Examples
 

@@ -90,3 +90,5 @@ Code: `GraphEndpoints.kt`
   that gets null reads the adjacency by its own scan, which names its own edge tag and fields and stays with it.
 - **Notes:** `supplied` receives the encoded kinds once; a null from it falls through to
   `getExactOutgoingEdges(source, kinds, key)`.
+
+Code: `storage/ExactOutgoingRead.kt`

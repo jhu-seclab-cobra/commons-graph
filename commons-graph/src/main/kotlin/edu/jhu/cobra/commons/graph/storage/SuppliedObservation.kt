@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-buffer-scope.md#suppliedtobservedobserve
+
 /**
  * Passes [Supplied.suppliers] to [observe] and returns [Supplied.value].
  *

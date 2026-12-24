@@ -9,6 +9,8 @@
 
 Each original write owns its reference enumeration. The final image of a live allocation takes each property from its last writer, including the codec of that writer. Retirement needs both views to check outside dependencies and follow the surviving content.
 
+Code: `storage/Retirement.kt`
+
 ## Class / Type Specifications
 
 ### RetirementIndex
@@ -16,6 +18,8 @@ Each original write owns its reference enumeration. The final image of a live al
 `RetirementRows` records allocators, presence and property histories by logical ID. `RetirementReferences` indexes the names and edge dependencies of original segments. A hidden original write remains a dependency until its lifetime ends. An equal overwrite transfers provenance to its writer and a null property removes the corresponding reference.
 
 Hold, retirement and discard flush dirty original slots. Callers must flush under the storage lock before removing identities needed by a codec. Each codec must resolve every name at the flush. Later enumeration reuses captured logical IDs after registry removal.
+
+Code: `storage/RetirementIndex.kt`, `storage/RetirementRows.kt`
 
 ### RetirementImages
 
@@ -25,6 +29,8 @@ For a dependency at R7a, `RetirementImages.getAllocatedEdge` reuses the live ima
 
 The selector receives the entire mathematical retained set: allocations outside the superseded subset, named roots and the growing reached identities. Membership reads use the directory and reached set. A selector that explicitly enumerates this whole set receives the same set and pays for its requested enumeration; it is not given a reduced set to obtain a cheaper answer.
 
+Code: `storage/RetirementImages.kt`
+
 ### RetirementRoots
 
 `retirementRoots` flushes dirty references and selects the segments of the submitted subtrees. `RetirementRoots` combines explicit node IDs with `RetirementReferences.outsideNames` for those exclusions. Membership checks either set without copying their union. Iteration yields the distinct union, equivalent to `roots + retainedNames(superseded)`. Edge IDs occupy a separate set. The [retirement call](spec-buffer-ownership.md#retirement-call) passes this collection to `retire` once and filters the released buffers from its input.
@@ -32,6 +38,8 @@ The selector receives the entire mathematical retained set: allocations outside 
 For either kind of roots, `RetirementReferences.hasOutsideReference` counts an editing or deleting segment once per edge. After the first empty selection, `Retirement` collects the unkept additions whose global count exceeds the count inside the request. It keeps those additions with their original owners and resumes selection on the remaining records. A buffer that keeps an addition stays under its parent or in its publication group. A later request reconsiders that addition only if it includes the allocating segment.
 
 For indexed outside roots, direct references of unchanged outside records are already roots. Initial closure therefore selects superseded additions and changed-node subjects that those roots name, plus explicit roots requiring superseded images. Unchanged outside allocations need no payload traversal: their direct references are already represented by the same outside-name membership. Outside identities and committed root IDs still appear in the full selector set. A root whose property was changed by a superseded write is not skipped; its selected final image can reach superseded allocations. R9 still refuses a dropped identity named by an original outside write.
+
+Code: `storage/RetirementReferences.kt`, `storage/RetirementRoots.kt`
 
 ### Held registry
 

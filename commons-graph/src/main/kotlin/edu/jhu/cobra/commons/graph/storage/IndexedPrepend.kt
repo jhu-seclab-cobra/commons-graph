@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.GraphWrite
 
+// Design: docs/design-indexed-prepend.md#contentaccessprependindexedid-key-alreadyrecorded-prepended-record-boolean
+
 /**
  * Adds one entry to the stored list [key] of edge [id] and records it in the caller's membership index.
  *

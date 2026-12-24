@@ -78,6 +78,7 @@
 | [design-snapshot-log.md](design-snapshot-log.md) | Ordered snapshots by point |
 | [design-source-key-index.md](design-source-key-index.md) | Grouping sources by eligible keys of outgoing records |
 | [design-storage-access.md](design-storage-access.md) | Typed adjacency, Tag groups, pair lookup and encounter order |
+| [design-storage-backends.md](design-storage-backends.md) | MapDB records and export files, Neo4j graph schema |
 | [design-storage-buffer-scope.md](design-storage-buffer-scope.md) | Scoped write buffer execution and supplier observation |
 | [design-storage-capabilities.md](design-storage-capabilities.md) | Guarded capability adapters and fixed compatibility snapshots |
 | [design-storage-cell-grouping.md](design-storage-cell-grouping.md) | Grouping of accepted cells in an indexed family by derived keys |
@@ -85,8 +86,10 @@
 | [design-storage-families.md](design-storage-families.md) | Fixed property-family declarations and layer access |
 | [design-storage-fields.md](design-storage-fields.md) | Registered fields, selected cells and captured payload boundaries |
 | [design-storage-graph-cache.md](design-storage-graph-cache.md) | Graph cache directory: lock, staged export, atomic replacement |
+| [design-storage-interpretation.md](design-storage-interpretation.md) | Interpretation view, write buffers, logical IDs and held buffers |
 | [design-storage-logging.md](design-storage-logging.md) | Whole-operation completion records and silent entity operations |
 | [design-storage-points.md](design-storage-points.md) | Point reads, relation selection and metadata visibility |
+| [design-storage-publication.md](design-storage-publication.md) | Publication planning, admission, merge and reference enumeration |
 | [design-storage-retirement.md](design-storage-retirement.md) | Original writes, selected images and retirement roots |
 | [design-storage-revert-cache.md](design-storage-revert-cache.md) | Revert-aware keyed result cache |
 | [design-storage.md](design-storage.md) | Compatibility and typed capabilities, ownership and implementation |

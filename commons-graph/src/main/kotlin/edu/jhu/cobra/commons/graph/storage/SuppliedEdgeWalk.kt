@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EdgeDirection
 
+// Design: docs/design-supplied-edge-walk.md#suppliededgereadswalksuppliededgesnoderow-direction-observe-accepttag-resolveendpoint-build
+
 /**
  * Walks the supplied incident edges of [nodeRow] in [direction], keeping each edge whose tag [acceptTag] accepts
  * and whose both endpoints [resolveEndpoint] resolves, reporting its structure's suppliers to [observe] before

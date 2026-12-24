@@ -5,6 +5,8 @@ import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.serializer.DftByteArraySerializerImpl
 import org.neo4j.graphdb.Entity
 
+// Design: docs/design-storage-backends.md#neo4j-graph-schema
+
 // Names owned by the storage schema (Neo4jSchema.kt); user properties never collide with them.
 private val RESERVED_PROPS = setOf(META_ID, SID, TAG)
 

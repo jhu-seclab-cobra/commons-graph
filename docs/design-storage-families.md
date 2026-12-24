@@ -13,9 +13,15 @@
 
 `EdgePropertyFamilies(edgeTag: String, memberPrefix: String, anchorName: String)` is an immutable declaration with no stored list, callback, registry or mutable member. `NONE` is null. A property belongs to the family when its edge has `edgeTag` and its name equals `anchorName` or starts with `memberPrefix`.
 
+Code: `storage/EdgePropertyFamilies.kt`
+
 ### LayeredEdgeReads
 
 `propertyFamilies: EdgePropertyFamilies?` exposes the bound declaration. `getEdgeProperty(id: Int, name: String, layer: StorageLayer): IValue?` reads one selected property; `hasActiveEdgeProperty(id: Int, name: String): Boolean` distinguishes an explicit null edit from no edit. Constructor overloads configure the same slot; they do not allocate separate declarations.
+
+`LayerReads` adds `getEdgeProperties(id, layer)`, the whole row of one layer. `edgeRow` and `edgeProperty` read any storage and treat a storage without layers as holding every edge in its active layer and none in its frozen one. The baseline of a write (`writeTargetEdgeContent`) is the active layer for a family member and ordinary sparse visibility otherwise. `labelsOf` decodes the labels a row holds under `LABELS_KEY`.
+
+Code: `storage/LayerReads.kt`
 
 ## Function Specifications
 

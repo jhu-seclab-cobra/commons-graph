@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-exact-adjacency.md#exactadjacencyindex
+
 /** Physical access to existing adjacency rows for one immutable projection; the owning storage guards mutations. */
 internal class ExactAdjacencyIndex(val projection: AdjacencyProjection) {
     internal data class Key(val source: Int, val kind: IValue, val value: IValue)

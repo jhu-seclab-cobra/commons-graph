@@ -10,6 +10,8 @@ Algorithm: [Observed images specification](spec-observed-images.md). Supplied re
 - **Exceptions:** None of its own. A read of a missing entity throws what the storage throws.
 - **Dependency roles:** A reader of node and edge images that must report which buffers its values came from. It carries no image type, no tag set and no reserved key: the caller supplies the lookup, the tag test, the reserved keys, the endpoint resolution and the image constructor.
 
+Code: `storage/ObservedImages.kt`, `storage/PlainReads.kt`, `storage/SuppliedStorageReads.kt`
+
 ## Type Specifications
 
 ### `ObservedReads`
@@ -19,6 +21,8 @@ Algorithm: [Observed images specification](spec-observed-images.md). Supplied re
 - **`incoming(id, groups)`, `outgoing(id, groups)`:** The edges of the tag groups `groups`, or of every group when `groups` is null.
 - **`exactOutgoing(source, kinds, key)`:** The supplied exact outgoing read with its suppliers reported; null for plain reads, so the caller reads the storage's exact adjacency itself.
 - **Cost:** One storage read and at most one observer call per call.
+
+Code: `storage/ObservedReads.kt`
 
 ### `observedReads(storage, observe)`
 

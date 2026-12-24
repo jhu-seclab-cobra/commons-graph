@@ -28,6 +28,8 @@ import kotlin.io.path.fileSize
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.notExists
 
+// Design: docs/design-storage.md#storage-exportimport
+
 private val operationLogger = KotlinLogging.logger {}
 
 public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {

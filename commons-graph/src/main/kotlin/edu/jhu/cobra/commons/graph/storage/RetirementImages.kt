@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-retirement.md#retirementimages
 
 internal class RetirementNode(
     val owner: WriteBuffer,

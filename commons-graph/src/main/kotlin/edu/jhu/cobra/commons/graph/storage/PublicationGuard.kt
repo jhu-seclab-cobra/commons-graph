@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.MergeConflictException
 
+// Design: docs/design-buffer-ownership.md#publicationguard
+
 /**
  * Tells a caller whether it may discard the buffers it publishes. Discarding is forbidden while a publication runs and
  * after any failure that may follow the application of its writes; it is allowed again only after a

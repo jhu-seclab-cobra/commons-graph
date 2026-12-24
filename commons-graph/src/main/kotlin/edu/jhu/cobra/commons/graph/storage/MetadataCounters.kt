@@ -6,6 +6,8 @@ import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.intVal
 
+// Design: docs/design-metadata-counters.md#metadatacountersstorage-istorage-rootname-string-scopename-root-string-scope-string---string
+
 /**
  * Numbers items from 1 with counts kept in the metadata of one [IStorage]: a root counter and one counter for each
  * scope the caller names. Each count is the [IntVal] of its metadata entry, so a reopened storage continues the

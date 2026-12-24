@@ -25,6 +25,8 @@ For graph writes, admission validates the scalar through its key. A text primiti
 
 Small property rows retain linear name selection. A point access may visit the addressed row's names but never names in another row. Insertion and removal retain their row-copy cost. This interface does not claim that registered names eliminate that cost or that generic primitive payloads are unboxed internally.
 
+Code: `storage/PropertySchema.kt`
+
 ### IndexedPropertyKey and CellReader
 
 `IndexedPropertyKey<T>` registers one family anchor, its legacy cell-name prefix and its cell codec. A cell address consists of two opaque strings supplied by the caller; string length framing is an interchange concern, not a parser for graph identities. Storage interns the addressed strings into store-owned integer dictionaries and selects a primitive pair key. Dictionary, boxing, capacity and resize costs belong to the measured layout. Dictionary entries remain owned by the storage until `clear()` or `close()` releases every row and frozen layer; those operations then clear both directions of the dictionary. Escaped immutable content retains strings rather than dictionary offsets.
@@ -34,6 +36,8 @@ One private directory belongs to the family in its entity row. `CellReader<T>.lo
 `setEdgeCell(id, key, first, second, value)` captures the new payload before mutation and publishes its directory entry and family membership under the existing storage guard. A write to an existing active family retains its other active entries. The first active family write starts with empty membership and cells; it does not copy frozen entries. The caller's schema translates the membership identifiers and cell addresses to legacy names. The library assigns no PHP label or evaluation-context meaning to either coordinate.
 
 Absence, an explicit deletion and stored `NullVal` remain distinct. A codec may reject `NullVal` for a required record type. Private deletion entries are absent from the compatibility map: its emptiness, size and entries describe the same visible properties. A deleted active family member masks the corresponding frozen content; clearing active state restores the complete frozen family. A full compatibility snapshot encodes the requested family members and cells under one guard, so membership and cells come from the same physical image.
+
+Code: `storage/PropertyCells.kt`
 
 ## Function Specifications
 
@@ -46,6 +50,20 @@ The public read scope provides typed node/edge property selection and `edgeCells
 Both `ContentAccess.setNodeContents` and `setEdgeContents` require [GraphWrite](design-graph.md#graphwrite). Within that context the public write scope provides typed node/edge field updates and selected edge-cell updates. Validation and new-payload capture precede publication. The existing callback exclusion contract applies; this API adds no rollback of earlier successful callback calls.
 
 Freeze and node promotion transfer captured registered values without a legacy encode/decode cycle. An immutable payload may be shared between captured rows. A frozen cell directory is never mutated: the active family receives its own empty directory on its first write. Freeze may enumerate a complete family once; a selected cell read or update may not enumerate the complete family.
+
+`ContentStorage` adds registered property access (`ContentAccess`) and the interpretation view to `IStorage`; `RevertibleContentStorage` and `LayeredContentStorage` add reversion and layer operations.
+
+Code: `storage/PropertyValue.kt`, `storage/StorageContents.kt`
+
+## Captured rows and admission
+
+A captured row maps each property name to its admitted form: a field of a registered key, an indexed family's directory, or a `LegacyProperty` holding a value that no key registers.
+
+- A registered text property keeps its canonical `StrVal`, and the owners property the elements of its `SetVal`, so graph readers share them even when the codec normalized the input. A caller can mutate an owners set, so only its elements are shared.
+- `SchemaState` holds one storage's property dictionary, which is never shared between storages; its ordinals are never persisted. It splits an update into field writes and one patch per indexed family and validates each cell before the update applies.
+- A transfer between `NativeStorageImpl` instances moves captured rows without a codec cycle; any other storage receives compatibility values.
+
+Code: `storage/CapturedStorage.kt`, `storage/RegisteredProperty.kt`, `storage/SchemaState.kt`
 
 ## Exception / Error Types
 

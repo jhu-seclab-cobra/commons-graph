@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-retirement.md#retirementroots
+
 // Direct original references, counted globally and per segment; no projection payload is used as an authority.
 internal class RetirementReferences(
     private val work: StorageCounters,

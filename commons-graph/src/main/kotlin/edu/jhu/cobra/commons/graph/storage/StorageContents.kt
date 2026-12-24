@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-fields.md#function-specifications
+
 /** Graph storage with registered property access and the buffer owner, when interpreting a run. */
 public interface ContentStorage : IStorage {
     public val registered: ContentAccess

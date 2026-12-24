@@ -6,6 +6,8 @@ import edu.jhu.cobra.commons.value.IValue
 import io.github.oshai.kotlinlogging.KotlinLogging
 import java.util.Collections
 
+// Design: docs/design-storage.md#nativestorageimpl
+
 private val operationLogger = KotlinLogging.logger {}
 
 /**

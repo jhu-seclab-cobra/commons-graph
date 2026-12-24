@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 
+// Design: docs/design-observed-images.md#design-overview
+
 /** The plain reads of [storage]; they report no supplier and give no supplied exact read. */
 internal class PlainReads(
     private val storage: ContentStorage,

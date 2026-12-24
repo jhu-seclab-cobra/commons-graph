@@ -14,6 +14,8 @@ to those three backend modules; external consumers receive no public logging dec
 The owner changes no Storage state or return value. The existing `RevertListener` interface remains the
 callback mechanism; it does not depend on a separate observer library.
 
+Code: `storage/StorageOperationLog.kt`
+
 ## Function Specifications
 
 Internal `logCompletion(logger: KLogger, operation: String, storage: IStorage, started: Long): Unit` reports a successful operation to `logger`. Supply the operation name, affected Storage and entry time from `System.nanoTime()`. Logger failures propagate.

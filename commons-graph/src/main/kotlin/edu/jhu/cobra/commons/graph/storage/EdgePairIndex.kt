@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-access.md#tagadjacencyindex-and-edgepairindex
+
 // Pair and complete-tag lookup share the same rows. Null slots terminate probes; deletion closes the probe cluster.
 internal class EdgePairIndex(
     private val order: (Int) -> Long = Int::toLong,

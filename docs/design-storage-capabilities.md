@@ -8,6 +8,8 @@
 - **Exceptions:** `IllegalStateException` rejects expired access, cross-thread scope use and mutation within a read scope. Existing entity and frozen-node errors propagate.
 - **Dependency roles:** The caller selects the implementation before [construction](#storageaccess). The adapter then owns it exclusively and controls access lifetime. Storage manages data, identity, ordering, indexes and notifications.
 
+Code: `storage/LayeredStorage.kt`
+
 ## Class / Type Specifications
 
 ### StorageAccess
@@ -16,15 +18,19 @@
 
 `StorageAccess` implements `LayeredStorage` and shares its lifetime with `reader: GraphReader` and `writer: GraphWriter`. The existing `compatibility` property refers to the owner itself. `close()` is idempotent, clears the owned storage once, closes an owned closeable storage, and invalidates every capability even if cleanup throws. The storage-owned listener lifetime ends when the owner and its graphs are released. The compatibility contract preserves selected Tag group, pair, exact adjacency and physical-layer reads; it does not fall back to a flat view.
 
+Code: `storage/StorageAccess.kt`
+
 ### Read scope
 
 `GraphReader.read(action: (StorageReadScope) -> R): R` supplies a reader valid only on the entering thread until the action exits, including exceptional exit. Nested reads have independent lifetimes. A saved scope or iterator fails with `IllegalStateException` after exit, on another thread or after owner closure. An iterator checks lifetime on both `hasNext` and `next`. No scope object exposes a writer or the underlying storage.
 
 `StorageAccess.getNodeContent`, `getNodeContents`, `getEdgeContent` and `getEdgeContents` select one field or a detached row under the same guard as a scoped read. These operations check the access lifetime and require registered storage. They return the same property values and use the same edge layer selection as the scope. They expose no borrowed reader and run no caller action, so they need no scope or read depth increment.
 
-The adapter holds the storage's reentrant exclusive guard throughout the action on the calling thread. A read inside a graph operation or write reuses the exclusive hold of its thread and still checks the lifetime. With no such hold, an unknown hold count or an enclosing read scope, it acquires the guard. The thread holding that guard owns the read depth and resets it to zero when the outermost read scope exits. After acquiring the guard, a write, freeze, revert, clear, close or compatibility critical-section acquisition checks that depth. An attempt inside a read scope restores the previous hold count and fails before mutation. An attempt on another thread can proceed once it acquires the guard. A caller snapshots selected IDs, exits the scope and then writes.
+The adapter holds the storage's reentrant exclusive guard throughout the action on the calling thread. A read inside a graph operation or write reuses the exclusive hold of its thread and still checks the lifetime. With no such hold, an unknown hold count or an enclosing read scope, it acquires the guard. The thread holding that guard owns the read depth and resets it to zero when the outermost read scope exits. After acquiring the guard, a write, freeze, revert, clear, close or compatibility critical-section acquisition checks that depth. An attempt inside a read scope restores the previous hold count and fails before mutation. An attempt on another thread can proceed once it acquires the guard. A caller snapshots selected IDs, exits the scope and then writes. `StorageAccessGuard` implements these checks over the storage's lock, and a `StorageScope` confines one borrowed scope to its entering thread and expires it at exit.
 
 `StorageReadScope` selects node IDs, edge IDs, edge structure, directional Tag group IDs, pair/triple IDs and node/edge/meta properties through the current storage APIs. A missing node in a directional read retains its entity error; absent pair/triple lookup retains empty/null. Borrowed outgoing and incoming iterators preserve the selected storage encounter order. Callback iteration consumes the same iterator within the action. Snapshot collections and copied property content may escape.
+
+Code: `storage/StorageReadScope.kt`, `storage/StorageAccessGuard.kt`
 
 ### Write scope
 
@@ -34,6 +40,8 @@ The adapter holds the storage's reentrant exclusive guard throughout the action 
 
 Each property map and mutable `IValue` descendant is captured with `deepCopy` before the corresponding storage mutation. Null in an update deletes a name; `NullVal` is stored content; a missing name remains absent. Capture failure changes no property of that call. The callback is not a transaction: an exception in a later call does not roll back earlier successful calls. Endpoint, frozen-node and family-binding errors retain the existing storage contract.
 
+Code: `storage/StorageWriteScope.kt`
+
 `GraphWriter.freeze()`, `clearActiveLayer()` and `clear()` preserve the current repeated Freeze/revert lifecycle, surviving IDs, encounter order and notices. `clear()` ends the stored entity lifetime; scopes already expire at action exit, and raw integer IDs are not persistent handles. IDs must be reacquired after clear. Close ends the adapter lifetime permanently.
 
 ### Compatibility snapshots
@@ -41,6 +49,8 @@ Each property map and mutable `IValue` descendant is captured with `deepCopy` be
 The storage owner captures admission values and returns independent property values, property maps, ID sets and metadata names. Each map preserves the storage's promised order and copies mutable descendants, so a later write, Freeze, clear/revert or mutation of a returned descendant cannot change stored content or an earlier snapshot. The caller can mutate its detached descendants without changing another snapshot. Snapshot cost includes every requested property and its mutable descendants; point reads copy only the selected value. The [registered field](design-storage-fields.md#storageschema-and-propertykey) owns its immutable graph projection. Ordinary whole rows preserve the storage map order. Physical layer reads keep the order of the selected layer.
 
 `LayeredStorage` extends `IRevertibleStorage`, `LayeredEdgeReads` and `ExactAdjacencyStorage` with `freeze`, `clearActiveLayer`, `layerCount` and `getEdgeProperties(id, layer)`. Its implementations retain the physical-layer null/error rules. This combined API exists for callers migrating from `IStorage`; read-only clients take `GraphReader`. The owner forwards compound lock acquisition to the same guard. Transfer rejects the owner itself as its destination before allocation and captures node, edge and metadata admission values before an unadapted destination can retain them; it reuses the existing transfer loop and ID mapping.
+
+Code: `storage/StorageTransfer.kt`
 
 ## Function Specifications
 

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.GraphWrite
 
+// Design: docs/design-cell-publication.md#contentaccesspublishcellid-family-cell-membership-prepare-record-anchor-onnewcell
+
 /**
  * Publishes one cell of an indexed family of edge [id], with its membership anchor when the cell is new.
  *

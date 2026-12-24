@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage.md#layeredstorageimpl
+
 /**
  * Frozen layer of [LayeredStorageImpl]: a merged [IStorage] snapshot with
  * bidirectional global/local ID mappings and a cache of edge structures

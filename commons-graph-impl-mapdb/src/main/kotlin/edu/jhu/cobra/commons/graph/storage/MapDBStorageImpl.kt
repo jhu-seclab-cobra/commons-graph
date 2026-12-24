@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import org.mapdb.DBMaker
 
+// Design: docs/design-storage.md#backend-base-classes
+
 /**
  * Implementation of the [IStorage] interface using MapDB for off-heap storage of nodes and edges.
  * This class provides efficient memory management by storing data outside the Java heap,

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-metadata-adoption.md#function-specifications
+
 /**
  * Adopts [expected] at a missing metadata [key]. A present value must match after one [decode] call.
  * Calls [encode] only for a write, on absence or on a match with [writeOnMatch] enabled.

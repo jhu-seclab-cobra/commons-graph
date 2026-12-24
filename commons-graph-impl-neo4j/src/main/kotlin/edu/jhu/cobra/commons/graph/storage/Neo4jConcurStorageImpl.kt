@@ -6,6 +6,8 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.read
 import kotlin.concurrent.write
 
+// Design: docs/design-storage.md#backend-base-classes
+
 /**
  * Thread-safe [IStorage] using Neo4j 5.x embedded mode with zero in-memory ID mappings.
  *

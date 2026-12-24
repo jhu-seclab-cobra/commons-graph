@@ -26,6 +26,8 @@ Algorithm: [Supplied edge walk specification](spec-supplied-edge-walk.md). Suppl
 - **Order and buffer-state guarantee:** Rejected tags and edges with an unresolved source or destination call `observe` zero times. For each kept edge, `observe(structure.suppliers)` runs only after `acceptTag` and both endpoint resolutions succeed. Edge contents are not read and their suppliers are not reported until the caller invokes `contents()`. Opens, commits, holds, publishes, and discards no buffer.
 - **Cost:** One supplied adjacency read when `nodeRow` is non-null; lazily one `getSuppliedEdgeStructure` read and one `acceptTag` call per pulled edge ID; `resolveEndpoint` at most twice per tag-accepted edge; one `observe` call per kept edge; one `getSuppliedEdgeContents` read and `observe` call per invoked `contents()` callback. Allocates no intermediate collection beyond the storage's adjacency set and the lazy sequence wrapper.
 
+Code: `storage/SuppliedEdgeWalk.kt`
+
 ## Caller Example
 
 ```kotlin

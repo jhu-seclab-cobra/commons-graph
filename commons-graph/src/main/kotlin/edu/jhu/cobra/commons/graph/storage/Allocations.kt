@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 
+// Design: docs/design-storage-interpretation.md#segments
+
 // A final value or change stays paired with the buffer whose enumeration reads it, even after an equal overwrite.
 internal class WrittenValue<out T>(val value: T, val owner: WriteBuffer)
 

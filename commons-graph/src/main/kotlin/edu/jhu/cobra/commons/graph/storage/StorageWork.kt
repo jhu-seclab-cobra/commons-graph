@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-interpretation.md#work-counters
+
 /** Cumulative work of one view at the time of the snapshot. */
 public class StorageWork internal constructor(work: StorageCounters) {
     public val retirements: Long = work.retirements

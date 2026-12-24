@@ -33,3 +33,5 @@ anchor property that lists their keys. Steps and counts: [Cell publication](spec
   then. Then runs `onNewCell` for an absent cell and calls `record`.
 - **Errors:** An expired context raises `IllegalStateException`.
 - **Threading:** A [GraphWrite](design-graph.md#graphwrite) is checked before the first read or early return. The caller holds the storage critical section; the function takes no lock.
+
+Code: `storage/CellPublication.kt`

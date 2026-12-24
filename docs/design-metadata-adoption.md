@@ -26,6 +26,8 @@ public fun <T : Any> IStorage.adoptMeta(
   only if `writeOnMatch` is true.
 - **Output** is `Unit`. Only a write invokes `encode`.
 
+Code: `storage/MetadataAdoption.kt`
+
 ## Exception / Error Types
 
 An incompatible entry raises `IllegalStateException` without a write. The message function

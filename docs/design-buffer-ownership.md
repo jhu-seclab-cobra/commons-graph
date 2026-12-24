@@ -27,19 +27,27 @@ The scope owns four pieces of state: the open run (the buffer that receives writ
 - **`runs`:** The live list includes a nested run as soon as it opens. It also includes kept buffers and committed side runs in insertion order.
 - **Cost:** One `openBuffer()` per run, one `retireWithRoots` call per throwing owner that has other runs, no copy of `runs`, and a scan of the runs added since the owner started, only on a throw.
 
+Code: `storage/BufferRuns.kt`
+
 ### `BufferRun<O, T>`
 
 - A committed buffer with its `owner` (null for a run no nested owner wrote) and its `tag` (null unless `keepSideIfSupplied` recorded one).
 
+Code: `storage/BufferRun.kt`
+
 ### `InterpretationStorage.retireWithRoots(dropped, explicit, edges)`
 
 - Retires `dropped` with `retirementRoots(dropped, explicit, edges)` and returns the buffers of `dropped` the retirement did not release, in the order of `dropped`.
+
+Code: `storage/RetireWithRoots.kt`
 
 ### `PublicationGuard`
 
 - **`canDiscard`:** Whether the caller may discard the buffer that publishes; true until a publication starts. An `open` class: a caller's own session type extends it and reads or sets `canDiscard` directly.
 - **`publish(isUnapplied, publish)`:** `inline`. Sets `canDiscard` false, calls `publish`, and when `publish` throws `MergeConflictException` sets `canDiscard` to `isUnapplied()` and rethrows. Any other throw leaves `canDiscard` false and does not call `isUnapplied`. The caller decides what `isUnapplied` reads (spec: Publication Guard).
 - **Cost:** One assignment before the call, and one `isUnapplied` call per conflict.
+
+Code: `storage/PublicationGuard.kt`
 
 ## Caller Example
 

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-cell-grouping.md#contentmapgroupcellskey-accept-keysof-mapk-setstring
+
 /**
  * Groups the second address component of accepted cells in this content row under each key returned by [keysOf].
  *

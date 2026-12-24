@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-interpretation.md#supplied-reads
+
 /**
  * A value read through the held buffers, with the buffers whose writes it came from.
  *

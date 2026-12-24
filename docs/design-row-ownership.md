@@ -7,6 +7,10 @@
 - **Exceptions:** None of its own; an exception of the role test propagates.
 - **Dependency roles:** The role test is a function of the caller that reads the row; the function holds no property name and no node type of an application.
 
+`StorageDelegate` (public interface) is a storage decorator that preserves its delegate's row identities; `holdsRow` follows `StorageDelegate.delegate` towards the graph's storage.
+
+Code: `storage/StorageDelegate.kt`
+
 A node object can name a row of a storage that the graph does not use, a row that was deleted, a row that now carries another ID, or a row the graph registered for another node object. A caller that must accept only a row the graph's storage persists, and optionally only a row the graph holds, calls `holdsRow` instead of repeating the four reads. Steps and bounds: [Row ownership](spec-row-ownership.md).
 
 ## Function Specifications

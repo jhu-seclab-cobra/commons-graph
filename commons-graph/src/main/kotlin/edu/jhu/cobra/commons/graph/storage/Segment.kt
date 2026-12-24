@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-interpretation.md#segments
+
 // Writes of one entity kind in one segment. A property change of an entity the same segment adds folds into its
 // added map, so one segment never both adds and changes an entity.
 internal class EntityWrites {

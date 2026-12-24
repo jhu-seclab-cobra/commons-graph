@@ -26,6 +26,8 @@ A caller holding a storage's read lock never enters its critical section (a read
 
 A section that holds two storages' locks at once (a `criticalSection` nested inside another storage's, or `transferTo`, which keeps the source locked while writing the target) deadlocks against a thread taking the same two locks in the opposite order. Callers take the locks of any two storages in one fixed order.
 
+Code: `storage/StorageCriticalSection.kt`
+
 ## Function Specifications
 
 `IStorage.criticalSection(action: () -> T): T` invokes a synchronous action once and returns its result; a non-null criticalSectionLock is held for the full invocation and released on every exit, a `StackOverflowError` included. With a null lock, the action runs unguarded.

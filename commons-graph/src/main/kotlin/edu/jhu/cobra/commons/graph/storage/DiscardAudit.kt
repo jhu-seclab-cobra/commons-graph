@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 
+// Design: docs/design-storage-publication.md#touched-entity-audit
+
 /**
  * The reads of the interpretation view that classify a discard, in logical IDs.
  *

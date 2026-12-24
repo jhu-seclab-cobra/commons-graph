@@ -7,6 +7,8 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.mapdb.DB
 import org.mapdb.Serializer
 
+// Design: docs/design-storage.md#backend-base-classes
+
 private val operationLogger = KotlinLogging.logger {}
 
 /**

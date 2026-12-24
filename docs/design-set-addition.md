@@ -13,6 +13,8 @@ The public extension `addMember` in `edu.jhu.cobra.commons.graph.storage` of `co
 - **Behavior** — An existing member needs no critical section. A miss requires a second read inside the section before any write.
 - **Output** — The call returns `true` only when it wrote the union. Either read finding the member gives `false`.
 
+Code: `storage/SetAddition.kt`
+
 ## Exception / Error Types
 
 Exceptions from either callback propagate. The extension never mutates a set returned by `read` and cannot undo side effects of `write`.

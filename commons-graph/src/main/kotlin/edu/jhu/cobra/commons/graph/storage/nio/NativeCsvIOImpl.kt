@@ -9,6 +9,8 @@ import kotlin.io.path.fileSize
 import kotlin.io.path.isDirectory
 import kotlin.io.path.notExists
 
+// Design: docs/design-storage.md#storage-exportimport
+
 private val operationLogger = KotlinLogging.logger {}
 
 /**

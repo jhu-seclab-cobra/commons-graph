@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-interpretation.md#before-images
+
 /**
  * The values a before-image reads: the underlying storage's, by logical ID, and for a node only a held buffer added,
  * the property of that buffer's projection, which is the value a later buffer saw through the view.

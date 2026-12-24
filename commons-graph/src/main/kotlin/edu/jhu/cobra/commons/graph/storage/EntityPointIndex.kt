@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import java.util.TreeMap
 
+// Design: docs/design-storage-points.md#entitypointindex
+
 internal data class EntityKey(val edge: Boolean, val id: Int)
 
 internal data class PointKey(val entity: EntityKey, val name: String?)

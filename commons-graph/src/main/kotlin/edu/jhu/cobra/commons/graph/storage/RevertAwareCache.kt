@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-revert-cache.md#revertawarecache
+
 /**
  * A keyed read cache that serves hits only after [complete] and drops everything when a new run begins or its
  * storage reverts. The caller supplies the loader; the cache holds no domain type.

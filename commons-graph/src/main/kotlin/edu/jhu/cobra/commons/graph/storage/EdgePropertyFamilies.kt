@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-families.md#edgepropertyfamilies
+
 /** One immutable physical-layer family declaration. */
 public data class EdgePropertyFamilies(
     public val edgeTag: String,

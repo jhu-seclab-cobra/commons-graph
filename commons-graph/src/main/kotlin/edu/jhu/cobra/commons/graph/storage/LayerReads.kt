@@ -5,6 +5,8 @@ import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
 
+// Design: docs/design-storage-families.md#layerededgereads
+
 /** A storage view that reads one edge's row in one layer of the layered storage beneath it. */
 public interface LayerReads : LayeredEdgeReads {
     /** The properties of edge [id] as [layer] holds them; null when [layer] holds no row of it. */

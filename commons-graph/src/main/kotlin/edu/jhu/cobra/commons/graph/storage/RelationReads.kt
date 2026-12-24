@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.EntityNotExistException
 
+// Design: docs/design-storage-points.md#relation-selection
+
 // Plain relation reads share the existing membership buckets and ID translations; this helper owns no index.
 internal class RelationReads(
     private val base: IStorage,

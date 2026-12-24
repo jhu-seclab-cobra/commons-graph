@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-retirement.md#retirementindex
+
 internal data class ReferenceSlot(val entity: EntityKey?, val name: String?)
 
 // Reverse handles of one original segment. Projections never register or change its lifetime.

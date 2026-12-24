@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage.nio
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import java.nio.file.Path
 
+// Design: docs/design-storage.md#storage-exportimport
+
 public interface IStorageImporter {
     /**
      * Checks if a given file is valid.

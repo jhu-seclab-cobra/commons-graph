@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 
+// Design: docs/design-storage-interpretation.md#write-buffers
+
 /**
  * The open and committed buffers of one view and their chronological segments.
  *

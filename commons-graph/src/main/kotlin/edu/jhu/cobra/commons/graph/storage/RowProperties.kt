@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage.md#nativestorageimpl
+
 /**
  * Property rows of one entity kind, shared by [NativeStorageImpl], [NativeConcurStorageImpl], and the
  * active layer of [LayeredStorageImpl].

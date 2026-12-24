@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-buffer-ownership.md#bufferruno-t
+
 /**
  * One committed buffer of a [BufferRuns] scope that a retirement may still drop.
  *

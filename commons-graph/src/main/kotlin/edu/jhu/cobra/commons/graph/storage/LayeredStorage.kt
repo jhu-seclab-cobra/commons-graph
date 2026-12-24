@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-capabilities.md#design-overview
+
 /** Combined compatibility access to a layered storage; capability clients use [StorageAccess]. */
 public interface LayeredStorage : IRevertibleStorage, LayerReads, ExactAdjacencyStorage, AutoCloseable {
     /** Number of physical layers, one before Freeze and two after Freeze. */

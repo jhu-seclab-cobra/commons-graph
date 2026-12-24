@@ -19,6 +19,8 @@ import kotlin.io.path.exists
 import kotlin.io.path.fileSize
 import kotlin.io.path.notExists
 
+// Design: docs/design-storage.md#storage-exportimport
+
 // Structural columns, fixed by NativeCsvFormat: they precede every property column.
 private val NODE_FIXED_COLUMNS = listOf(NODE_ID_COL)
 private val EDGE_FIXED_COLUMNS = listOf(EDGE_ID_COL, EDGE_SRC_COL, EDGE_DST_COL, EDGE_TAG_COL)

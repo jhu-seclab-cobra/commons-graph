@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.GraphWrite
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-capabilities.md#write-scope
+
 /** Write operations valid on the entering thread during one [GraphWriter.write] callback. */
 public class StorageWriteScope internal constructor(
     private val storage: LayeredStorage,

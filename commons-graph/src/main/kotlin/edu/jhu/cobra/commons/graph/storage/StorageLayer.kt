@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage.md#layeredstorageimpl
+
 /**
  * A layer of a [LayeredStorageImpl] that a layer-specific read addresses.
  *

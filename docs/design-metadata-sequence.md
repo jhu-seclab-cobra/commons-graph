@@ -19,6 +19,8 @@ A caller that needs an ID stream with its own text, apart from the node counts, 
 - **State:** The count in memory, read from the entry when the object is made (0 when absent or not an `IntVal`).
 - **Lifetime:** One object per storage and key, as long as the caller issues. Thread-safe through the critical section of the storage.
 
+Code: `storage/MetadataSequence.kt`
+
 ## Function Specifications
 
 ### `next(): String`

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-grouped-edge-read.md#istoragereadedgesingroupsexpectedtaggroup-groups-tagof-readindexed-readall-filterindexed
+
 /**
  * Reads edges of [groups] through [readIndexed] when this storage's [IStorage.tagGroup] is the same object (`===`) as
  * [expectedTagGroup], or filters [readAll] by `expectedTagGroup(tagOf(edge)) in groups`. When [filterIndexed] is true,

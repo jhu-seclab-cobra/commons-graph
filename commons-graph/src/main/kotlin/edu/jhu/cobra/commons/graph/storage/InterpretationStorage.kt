@@ -7,6 +7,8 @@ import edu.jhu.cobra.commons.value.IValue
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.locks.Lock
 
+// Design: docs/design-storage-interpretation.md#overlay-view
+
 /**
  * A sparse overlay over a shared storage. A scoped evaluation can read its own buffered writes.
  *

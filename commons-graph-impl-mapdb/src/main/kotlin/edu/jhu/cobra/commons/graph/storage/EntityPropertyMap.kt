@@ -7,6 +7,8 @@ import edu.jhu.cobra.commons.value.StrVal
 import org.mapdb.DB
 import org.mapdb.Serializer
 
+// Design: docs/design-storage-backends.md#mapdb-records
+
 /**
  * A MapDB-backed implementation of [MutableMap] that stores entity properties.
  * This provides a mapping from entity Int IDs to their associated property maps.

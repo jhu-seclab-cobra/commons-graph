@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-observed-images.md#design-overview
+
 /**
  * The node image of storage row [id]: [found] when it gives one, otherwise [read] after the buffer that allocated the
  * row is reported, so the identity is observed before the caller reads the fixed image.

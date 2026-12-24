@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.graph.PropertyChange
 import edu.jhu.cobra.commons.graph.WriterChange
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage-publication.md#group-image
+
 // Each outer root's merge change, paired with the buffer that wrote its final payload.
 internal typealias WriterChanges = LinkedHashMap<WriteBuffer, WrittenValue<PropertyChange>>
 internal typealias ContentWriterChanges = LinkedHashMap<WriteBuffer, WrittenValue<ContentChange>>

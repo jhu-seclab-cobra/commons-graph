@@ -19,6 +19,8 @@ A caller that numbers its nodes or other items from 1 keeps one count in a metad
 - **State:** The root counter, opened when the object is made from the stored value of `rootName` (0 when absent); a map from scope to counter, filled at the first use of a scope; the counts saved by `saveCounts`, or none.
 - **Lifetime:** One object per storage and root name, as long as the caller numbers. It is thread-safe through the critical section of the storage; two objects over one storage with one root name do not see each other's unsaved counts.
 
+Code: `storage/MetadataCounters.kt`
+
 ### `MetadataCounters.LARGEST_COUNT: PropertyMergeLaw`
 
 - **Visibility:** Public constant of the companion.

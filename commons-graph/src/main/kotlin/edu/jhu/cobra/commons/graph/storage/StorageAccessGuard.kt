@@ -4,6 +4,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.Lock
 import kotlin.concurrent.withLock
 
+// Design: docs/design-storage-capabilities.md#read-scope
+
 // The adapter shares the storage lock; no independent lock can interleave a compound storage operation.
 internal class StorageAccessGuard(private val lock: Lock) {
     private var closed = false

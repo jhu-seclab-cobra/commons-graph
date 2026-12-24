@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-storage.md#layeredstorageimpl
+
 /**
  * The two layers of a [LayeredStorageImpl] and the resolution of its reads over them.
  *

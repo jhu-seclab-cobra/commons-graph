@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.graph.PropertyMergeLaw
 import edu.jhu.cobra.commons.value.IntVal
 import edu.jhu.cobra.commons.value.intVal
 
+// Design: docs/design-metadata-sequence.md#metadatasequencestorage-istorage-key-string-format-long---string
+
 /**
  * Issues ID texts from 0 with the next count kept in one metadata entry of an [IStorage], beside the counts of
  * [MetadataCounters]. The k-th text is `format(k)` for k from the stored count; the entry always holds the count after

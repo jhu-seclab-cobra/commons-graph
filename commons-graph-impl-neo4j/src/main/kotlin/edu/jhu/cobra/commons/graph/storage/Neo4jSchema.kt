@@ -6,6 +6,8 @@ import org.neo4j.graphdb.Node
 import org.neo4j.graphdb.RelationshipType
 import org.neo4j.graphdb.Transaction
 
+// Design: docs/design-storage-backends.md#neo4j-graph-schema
+
 // Graph schema fixed by the storage format: every entity carries its storage ID in SID;
 // every edge carries its tag in TAG. Nodes use one label, edges one relationship type.
 internal const val SID = "__sid__"

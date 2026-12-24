@@ -4,6 +4,8 @@ import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantLock
 import java.util.concurrent.locks.ReentrantReadWriteLock
 
+// Design: docs/design-storage-concurrency.md#storage-critical-section
+
 /**
  * Runs [action] holding this storage's [IStorage.criticalSectionLock], or
  * unguarded when the storage is not thread-safe.

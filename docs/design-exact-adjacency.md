@@ -40,6 +40,8 @@ Reads retain no miss history. Attachment checks only the projected bucket under 
 Domain and missing-field failures precede relation mutation. This is a prevalidation and concurrent-exclusion
 contract, not a transaction across arbitrary backend or VM failures. No storage failure rollback is promised.
 
+Code: `storage/ExactAdjacencyStorage.kt`
+
 ### ExactAdjacencyIndex
 
 The index stores composite key buckets of physical edge IDs, their projected destination identities, and target
@@ -52,6 +54,8 @@ storage representation remains authoritative; this access path is not an allocat
 
 The Native implementation is single-threaded like its existing operations. The Layered implementation takes its
 existing read or write lock and returns selected snapshots before releasing the lock.
+
+Code: `storage/ExactAdjacencyIndex.kt`
 
 ### Layered lifecycle
 

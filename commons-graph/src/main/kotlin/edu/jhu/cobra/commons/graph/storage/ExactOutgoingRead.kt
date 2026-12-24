@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.storage
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-adjacency-reads.md#istoragereadexactoutgoingprojection-source-kinds-key-supplied
+
 /**
  * Returns the IDs of the exact adjacency rows of [source] for the destination kinds that [kinds] gives and the
  * complete [key], when this storage is [ExactAdjacencyReads] with the constructor projection [projection]; returns null

@@ -14,6 +14,8 @@ import org.neo4j.dbms.api.DatabaseManagementServiceBuilder
 import org.neo4j.graphdb.Direction
 import org.neo4j.graphdb.Transaction
 
+// Design: docs/design-storage.md#backend-base-classes
+
 private val operationLogger = KotlinLogging.logger {}
 
 /**

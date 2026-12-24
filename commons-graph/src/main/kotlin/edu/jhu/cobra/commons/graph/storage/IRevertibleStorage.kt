@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage.md#irevertiblestorage
+
 /**
  * Storage IDs of nodes and edges, in the namespace of the storage that names them.
  *

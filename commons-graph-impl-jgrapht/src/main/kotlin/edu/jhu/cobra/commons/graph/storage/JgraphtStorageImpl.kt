@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage.md#backend-base-classes
+
 /**
  * Non-concurrent implementation of [IStorage] using JGraphT library for in-memory graph storage.
  * For concurrent access, use [JgraphtConcurStorageImpl] instead.

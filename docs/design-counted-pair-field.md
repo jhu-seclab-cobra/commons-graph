@@ -32,6 +32,8 @@ The list layout, the weights and the six-element read bound belong to `StoredTre
   `0..Int.MAX_VALUE`.
 - **Threading:** No state is shared between calls; the stored lists are immutable once shared.
 
+Code: `storage/CountedPairField.kt`
+
 ## Function Specifications
 
 ### `prepend(stored: ListVal?, pair: P, count: Int = 0): ListVal`

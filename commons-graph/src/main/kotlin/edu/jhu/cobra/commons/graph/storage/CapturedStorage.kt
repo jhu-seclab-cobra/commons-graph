@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+// Design: docs/design-storage-fields.md#captured-rows-and-admission
+
 // Core in-memory Freeze transfers retain admitted payloads; external targets use the interchange boundary.
 internal fun IStorage.nodeCapture(id: Int): CapturedRow =
     if (this is NativeStorageImpl) checkNotNull(capturedNodeRow(id))
