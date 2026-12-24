@@ -81,12 +81,7 @@ public fun <M> memberMergeLaw(
     write: (Set<M>) -> IValue,
 ): PropertyMergeLaw = PropertyMergeLaw { base, changes -> mergeMembers(base, changes, options, read, write) }
 
-/**
- * The member rule on plain sets: the [base] plus the additions of [changes] minus their removals, or, with
- * [applyRemovals] false, the base plus the additions.
- *
- * @throws MergeConflictException when a member is added by one writer and removed by another.
- */
+/** The member rule on plain sets: additions and, with [applyRemovals], removals; an opposed member fails. */
 internal fun <M> mergeMemberSets(
     base: Set<M>,
     changes: Collection<WriterChange<Set<M>>>,

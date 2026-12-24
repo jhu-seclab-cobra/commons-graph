@@ -12,21 +12,14 @@ import java.util.Collections
 // Design: docs/design-graph.md#abcmultiplegraph
 
 /**
- * Abstract directed multi-graph allowing multiple edges between the same pair of
- * nodes in a given direction.
+ * Abstract directed multi-graph: several edges, one per tag, may join a pair of nodes in one direction.
  *
- * Node IDs are user-provided mandatory strings. Edge IDs are deterministic
- * ("$src-$tag-$dst"). The graph layer maintains bidirectional NodeID↔Int mapping,
- * delegating to IStorage via auto-generated Int IDs. Exact triple lookups use
- * storage selection. Subclasses narrow enumerated edge visibility only through
- * [isEdgeVisible]; whole-adjacency overrides are not a supported way to hide edges.
- * BFS traversals use Int visited sets for identity-function hashCode.
+ * Node IDs are user-provided strings. An edge ID is the text "$src-$tag-$dst". A subclass narrows enumerated edge
+ * visibility only through [isEdgeVisible]; overriding a whole-adjacency query does not hide edges.
  *
- * Every public operation runs inside [criticalSection] on [storage], serializing
- * compound (multi-call) sequences against concurrent callers sharing the same
- * storage instance. Sequence-returning queries materialize their result inside
- * that critical section before returning, trading lazy evaluation for a
- * consistent snapshot under concurrent mutation.
+ * Every public operation runs inside [criticalSection] on [storage], serializing compound sequences against
+ * concurrent callers of the same storage instance. A sequence-returning query materializes its result inside that
+ * critical section, trading lazy evaluation for a consistent snapshot.
  *
  * @param N The type of nodes in the graph, must extend [AbcNode].
  * @param E The type of edges in the graph, must extend [AbcEdge].
@@ -345,6 +338,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
         val startEntry = cache.entryOf(of) ?: return emptyList()
         // Mark at enqueue: a node reachable through several edges (diamond, parallel
         // edges, cycle back to the start) is included at most once, and never the start.
+        // The set holds Int storage IDs, whose hashCode is the value itself.
         val visited = hashSetOf(startEntry.storageId)
         val queue = ArrayDeque<NodeID>().apply { add(of) }
         val result = mutableListOf<N>()

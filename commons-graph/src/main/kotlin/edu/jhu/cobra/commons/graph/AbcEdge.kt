@@ -24,16 +24,10 @@ public data class EdgeKey(
 )
 
 /**
- * Abstract base class for graph edges with storage-backed property management.
+ * Abstract base class for graph edges with storage-backed properties.
  *
- * Structural info (source, destination, tag) is injected at bind time by the
- * graph layer — no lazy storage lookup needed. The `(src, dst, tag)` triple
- * serves as the identity for [equals] and [hashCode]; the derived [id]
- * (source-tag-destination) is a display form only.
- *
- * Subclasses use a no-arg constructor. The graph layer calls [bind] after
- * creation to inject storage and edge identity — these are not constructor
- * parameters, keeping subclass constructors free of infrastructure concerns.
+ * The `(src, dst, tag)` triple is the identity for [equals] and [hashCode]; [id] is only a display form. A
+ * subclass has a no-arg constructor: the graph layer binds storage and identity after creating it.
  *
  * @see AbcEntity
  * @see IEntity
@@ -64,10 +58,7 @@ public abstract class AbcEdge : AbcEntity() {
     public lateinit var eTag: String
         internal set
 
-    /**
-     * Initializes this edge with the given storage and structural info.
-     * Called by the graph layer after construction — must not be called by user code.
-     */
+    /** Binds storage and identity; only the graph layer calls it, right after construction. */
     internal fun bind(
         storage: IStorage,
         storageId: Int,
@@ -165,11 +156,7 @@ public abstract class AbcEdge : AbcEntity() {
         // Storage property holding an edge's visibility labels; fixed by the entity design (design-entity.md).
         const val LABELS_PROP = "labels"
 
-        /**
-         * The law of [LABELS_PROP]: the member merge of the stored label lists, with the membership rule of
-         * [PosetTrait.mergeLabels]. A writer creating the key against a writer deleting it fails, a created key
-         * stays present even when empty, and a deleted key is absent unless labels remain.
-         */
+        // Member merge of the stored label lists, with the membership rule of PosetTrait.mergeLabels.
         val LABELS_LAW: PropertyMergeLaw =
             memberMergeLaw(
                 options =

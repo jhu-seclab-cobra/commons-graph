@@ -83,7 +83,7 @@ Both overloads of `EntityProperty` and the enum delegate `EntityType` return `Re
 
 Code: `AbcNode.kt`
 
-**Responsibility:** Abstract base class bridging node identity to storage-backed property access. No-arg constructor with post-construction `bind()` injection.
+**Responsibility:** Abstract base class bridging node identity to storage-backed property access. No-arg constructor with post-construction `bind()` injection, so a subclass constructor carries no storage or identity argument.
 
 **State / Fields:**
 
@@ -109,7 +109,7 @@ abstract class AbcNode : AbcEntity() {
 
 Code: `AbcEdge.kt`
 
-**Responsibility:** Abstract base class bridging edge identity to storage-backed property access. No-arg constructor with post-construction `bind()` injection. Structural info (source, destination, tag) is injected at bind time.
+**Responsibility:** Abstract base class bridging edge identity to storage-backed property access. No-arg constructor with post-construction `bind()` injection, so a subclass constructor carries no storage or identity argument. Structural info (source, destination, tag) is injected at bind time, so reading it needs no storage lookup.
 
 **State / Fields:**
 

@@ -33,14 +33,7 @@ public sealed interface IEntity {
         public val name: String
     }
 
-    /**
-     * Returns the unique identifier for this entity.
-     *
-     * For nodes, this is the user-facing name (uname).
-     * For edges, this is the storage-generated edge ID.
-     *
-     * @return The entity's identifier string.
-     */
+    /** The identifier of this entity: the [NodeID] of a node, the `src-tag-dst` text of an edge. */
     public val id: String
 
     /**

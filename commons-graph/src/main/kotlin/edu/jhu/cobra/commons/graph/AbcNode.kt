@@ -12,18 +12,11 @@ import edu.jhu.cobra.commons.value.IValue
 public typealias NodeID = String
 
 /**
- * Abstract base class for graph nodes with storage-backed property management.
+ * Abstract base class for graph nodes with storage-backed properties.
  *
- * The node's [id] is the user-provided [NodeID]. Storage operations use the
- * internal [storageId] (auto-generated Int). The graph layer stores its
- * bookkeeping — the NodeID ([AbcMultipleGraph.PROP_NODE_ID]) and the ownership
- * mark ([AbcMultipleGraph.PROP_OWNERS]) — as reserved node properties, which are
- * filtered from all user-facing property APIs ([get], [set], [contains],
- * [asMap], [update]).
- *
- * Subclasses use a no-arg constructor. The graph layer calls [bind] after
- * creation to inject storage and node identity — these are not constructor
- * parameters, keeping subclass constructors free of infrastructure concerns.
+ * The [id] is the user-provided [NodeID]. The names in [AbcMultipleGraph.RESERVED_NODE_PROPS] are hidden from
+ * [get], [contains] and [asMap] and rejected by [set] and [update]. A subclass has a no-arg constructor: the graph
+ * layer binds storage and identity after creating it.
  *
  * @see AbcEntity
  * @see IEntity
@@ -46,10 +39,7 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
     public lateinit var nodeId: NodeID
         internal set
 
-    /**
-     * Initializes this node with the given storage, storage ID, and node ID.
-     * Called by the graph layer after construction — must not be called by user code.
-     */
+    /** Binds storage and identity; only the graph layer calls it, right after construction. */
     internal fun bind(
         storage: IStorage,
         storageId: Int,
@@ -60,17 +50,9 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
         this.nodeId = nodeId
     }
 
-    /**
-     * The user-provided node ID.
-     */
     override val id: NodeID
         get() = nodeId
 
-    /**
-     * Returns the node type information.
-     *
-     * @return The node's type.
-     */
     abstract override val type: Type
 
     /**

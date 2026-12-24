@@ -7,18 +7,7 @@ import java.lang.ref.SoftReference
 
 // Design: docs/design-graph.md#design-overview
 
-/**
- * Entity cache and ID index for [AbcMultipleGraph].
- *
- * Owns the bidirectional NodeID-to-storage-Int mapping and the softly referenced
- * node/edge wrapper objects, recreating a wrapper on demand via the supplied
- * factories when its soft reference has been collected. [onRevert] reconciles the registry
- * with a revert: it evicts the node entries and edge wrappers the revert removed, evicts the
- * entries of restored rows whose owner mark no longer names the graph, and registers the
- * restored rows whose owner mark names the graph and have no entry.
- *
- * @param isOwned Whether the storage row with the given ID is marked as owned by the graph.
- */
+/** The NodeID-to-storage-ID index of [AbcMultipleGraph] with its softly referenced node and edge wrappers. */
 internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     private val storage: IStorage,
     private val newNode: () -> N,
@@ -32,11 +21,8 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     )
 
     // A cached edge wrapper with the storage IDs of its endpoints. A storage never changes the endpoints of an edge
-    // ID and gives the ID to no other edge until a clear. The clear of an [IRevertibleStorage] sends a notice that
-    // evicts the wrapper of every edge it removes; the clear of another storage sends no notice.
-    // Size: the two IDs add 8 bytes to the reference of each entry of the edge cache; the cache gains no entry.
-    // Release: with the entry, in [evictEdge] (the graph deletes the edge), [onRevert] (a revert removes the edge)
-    // and [clear]. An entry whose wrapper the collector cleared keeps its reference and IDs until one of the three.
+    // ID and gives the ID to no other edge until a clear. An IRevertibleStorage clear sends a notice that evicts the
+    // removed wrappers; another storage's clear sends none. An entry stays until evictEdge, onRevert or clear.
     private class EdgeRef<E>(
         edge: E,
         val src: Int,
@@ -51,10 +37,7 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
 
     val entries: Collection<NodeEntry<N>> get() = nodeEntries.values
 
-    /**
-     * The entry of [nodeId] or of its canonical text. Keys are canonical text, so a hit costs no canonical
-     * scan; only a miss computes the canonical text, which is [nodeId] itself for canonical text.
-     */
+    /** The entry of [nodeId] or of its canonical text; only a miss computes the canonical text. */
     fun entryOf(nodeId: NodeID): NodeEntry<N>? {
         nodeEntries[nodeId]?.let { return it }
         val canonical = canonicalId(nodeId)
@@ -96,12 +79,7 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
         return bindEdge(storageId, storage.getEdgeStructure(storageId))
     }
 
-    /**
-     * The wrapper of the edge [storageId] of storage when both its endpoints are registered, or null.
-     *
-     * A cached wrapper answers from the endpoint IDs kept with it and reads no storage; otherwise one structure
-     * read gives the endpoints and binds the wrapper.
-     */
+    /** The wrapper of edge [storageId] when both endpoints are registered, or null; a cached one reads no storage. */
     fun registeredEdge(storageId: Int): E? {
         val cached = edgeCache[storageId]
         val edge = cached?.get()
@@ -138,20 +116,14 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     fun incidentEdges(storageIds: Set<Int>): Set<Int> =
         storageIds.flatMapTo(HashSet()) { storage.getIncomingEdges(it) + storage.getOutgoingEdges(it) }
 
-    /**
-     * Reconciles the registry with [notice] and returns the storage IDs of the nodes it newly registered.
-     *
-     * A reverted storage node need not belong to this graph: graphs and posets share storage. A restored row
-     * reads as at the last freeze, so a claim made since then has lost its mark: the entry leaves with it and
-     * the next claim marks the row again. A restored row that holds this graph's mark and has no entry is
-     * registered.
-     */
+    /** Reconciles the registry with [notice] and returns the storage IDs of the nodes it newly registered. */
     fun onRevert(notice: RevertNotice): Set<Int> {
         for (storageId in notice.removed.nodes) nodeByStorageId[storageId]?.let(::removeNode)
         for (storageId in notice.removed.edges) edgeCache.remove(storageId)
         val registered = HashSet<Int>()
         for (storageId in notice.restored.nodes) {
             val entry = nodeByStorageId[storageId]
+            // A restored row reads as at the last freeze, so a claim made since then has lost its mark.
             when {
                 entry != null && !isOwned(storageId) -> removeNode(entry)
                 entry == null && registerRestored(storageId) -> registered.add(storageId)

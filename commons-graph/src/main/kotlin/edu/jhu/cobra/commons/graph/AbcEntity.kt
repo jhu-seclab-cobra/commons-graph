@@ -94,12 +94,7 @@ public sealed class AbcEntity : IEntity {
         }
 }
 
-/**
- * Class-keyed tables behind the `EntityType` delegate, each built once per class and shared by every
- * delegate and entity wrapper.
- *
- * [ClassValue] computes a value at most once per class and is safe to read from several threads.
- */
+/** Per-class tables behind the `EntityType` delegate; [ClassValue] builds each entry once and is thread-safe. */
 @PublishedApi
 internal object EntityTypeTables {
     private val constantsTable =
@@ -113,20 +108,10 @@ internal object EntityTypeTables {
             override fun computeValue(type: Class<*>): String = type.simpleName.lowercase()
         }
 
-    /**
-     * Returns the constants of the enum class [type] keyed by name.
-     *
-     * @param type The enum class implementing [IEntity.Type].
-     * @return The one map of [type], identical for every call.
-     */
+    /** The constants of the enum class [type] by name, one map per class. */
     @Suppress("UNCHECKED_CAST")
     fun <T : IEntity.Type> constantsByName(type: Class<T>): Map<String, T> = constantsTable.get(type) as Map<String, T>
 
-    /**
-     * Returns the lowercase simple name of the entity class [entityClass], the prefix of an automatic property name.
-     *
-     * @param entityClass The concrete entity class.
-     * @return The prefix of [entityClass].
-     */
+    /** The lowercase simple name of [entityClass], the prefix of an automatic property name. */
     fun prefixOf(entityClass: Class<*>): String = prefixTable.get(entityClass)
 }

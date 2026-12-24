@@ -11,10 +11,7 @@ import java.util.Collections
 
 // Design: docs/design-graph.md#abcmultiplegraph
 
-/**
- * The owner marks one graph keeps on storage node rows: the [PROP_OWNERS] set of a row holds the ID of every
- * graph that registered the row. A row with no mark belongs to no graph.
- */
+/** The owner marks of one graph on storage node rows; a row with no mark belongs to no graph. */
 internal class NodeOwners(
     private val storage: IStorage,
     private val graphId: String,
@@ -37,10 +34,7 @@ internal class NodeOwners(
     private fun ownersOf(storageId: Int): SetVal = storage.getNodeProperty(storageId, PROP_OWNERS) as? SetVal ?: SetVal()
 
     companion object {
-        /**
-         * The owner law: the base owners plus every owner a writer added to its own before-image, by
-         * [memberMergeLaw] without removals; a created key with no owner stays present as the empty set.
-         */
+        /** The owner law: base owners plus every added one, never removing; a created empty set stays present. */
         val LAW: PropertyMergeLaw =
             memberMergeLaw(
                 options =

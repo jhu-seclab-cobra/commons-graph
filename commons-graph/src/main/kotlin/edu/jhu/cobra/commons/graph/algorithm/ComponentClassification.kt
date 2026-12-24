@@ -27,7 +27,6 @@ public inline fun <K> classifyComponents(
     isMarked: (K) -> Boolean,
 ): Boolean {
     classified[root]?.let { return it }
-    // A completed predecessor closure cannot reach a later unseen key; no old SCC can merge with this closure.
     val graph = LinkedHashMap<K, List<K>>()
     val work = ArrayDeque<K>()
     work.addLast(root)
