@@ -89,29 +89,37 @@ internal class BufferStack(
             }
         }
 
+    // A reference no codec resolves reaches the caller after the buffer has closed, so none of its writes stays.
     fun discard(buffer: WriteBuffer) =
         base.criticalSection {
-            val parent = buffer.parent
-            val nestedCommit = parent != null && parent === top && buffer in parent.committed
-            if (buffer !== top && !nestedCommit) {
-                retirementIndex?.flush()
-                return@criticalSection checkNotNull(held) { "Buffer in state ${buffer.state} cannot be discarded now" }
-                    .discard(buffer)
+            val isNestedCommit = buffer.parent?.let { it === top && buffer in it.committed } == true
+            if (buffer === top || isNestedCommit) {
+                val dropped = subtreeSegments(buffer)
+                AutoCloseable { drop(buffer, dropped) }.use {
+                    val isIndexed = dropped.isNotEmpty() && (retirementIndex != null || buffer.enumeration != null)
+                    if (isIndexed) enableRetirement().flush()
+                }
+            } else {
+                val registry = checkNotNull(held) { "Buffer in state ${buffer.state} cannot be discarded now" }
+                var isDecoded = false
+                AutoCloseable { registry.discard(buffer, isDecoded) }.use {
+                    retirementIndex?.flush()
+                    isDecoded = true
+                }
             }
-            val dropped = subtreeSegments(buffer)
-            if (dropped.isNotEmpty()) {
-                val index = retirementIndex ?: buffer.enumeration?.let { enableRetirement() }
-                index?.flush()
-            }
-            if (nestedCommit) checkRetainedReferences(dropped)
-            val audit = DiscardAudit(view, dropped)
-            if (buffer === top) discardSuffix(dropped) else segments.removeAll(dropped)
-            dropped.forEach { retirementIndex?.remove(it) }
-            dropped.forEach(points::removeSegment)
-            if (buffer === top) top = parent else parent?.committed?.remove(buffer)
-            buffer.state = WriteBuffer.State.DISCARDED
-            notify.onRevert(audit.notice())
         }
+
+    // Closes the innermost buffer or a committed child of it and removes [dropped], the segments of its subtree.
+    private fun drop(buffer: WriteBuffer, dropped: Set<Segment>) {
+        if (buffer !== top) checkRetainedReferences(dropped)
+        val audit = DiscardAudit(view, dropped)
+        if (buffer === top) discardSuffix(dropped) else segments.removeAll(dropped)
+        dropped.forEach { retirementIndex?.remove(it) }
+        dropped.forEach(points::removeSegment)
+        if (buffer === top) top = buffer.parent else buffer.parent?.committed?.remove(buffer)
+        buffer.state = WriteBuffer.State.DISCARDED
+        notify.onRevert(audit.notice())
+    }
 
     // The segments of [buffer] and of its committed descendants, each inserted once into one set through an explicit
     // stack, so the cost is the subtree's size at any nesting depth. The set is unordered; callers that need write
@@ -129,11 +137,13 @@ internal class BufferStack(
 
     // Publishes the outermost buffer and its committed children. With no held buffer every segment is theirs. With
     // held buffers the segments after the held projections are theirs: the family is admitted whole before anything
-    // changes, so a refusal leaves the buffer open with every write private.
+    // changes, and so are pending references decoded when a node leaves its registry. A refusal of either leaves the
+    // buffer open with every write private.
     private fun publish(buffer: WriteBuffer) {
         val registry = held
         val prefix = registry?.entries?.size ?: 0
         ExactAdmission(this, base, nodeIds, edgeIds).admit(segments.subList(prefix, segments.size))
+        if (segments.subList(prefix, segments.size).any { it.nodes.deleted.isNotEmpty() }) retirementIndex?.flush()
         if (registry == null) {
             buffer.state = WriteBuffer.State.COMMITTED
             top = buffer.parent
@@ -167,7 +177,6 @@ internal class BufferStack(
     // Write order inside a segment: an entity exists before its change, an edge's endpoints before the edge, and
     // an edge is deleted before a node it touches.
     internal fun publish(segment: Segment) {
-        if (segment.nodes.deleted.isNotEmpty()) retirementIndex?.flush()
         base.atomic {
             segment.nodes.added.forEach { (id, properties) -> nodeIds.bind(id, base.addNodeContents(properties)) }
             segment.nodes.changed.forEach { (id, changes) -> base.setNodeContents(nodeIds.baseOrThrow(id), changes) }

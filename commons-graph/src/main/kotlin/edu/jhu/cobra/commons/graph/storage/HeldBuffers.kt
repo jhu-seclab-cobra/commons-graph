@@ -127,13 +127,16 @@ internal class HeldBuffers(
     /** Every segment in write order: the segments of each held buffer, then those written since. */
     fun allSegments(): List<Segment> = entries.values.flatMap { it.own } + segmentsSinceHold()
 
-    /** Releases [buffer] and drops its writes and those of its committed children. */
-    fun discard(buffer: WriteBuffer) =
+    /**
+     * Releases [buffer] and drops its writes and those of its committed children. The check of the retained writes
+     * reads the names in their values only when they are decoded ([isDecoded]).
+     */
+    fun discard(buffer: WriteBuffer, isDecoded: Boolean) =
         base.criticalSection {
             val writes = checkNotNull(entries[buffer]) { "Buffer in state ${buffer.state} cannot be discarded now" }
             val others = entries.values.filter { it !== writes }.flatMap { it.own } + segmentsSinceHold()
             val (nodes, edges) = writes.addedNodes to writes.addedEdges
-            check(others.none { it.references(nodes, edges) || it.payloadNames(nodes) }) {
+            check(others.none { it.references(nodes, edges) || isDecoded && it.payloadNames(nodes) }) {
                 "A retained write refers to an entity the discarded buffer adds"
             }
             val audit = DiscardAudit(view, writes.own)

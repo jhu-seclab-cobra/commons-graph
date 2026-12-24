@@ -19,6 +19,13 @@ Code: `storage/Retirement.kt`
 
 Hold, retirement and discard flush dirty original slots. Callers must flush under the storage lock before removing identities needed by a codec. Each codec must resolve every name at the flush. Later enumeration reuses captured logical IDs after registry removal.
 
+When a codec cannot resolve a name, the flush raises and the exception reaches the caller:
+
+- A discard still closes its buffer. The rows, names, edge edits and dirty slots of the dropped segments leave the index with those segments. A dirty slot of a retained segment stays dirty, and the next flush decodes it or raises again. The discard of a held buffer then checks only which entities the retained writes change, delete or attach an edge to, since a retained write that cannot be decoded cannot be published either.
+- A hold leaves its buffer open. The commit of an outermost buffer that deletes nodes flushes before its first change, so it also leaves the buffer open with every write private.
+
+An index whose buffers are all closed therefore holds no row, name, edge edit or dirty slot, also after a failed flush.
+
 Code: `storage/RetirementIndex.kt`, `storage/RetirementRows.kt`
 
 ### RetirementImages

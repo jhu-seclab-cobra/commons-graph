@@ -8,9 +8,16 @@
  * - `discard_afterHeldReleaseKeepsTheOpenSuffix` -- releasing a held prefix leaves the open child removable.
  * - `discard_afterHeldRetirementKeepsTheOpenSuffix` -- replacing a held projection leaves the open suffix intact.
  * - `discard_afterSiblingRetirementKeepsTheOpenSuffix` -- pruning a committed sibling preserves subtree membership.
+ * - `discard_undecodableReferenceClosesTheBuffer` -- a failing flush reaches the caller, the buffer and its parent
+ *   close, the storage reverts, the retirement index holds nothing of them and new writes succeed.
+ * - `discard_undecodableReferenceClosesACommittedChild` -- the parent drops a child whose flush fails and commits.
+ * - `discard_undecodableParentReferenceStaysPending` -- a retained reference raises again when its own buffer closes.
+ * - `discard_undecodableRetainedReferenceReleasesAHeldBuffer` -- a held buffer ends though an open one cannot decode.
+ * - `commit_undecodableReferenceLeavesTheBufferOpen` -- a flush that fails before a publication changes nothing.
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 import edu.jhu.cobra.commons.value.IValue
 import kotlin.test.Test
@@ -141,6 +148,122 @@ internal class WriteBufferDiscardTest {
         assertEquals(emptySet(), view.nodeIDs)
     }
 
+    @Test
+    fun discard_undecodableReferenceClosesTheBuffer() {
+        val base = createGraphStorage()
+        val view = InterpretationStorage(base, ::graphWriteMerge)
+        val stored = view.addNode(emptyMap())
+        val link = view.addEdge(stored, stored, TAG, emptyMap())
+        val parent = view.openBuffer(PartialEnumeration())
+        val child = view.openBuffer()
+        val named = view.addNode(naming(stored))
+        view.atomic { view.setEdgeProperties(link, naming(named)) }
+        view.addEdge(stored, named, TAG, emptyMap())
+        val unresolved = view.addNode(naming(MISSING))
+        val segments = child.segments.toList()
+        val notices = ArrayList<RevertNotice>()
+        view.addRevertListener { notices += it }
+
+        assertDecodeFailure { child.discard() }
+
+        assertEquals(WriteBuffer.State.DISCARDED, child.state)
+        assertEquals(setOf(named, unresolved), notices.single().removed.nodes)
+        parent.discard()
+        base.atomic { base.clearActiveLayer() }
+        assertNotIndexed(parent.stack, segments, link)
+        val later = view.openBuffer(PartialEnumeration())
+        val added = view.addNode(emptyMap())
+        view.flushPendingReferences()
+        later.commit()
+        assertEquals(setOf(added), view.nodeIDs)
+    }
+
+    @Test
+    fun discard_undecodableReferenceClosesACommittedChild() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        val parent = view.openBuffer(PartialEnumeration())
+        val child = view.openBuffer()
+        view.addNode(naming(MISSING))
+        child.commit()
+        val later = view.addNode(emptyMap())
+
+        assertDecodeFailure { child.discard() }
+
+        assertEquals(WriteBuffer.State.DISCARDED, child.state)
+        parent.commit()
+        assertEquals(setOf(later), view.nodeIDs)
+    }
+
+    @Test
+    fun discard_undecodableParentReferenceStaysPending() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        val parent = view.openBuffer(PartialEnumeration())
+        view.addNode(naming(MISSING))
+        val child = view.openBuffer()
+        view.addNode(emptyMap())
+
+        assertDecodeFailure { child.discard() }
+        assertDecodeFailure { parent.discard() }
+
+        assertEquals(WriteBuffer.State.DISCARDED to WriteBuffer.State.DISCARDED, child.state to parent.state)
+        assertEquals(emptySet(), view.nodeIDs)
+        view.flushPendingReferences()
+    }
+
+    @Test
+    fun discard_undecodableRetainedReferenceReleasesAHeldBuffer() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        val held = view.openBuffer(PartialEnumeration())
+        view.addNode(emptyMap())
+        held.hold()
+        val open = view.openBuffer(PartialEnumeration())
+        view.addNode(naming(MISSING))
+
+        assertDecodeFailure { held.discard() }
+        assertDecodeFailure { open.discard() }
+
+        assertEquals(WriteBuffer.State.DISCARDED to WriteBuffer.State.DISCARDED, held.state to open.state)
+        assertEquals(emptySet(), view.nodeIDs)
+    }
+
+    @Test
+    fun commit_undecodableReferenceLeavesTheBufferOpen() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        val stored = view.addNode(emptyMap())
+        val buffer = view.openBuffer(PartialEnumeration())
+        val deleted = view.addNode(emptyMap())
+        view.flushPendingReferences()
+        view.atomic { view.deleteNode(deleted) }
+        view.addNode(naming(MISSING))
+
+        assertDecodeFailure { buffer.commit() }
+
+        assertEquals(WriteBuffer.State.OPEN, buffer.state)
+        assertDecodeFailure { buffer.discard() }
+        assertEquals(setOf(stored), view.nodeIDs)
+    }
+
+    private fun assertDecodeFailure(discard: () -> Unit) =
+        assertEquals(DECODE_FAILURE, assertFailsWith<IllegalStateException> { discard() }.message)
+
+    // The index keeps no segment of [segments], no row, no name and no edit of the stored edge [edge].
+    private fun assertNotIndexed(stack: BufferStack, segments: List<Segment>, edge: Int) {
+        val index = checkNotNull(stack.retirementIndex)
+        segments.forEach { assertFailsWith<NoSuchElementException> { index.getOrder(it) } }
+        assertEquals(emptySet(), index.rows.entries.keys)
+        assertEquals(emptySet(), index.references.outsideNames(emptySet()).toSet())
+        assertEquals(false, index.references.hasOutsideReference(edge, emptySet(), edge = true))
+        index.flush()
+    }
+
+    // Refuses a value that names [MISSING], as a codec does for an entity its registry does not hold.
+    private class PartialEnumeration(
+        private val resolved: ReferenceEnumerationFixture = ReferenceEnumerationFixture(),
+    ) : ReferenceEnumeration by resolved {
+        override fun inContent(name: String, value: PropertyValue): Collection<Int> =
+            resolved.inContent(name, value).onEach { check(it != MISSING) { DECODE_FAILURE } }
+    }
+
     private class Prefix(siblings: Int) {
         val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
         val parent = view.openBuffer()
@@ -191,7 +314,12 @@ internal class WriteBufferDiscardTest {
 
     private companion object {
         const val TAG = "link"
+        const val DECODE_FAILURE = "The value names an entity no registry holds"
+        const val MISSING = Int.MAX_VALUE
         val EMPTY_IDS = StorageEntityIds(emptySet(), emptySet())
+
+        fun naming(node: Int): Map<String, IValue> =
+            mapOf(ReferenceEnumerationFixture.REFERENCE to ReferenceEnumerationFixture.refs(node))
 
         fun removed(nodes: Set<Int>, edge: Int, structure: EdgeStructure): RevertNotice =
             RevertNotice(
