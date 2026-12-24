@@ -28,10 +28,7 @@ import kotlin.io.path.notExists
 
 private val operationLogger = KotlinLogging.logger {}
 
-/**
- * Implementation of [IStorageExporter] and [IStorageImporter] using MapDB for graph data persistence.
- * Provides functionality to export and import graph data between [IStorage] and MapDB files.
- */
+/** Exports an [IStorage] to a MapDB file and imports one back. */
 @Suppress("TooManyFunctions")
 public object MapDbGraphIOImpl : IStorageExporter, IStorageImporter {
     private const val NODE_ID_KEY = "_nid"

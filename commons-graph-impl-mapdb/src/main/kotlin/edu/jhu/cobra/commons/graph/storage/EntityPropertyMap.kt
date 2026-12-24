@@ -9,13 +9,7 @@ import org.mapdb.Serializer
 
 // Design: docs/design-storage-backends.md#mapdb-records
 
-/**
- * A MapDB-backed implementation of [MutableMap] that stores entity properties.
- * This provides a mapping from entity Int IDs to their associated property maps.
- *
- * @param dbManager The MapDB database manager
- * @param name The base name for the database stores
- */
+/** A MapDB-backed map from an entity ID to its property map. */
 internal class EntityPropertyMap(
     dbManager: DB,
     name: String,
@@ -36,11 +30,6 @@ internal class EntityPropertyMap(
 
     private val propertiesMap = dbManager.hashMap("$name-pr", Serializer.STRING, SERIALIZER_IVALUE).createOrOpen()
 
-    /**
-     * Inner class that represents a property map for a specific entity.
-     *
-     * @param eid The entity Int ID
-     */
     inner class PropertyMap(
         private val eid: Int,
     ) : AbstractMutableMap<String, IValue>() {
@@ -179,11 +168,7 @@ internal class EntityPropertyMap(
             return prev
         }
 
-        /**
-         * Applies [delta] to the persisted entries in place: a non-null value writes
-         * the key, a null value removes it. Untouched keys are not rewritten, and the
-         * key set in [identities] is stored once per call rather than once per key.
-         */
+        // A null value removes its key. Untouched keys are not rewritten, and the key set is stored once per call.
         fun update(delta: Map<String, IValue?>) {
             val propKeys = identities[eid] ?: SetVal()
             for ((key, value) in delta) {

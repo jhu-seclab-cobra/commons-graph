@@ -12,16 +12,11 @@ import org.mapdb.Serializer
 private val operationLogger = KotlinLogging.logger {}
 
 /**
- * Shared [IStorage] engine backed by MapDB for off-heap storage of nodes and edges.
+ * [IStorage] base class that keeps nodes, edges and metadata off-heap in MapDB, so a database reopened from file
+ * restores the full graph. Adjacency indices are on-heap and rebuilt from all persisted edges on open. Property
+ * maps are returned as snapshot copies, never live views.
  *
- * Entity properties live in MapDB-backed [EntityPropertyMap]s; edge structure and
- * metadata live in MapDB maps as well, so a database reopened from file restores the
- * full graph. Adjacency indices are on-heap and rebuilt from the persisted edge
- * structure on open. Property maps are returned as snapshot copies, never live views.
- *
- * Subclasses supply the database instance and the concurrency guards: [MapDBStorageImpl]
- * disables MapDB concurrency and passes actions through unguarded; [MapDBConcurStorageImpl]
- * wraps them in a read-write lock.
+ * A subclass supplies the database and the concurrency guards [readGuarded] and [writeGuarded].
  *
  * @param dbManager The MapDB database holding the entity property maps.
  */

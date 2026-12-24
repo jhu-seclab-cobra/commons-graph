@@ -9,15 +9,10 @@ import kotlin.concurrent.write
 // Design: docs/design-storage.md#backend-base-classes
 
 /**
- * Thread-safe implementation of the [IStorage] interface using MapDB for off-heap storage.
- * This implementation uses a [ReentrantReadWriteLock] to ensure thread safety.
- * There are performance overheads for the concurrency features.
- * For normal use cases, use [MapDBStorageImpl] instead.
+ * Thread-safe [IStorage] held off-heap by MapDB: a read-write lock guards each operation. The lock adds overhead,
+ * so use [MapDBStorageImpl] without concurrent access.
  *
- * All storage behavior lives in [AbcMapDBStorage]; this class wraps actions in the lock.
- *
- * @param config Configuration function for initializing the MapDB database.
- *              Defaults to a temporary file-based off-heap configuration.
+ * @param config Configures the MapDB database; the default is a temporary file-backed off-heap database.
  */
 public class MapDBConcurStorageImpl(
     config: DBMaker.() -> DBMaker.Maker = { tempFileDB().fileMmapEnableIfSupported() },
