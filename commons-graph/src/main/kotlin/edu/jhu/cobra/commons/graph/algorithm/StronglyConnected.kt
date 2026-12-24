@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm.md#tarjansccgraph-mapk-collectionk-listsetk
+
 /**
  * The strongly connected components of the directed graph [graph] (Tarjan 1972).
  *

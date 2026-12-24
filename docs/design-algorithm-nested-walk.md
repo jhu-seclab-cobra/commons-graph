@@ -17,6 +17,8 @@ Each frame pairs a list with an iterator of items of type `I`. Lists and leaves 
 
 ### `walkNested`
 
+Code: `algorithm/NestedWalk.kt`
+
 ```kotlin
 public inline fun <V, I, K> walkNested(
     root: V,

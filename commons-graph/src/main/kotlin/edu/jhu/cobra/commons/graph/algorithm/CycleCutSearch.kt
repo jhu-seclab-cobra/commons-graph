@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-cycle-cut-search.md#cyclecutsearchk-r--anycut-r
+
 /**
  * A recursive search over a graph that may hold cycles, which stores the result of a key only when no cycle cut it
  * read lies above the key (the lowlink test of Tarjan's strongly connected components search).

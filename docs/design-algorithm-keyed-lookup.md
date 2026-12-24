@@ -19,6 +19,8 @@ candidate elements to serve a batch of lookups. Steps and bounds: [Keyed lookup]
 
 ### `keyedLookup(pointRead: ((K) -> E?)?, scan: () -> Sequence<E>, keyOf: (E) -> K): (K) -> E?`
 
+Code: `algorithm/KeyedLookup.kt`
+
 - **Visibility:** Public; `K` is any type with stable equality and hash code when indexed, `E` is non-null.
 - **Responsibility:** Provide a per-key lookup function backed either by `pointRead` or by a single index of `scan`.
 - **Behavior:** When `pointRead` is non-null, returns `pointRead` directly and never calls `scan` or `keyOf`. When

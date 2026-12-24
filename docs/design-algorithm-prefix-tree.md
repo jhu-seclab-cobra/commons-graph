@@ -14,6 +14,8 @@ The classes live in `edu.jhu.cobra.commons.graph.algorithm` in the core `commons
 
 ### `PrefixTree<K : Any>`
 
+Code: `algorithm/PrefixTree.kt`
+
 - **Visibility:** Public final class with a public constructor that takes no argument; the node it makes is a root.
 - **Responsibility:** Hold the sequences added to it as one node for each distinct prefix.
 - **State:** A private `HashMap<K, PrefixTree<K>>` of the children, and the shape, built on first read.
@@ -43,6 +45,8 @@ The classes live in `edu.jhu.cobra.commons.graph.algorithm` in the core `commons
 - **Behavior:** Makes a root and calls `add` with each sequence in order. No sequence gives the root alone.
 
 ### `PrefixShape<K : Any>(children: Map<K, PrefixShape<K>>)`
+
+Code: `algorithm/PrefixShape.kt`
 
 - **Visibility:** Public data class; equality and hash code are structural, so two shapes with the same keys at the same positions are equal and have one hash code.
 - **Responsibility:** A value that stands for the part of a tree below a node and can serve as a part of a map key or a cache key.

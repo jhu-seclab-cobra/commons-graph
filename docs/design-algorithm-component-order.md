@@ -14,6 +14,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 
 ### `NodeRanking<K>` (public)
 
+Code: `algorithm/NodeRanking.kt`
+
 - **Responsibility:** Hold the ranking of one graph and tell when new edges make it stale.
 - **State:** The last ranked graph (kept by reference), `required`, `ranks`, `builds` and `isDirty`. `required` is writable by the caller; the other three change only through `rebuild` and `observeEdge`.
 - **Methods:** `rebuild(graph)` ranks a graph and returns the ranks; `observeEdge(from, to)` records one edge the caller met.
@@ -22,6 +24,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 ## Function Specifications
 
 ### `scheduleComponents(graph: Map<K, Collection<K>>, readyOrder: Comparator<Set<K>>): List<Set<K>>`
+
+Code: `algorithm/ComponentSchedule.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Return the components of `graph` in an order where each component follows every distinct component it depends on, choosing among the components that may come next by `readyOrder`.
@@ -32,6 +36,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 - **Verification:** `ComponentScheduleTest`.
 
 ### `dependentClosure(graph: Map<K, Collection<K>>, joins: (Set<K>) -> Boolean): Set<K>`
+
+Code: `algorithm/DependentClosure.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Return the nodes of the components `joins` accepts and of every component that depends on a returned component.

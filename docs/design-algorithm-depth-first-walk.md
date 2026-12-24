@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/DepthFirstWalk.kt`
+
 - **Classes:** None; two public functions in `DepthFirstWalk.kt`, one per overload.
 - **Relationships:** The two overloads share no code; the keyed one adds a seen set to the body of the other. The
   breadth-first walk and the filtered reachability of [Walk](design-algorithm-walk.md) are siblings: they mark a key

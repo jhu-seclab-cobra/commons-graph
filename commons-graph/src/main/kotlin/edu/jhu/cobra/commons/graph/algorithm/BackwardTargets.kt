@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-backward-targets.md#backwardtargets
+
 /**
  * Tells each target of one body whether a jump with the same key starts after it, so a target a later jump returns to
  * is a backward target. A target is marked when the largest [offset] among the jumps whose [jumpKey] equals its

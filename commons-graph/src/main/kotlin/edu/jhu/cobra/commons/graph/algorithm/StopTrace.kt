@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-tagged-stops.md#traceroots-iterablep-accepted-v---boolean-cancel----unit-mapv-stoptracep-r
+
 /**
  * What [TaggedStops.trace] retains for one stopped value: the positions it visited, the positions where the value
  * stopped directly, and the readers it followed back to their sources.

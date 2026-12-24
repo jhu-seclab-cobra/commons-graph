@@ -21,6 +21,8 @@ Storage or Node ID type: the key type `K` and the result type `R` are type param
 
 ### `CycleCutSearch<K, R : Any>(cut: R)`
 
+Code: `algorithm/CycleCutSearch.kt`
+
 - **Responsibility:** Run one recursive search over keys that may form cycles, and keep the results that no open
   expansion can still change.
 - **State:** The keys on the stack with their depth, the stored results by key, and the lowest depth read by the

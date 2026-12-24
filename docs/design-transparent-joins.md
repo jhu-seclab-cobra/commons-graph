@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/TransparentMembers.kt`
+
 - **Classes:** None; each function keeps its state in locals of one call.
 - **Relationships:** `expandTransparentMembers` and `memberEdgeTo` read the same caller function `members` and the same test `transparent`, and are independent of each other.
 - **Abstract:** None.

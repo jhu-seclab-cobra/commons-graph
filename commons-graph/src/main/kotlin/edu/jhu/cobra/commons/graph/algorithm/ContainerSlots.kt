@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-container-slots.md#walkslots
+
 /**
  * Binds nonempty slot reads in breadth-first order, expanding the first container per stable identifier.
  *

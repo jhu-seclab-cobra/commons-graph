@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-role-lookup.md#rolelookuproles-listr-owner-p---p-position-r-p---p-exists-p---boolean
+
 /**
  * Finds the owner and the role of a position: the position is the one a role names for its owner. [lookup] reads the
  * owner of the position with [owner], then tries the [roles] in order and takes the first role whose [position] for

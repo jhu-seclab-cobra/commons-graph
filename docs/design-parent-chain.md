@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/ParentChain.kt`
+
 - **Classes:** None; the functions keep their state in locals of one call.
 - **Relationships:** `memoizedParentSearch` has two forms; the form for items that are their own keys calls the form with a key function. `forEachOnChain`, `firstOnChain` and `countOnChain` are independent loops over the same kind of chain; none calls the search.
 - **Abstract:** None.
@@ -13,6 +15,8 @@ The functions live in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 ## Function Specifications
 
 ### `memoizedParentSearch(start: N, cache: MutableMap<K, A>, keyOf: (N) -> K, decide: (N) -> A?, parent: (N) -> N?, atEnd: (N) -> A): A`
+
+Code: `algorithm/ParentSearch.kt`
 
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations, so the explicit API mode accepts it. The four function parameters are inlined into the caller, so a search allocates no lambda object.
 - **Responsibility:** Find the answer of the first decisive item on the parent chain of `start` and store it under every key the search walked.

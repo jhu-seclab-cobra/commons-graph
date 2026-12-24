@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-relation-classes.md#relationclasseselements-liste-related-e-e---boolean-setsete
+
 /**
  * Groups [elements] into the classes that [related] joins and returns the classes of two or more elements. Each
  * element starts in a class of its own. The unordered pairs are visited once, in list order (by [visitPairs] with

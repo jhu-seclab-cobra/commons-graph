@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-parallel-targets.md#paralleltargetv-lvertex-v-labels-setl
+
 /**
  * A resolved target vertex paired with the union of labels collected across every edge reaching that target.
  *

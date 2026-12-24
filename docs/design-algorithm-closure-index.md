@@ -16,6 +16,8 @@ is the first result. The second result maps vertices to lists of the original re
 
 ### `closureIndex`
 
+Code: `algorithm/ClosureIndex.kt`
+
 ```kotlin
 public fun <V, R> closureIndex(
     starts: Collection<V>,

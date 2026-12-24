@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-matching-ancestor.md#firstmatchingancestor
+
 /**
  * Returns the first ancestor of [start] for which [matches] accepts the parent and its immediate child.
  *

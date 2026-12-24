@@ -16,6 +16,8 @@ A null visitor result denotes expansion. Both version type `V` and result type `
 
 ### `foldVersions`
 
+Code: `algorithm/VersionFold.kt`
+
 ```kotlin
 public inline fun <V : Any, R : Any> foldVersions(
     start: V?,

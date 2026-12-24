@@ -12,7 +12,9 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ## Function Specifications
 
-### `canonicalVertices(vertices: Iterable<V>, identityOf: (V) -> I, idOf: (V) -> NodeID, orderKey: (I) -> String): List<V>`
+### `canonicalVertices(vertices: Iterable<V>, identityOf: (V) -> I, idOf: (V) -> NodeID, orderKey: (I) -> String): List<V>` <a id="canonicalvertices"></a>
+
+Code: `algorithm/CanonicalVertices.kt`
 
 - **Visibility:** Public `inline`; `V` is non-null, `I` has stable equality and hash code. It calls only Kotlin standard library declarations and the public `NodeID`, so the explicit API mode accepts it.
 - **Responsibility:** Reduce vertices to one vertex for each identity, the vertex with the lowest ID, ordered by the text key of the identity.

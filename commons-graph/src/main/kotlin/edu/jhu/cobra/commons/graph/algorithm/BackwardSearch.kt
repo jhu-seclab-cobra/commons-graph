@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-closures.md#memoizedbackwardsearch
+
 /**
  * Whether [start] has a predecessor, direct or indirect, for which [matches] holds, with the answers of the keys the
  * search reached stored in [cache].

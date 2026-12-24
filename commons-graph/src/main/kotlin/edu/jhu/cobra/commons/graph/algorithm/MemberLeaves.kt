@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-closures.md#foreachmemberleafroots-iterablev-keyof-v---k-members-v---listv-leaf-v---unit
+
 /**
  * Hands each leaf under [roots] to [leaf], walking the members of each vertex depth first with a stack.
  *

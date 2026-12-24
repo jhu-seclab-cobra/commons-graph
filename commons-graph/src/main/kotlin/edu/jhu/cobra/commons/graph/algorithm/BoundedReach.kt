@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-reverse-search.md#design-overview
+
 /**
  * The keys one [boundedBackwardSearch] reached.
  *

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-walk.md#design-overview
+
 /**
  * Hands each item reachable from [start] to [visit], breadth first, with the start excluded.
  *

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-state-walk.md#walkstates
+
 /**
  * Visits states from [seeds], keeping the first state for each [keyOf] at insertion. Append seeds
  * and then the results of each [expand] in iteration order. Use [take] to remove and return exactly

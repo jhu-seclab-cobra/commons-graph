@@ -14,6 +14,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 
 ### `nearestTargets(targets: Iterable<N>, incoming: (N) -> Iterable<N>): NearestTargets<N>`
 
+Code: `algorithm/NearestTargets.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Compute the distance and the first shortest successor of every node that reaches a target.
 - **Behavior:** Each target is stored as its own successor at distance 0 and queued in the order given. The queue is read from its front; for each node, each node of `incoming(node)` that has no successor yet gets the node as its successor and the node's distance plus one, and is queued.

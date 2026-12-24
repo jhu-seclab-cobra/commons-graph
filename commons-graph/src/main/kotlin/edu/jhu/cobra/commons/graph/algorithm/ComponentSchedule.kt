@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.algorithm
 
 import java.util.PriorityQueue
 
+// Design: docs/design-algorithm-component-order.md#schedulecomponentsgraph-mapk-collectionk-readyorder-comparatorsetk-listsetk
+
 /**
  * Places the strongly connected components of [graph] so that a component comes after every distinct component it has
  * an edge into, and among the components that may be placed next takes the one [readyOrder] ranks first.

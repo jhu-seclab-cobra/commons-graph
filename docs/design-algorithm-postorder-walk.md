@@ -20,6 +20,8 @@ Storage or Node ID type: the item type `T` and the key type `K` are type paramet
 
 ### `postorderSequence(root: T, children: (T) -> Sequence<T>, keyOf: (T) -> K): Sequence<T>`
 
+Code: `algorithm/PostorderWalk.kt`
+
 - **Visibility:** Public; not `inline`, since the body runs inside a sequence builder. `K` has stable equality and
   hash code.
 - **Responsibility:** Yield the items reachable from `root` in finish order, without recursion.

@@ -16,6 +16,8 @@ into sets. Here each target keeps its own `LinkedHashSet` directly through the
 
 ### `Sequence<E>.targetsAndOwners(endpoints: (E) -> K, targets: (E) -> Set<T>, owner: (E) -> O)`
 
+Code: `algorithm/EdgeTargets.kt`
+
 - **Responsibility** — Index targets by endpoint key and owners by target.
 - **Input** — A finite sequence with finite target sets. Keys, targets and owners have stable equality
   and hash codes. The supplied sets must remain unchanged while the result is in use.

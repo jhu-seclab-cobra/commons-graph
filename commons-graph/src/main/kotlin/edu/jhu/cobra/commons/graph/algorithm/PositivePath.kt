@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-positive-search.md#haspositivepathtostart-n-neighbors-n---iterablen-matches-n---boolean-boolean
+
 /**
  * Whether a path of at least one step leads from [start] to a node for which [matches] holds, searched breadth first.
  *

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-adjacency-by-sites.md#adjacencybysites
+
 /**
  * Projects a two-step relation over [vertices]—from each vertex to its intermediate [sites], and from each site to
  * its [targets]—into a map from each vertex key [idOf] to the distinct target keys of all its sites.

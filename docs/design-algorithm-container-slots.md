@@ -16,6 +16,8 @@ by `isContainer`. The caller chooses the identifier type `K` and slot type `S`.
 
 ### `walkSlots`
 
+Code: `algorithm/ContainerSlots.kt`
+
 ```kotlin
 public inline fun <V, K, S> walkSlots(
     seeds: Iterable<V>,

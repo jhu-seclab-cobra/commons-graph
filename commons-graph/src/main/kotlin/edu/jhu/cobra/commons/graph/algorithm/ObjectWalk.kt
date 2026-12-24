@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.algorithm
 import java.util.Collections
 import java.util.IdentityHashMap
 
+// Design: docs/design-algorithm-object-walk.md#collectobjectidsseeds-iterablen-successors-n---iterablen-identifiersof-n---iterablei-seti
+
 /**
  * The identifiers carried by the objects reachable from [seeds], in the order a left-first depth-first walk meets them.
  *

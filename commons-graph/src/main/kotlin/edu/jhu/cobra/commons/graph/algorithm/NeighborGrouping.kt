@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-neighbor-grouping.md#design-overview
+
 /**
  * The distinct neighbors of each source in these pairs of a source and an optional neighbor. A pair without a
  * neighbor adds none, so a source that occurs only with null has no entry.

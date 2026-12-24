@@ -14,7 +14,9 @@ A completed predecessor closure cannot reach a later unseen key, so no earlier s
 
 ## Function Specifications
 
-### `classifyComponents(root: K, classified: MutableMap<K, Boolean>, predecessors: (K) -> Iterable<K>, isMarked: (K) -> Boolean): Boolean`
+### `classifyComponents(root: K, classified: MutableMap<K, Boolean>, predecessors: (K) -> Iterable<K>, isMarked: (K) -> Boolean): Boolean` <a id="classifycomponents"></a>
+
+Code: `algorithm/ComponentClassification.kt`
 
 - **Visibility:** Public `inline`; calls only Kotlin standard library declarations and `tarjanScc`, so callers allocate no lambda object.
 - **Responsibility:** Classify `root` and every unclassified key reachable from it over `predecessors` by whether its strongly connected component in that expansion holds a key accepted by `isMarked`, and retain every component's boolean in `classified`.

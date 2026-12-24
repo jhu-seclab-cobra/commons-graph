@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/Walk.kt`
+
 - **Classes:** None; the three functions keep their state in locals of one call.
 - **Relationships:** `breadthFirstSequence` wraps `forEachBreadthFirst` in a sequence builder, so the library has one
   breadth-first mechanism. `reachableKeys` is independent of both.

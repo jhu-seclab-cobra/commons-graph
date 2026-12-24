@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-acquisition-and-checks.md#acquireall
+
 /**
  * Looks up each of [keys] in order and immediately calls [validate] on each value found.
  * Only after all checks pass, calls [create] in order for each missing position.

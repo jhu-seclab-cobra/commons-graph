@@ -9,6 +9,8 @@ The caller supplies the step and owns its side effects. The function keeps no st
 
 ### `replayInputs(starting: Set<S>, inputs: List<I>, step: (S, I) -> Iterable<S>): Set<S>`
 
+Code: `algorithm/StateReplay.kt`
+
 Return the states reached from `starting` after applying `inputs` in list order.
 For each input, call `step` once per current state in iteration order and consume its entire result
 before the next call. A fresh `LinkedHashSet` preserves the first occurrence of each returned state

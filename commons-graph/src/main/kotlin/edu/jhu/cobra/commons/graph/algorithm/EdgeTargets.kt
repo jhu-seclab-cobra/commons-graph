@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-edge-targets.md#sequenceetargetsandownersendpoints-e---k-targets-e---sett-owner-e---o
+
 /**
  * Indexes targets and owners in one pass over the edges, with one map assignment per edge and one
  * set insertion per edge and target pair. Exceptions from the supplied functions propagate unchanged.

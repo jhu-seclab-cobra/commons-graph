@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.algorithm
 
 import edu.jhu.cobra.commons.graph.NodeID
 
+// Design: docs/design-algorithm-control-dependence.md#controldependence
+
 /**
  * The control dependence pairs of the flow graph [successors] that ends at [exit] (Ferrante, Ottenstein and Warren
  * 1987). A node n depends on a decision d when n lies on the dominator-tree path from a target of d up to the

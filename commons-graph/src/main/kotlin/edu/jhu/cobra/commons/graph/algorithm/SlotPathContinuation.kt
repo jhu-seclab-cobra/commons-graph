@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-slot-path-continuation.md#slotpathtremainingowed-lists-position-int-s---t-step-t---s-listslotpatht
+
 /**
  * The slot paths that remain after consuming [owed] along this [SlotPath].
  *

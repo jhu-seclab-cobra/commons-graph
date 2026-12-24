@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-pair-visits.md#visitpairsitems-lista-eligible-a---boolean-visit-a-a---boolean-boolean
+
 /**
  * Hands each unordered pair of [items] to [visit] once, with the eligible items first. Each eligible item, in list
  * order, is paired with every later eligible item and then with every item that is not eligible; two items that are

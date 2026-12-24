@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-acquisition-and-checks.md#requireminimumchildren
+
 /**
  * Reads [bound] once for [node]. If present, counts [children] once and throws the result of
  * [failure] with the node, label, minimum and actual count when too few children are present.

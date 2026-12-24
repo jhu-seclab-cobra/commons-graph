@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/BoundedReach.kt`
+
 - **Classes:** One public class, `BoundedReach<K>`, the result of one search; it holds two sets and is not changed after construction.
 - **Relationships:** `memoizedBackwardSearch` ([closures](design-closures.md)) answers whether one match is reachable and caches answers by key; this search returns the whole set of keys reached backward and the set of keys it stopped at, and keeps no cache. `reachableKeys` ([walk](design-algorithm-walk.md)) walks forward from an item and always includes the start; this search takes no item type, tells a stopped key from a rejected key, and leaves the start out unless a cycle reaches it.
 - **Abstract:** None.

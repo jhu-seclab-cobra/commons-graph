@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-backward-proof.md#provesbackwardtogoal
+
 /**
  * Whether every backward path from [start] holds at each point and a goal point was reached, within a budget that
  * [spend] meters.

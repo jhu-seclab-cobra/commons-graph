@@ -29,7 +29,9 @@ for and the node that stands for a component on its side. Algorithm steps and bo
 
 ## Function Specifications
 
-### `controlDependence(successors: Map<NodeID, List<NodeID>>, exit: NodeID, project: (NodeID) -> NodeID, exitRepresentative: (Set<NodeID>) -> NodeID): List<Pair<NodeID, NodeID>>`
+### `controlDependence(successors: Map<NodeID, List<NodeID>>, exit: NodeID, project: (NodeID) -> NodeID, exitRepresentative: (Set<NodeID>) -> NodeID): List<Pair<NodeID, NodeID>>` <a id="controldependence"></a>
+
+Code: `algorithm/ControlDependence.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Compute control dependence using the Dominator tree of the reversed graph rooted at exit.

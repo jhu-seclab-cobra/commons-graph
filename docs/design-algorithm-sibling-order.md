@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/SiblingOrder.kt`
+
 Two public inline functions in `SiblingOrder.kt` in the package `edu.jhu.cobra.commons.graph.algorithm` use Kotlin lists
 and caller-supplied functions. The caller selects the parent edge, identifies equal steps and decides
 whether the first two differing edges belong to one ordered list of siblings. Neither function

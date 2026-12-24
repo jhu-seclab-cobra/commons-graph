@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-component-order.md#noderankingk-public
+
 /**
  * The ranking of the nodes of one graph by the position of each node in the flattened [tarjanScc] order, with the
  * rule that says when new edges may have made it stale.

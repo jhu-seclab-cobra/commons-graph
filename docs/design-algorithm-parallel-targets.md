@@ -21,6 +21,8 @@ class untouched. Algorithm steps and bounds: [Parallel targets and shared search
 
 ### `SourcePosition(path: String, offset: Int)`
 
+Code: `algorithm/SourcePosition.kt`
+
 - **Visibility:** Public data class implementing `Comparable<SourcePosition>`.
 - **Responsibility:** Represent a source coordinate as a file path and an offset within that file.
 - **State:** `path: String` and `offset: Int`. Compares `path` lexicographically first, then `offset` numerically;
@@ -28,6 +30,8 @@ class untouched. Algorithm steps and bounds: [Parallel targets and shared search
 - **Lifetime:** Immutable value type.
 
 ### `ParallelTarget<V, L>(vertex: V, labels: Set<L>)`
+
+Code: `algorithm/ParallelTarget.kt`
 
 - **Visibility:** Public data class; `V` and `L` are covariant.
 - **Responsibility:** Pair one resolved vertex with the union of labels from every edge targeting it.
@@ -61,6 +65,8 @@ class untouched. Algorithm steps and bounds: [Parallel targets and shared search
   target, tie-breaking by identifier and `("", 0)` ordering.
 
 ### `Sequence<R>.sharedSearch(targetOf: (R) -> T, search: (T) -> S): List<Pair<R, S>>`
+
+Code: `algorithm/SharedSearch.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Run `search` once per distinct target across requests and pair each request with its result.

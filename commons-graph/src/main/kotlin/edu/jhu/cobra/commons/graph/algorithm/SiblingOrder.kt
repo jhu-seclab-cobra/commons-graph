@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-sibling-order.md#design-overview
+
 /**
  * Returns the edges of a finite parent chain in order from the top down to [start].
  *

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-parallel-targets.md#sourcepositionpath-string-offset-int
+
 /**
  * A source coordinate formed by a file [path] and an [offset] within that file.
  *

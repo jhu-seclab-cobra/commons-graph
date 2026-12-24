@@ -14,6 +14,8 @@ The class lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commons-
 
 ### `SingleParentChain<S, K>(start: S, keyOf: (S) -> K, countsStart: Boolean = true, parents: (S) -> List<S>?)`
 
+Code: `algorithm/SingleParentChain.kt`
+
 - **Responsibility:** Own one walk from `start` along the only parent of each state.
 - **State:** The met keys and the current state, held inside the sequence of `states`; the end reason `end`.
 - **Members:** `states: Sequence<S>`, lazy and iterable once, gives `start` and then each next state. `end: End?` is null until `states` was iterated to its last state and then holds the reason.

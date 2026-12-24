@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-memoized-rewrite.md#memoizedrewrite
+
 /**
  * Returns the ordered replacement of [root]. Each [isLeaf] match gives [mapLeaf] without a cache lookup.
  * Other visits reuse a completed result by [keyOf] or return the current vertex alone at an active key.

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-slot-path.md#design-overview
+
 /**
  * A finite path through caller-chosen slots: a start and, for each slot, the set of slots that may follow it.
  *

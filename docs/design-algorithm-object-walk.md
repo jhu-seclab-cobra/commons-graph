@@ -29,6 +29,8 @@ replaceable cells and unions, that carries identifiers. Algorithm steps and boun
 
 ### `collectObjectIds(seeds: Iterable<N>, successors: (N) -> Iterable<N>, identifiersOf: (N) -> Iterable<I>): Set<I>`
 
+Code: `algorithm/ObjectWalk.kt`
+
 - **Visibility:** Public; `N` is non-null, `I` is any type with stable equality and hash code.
 - **Responsibility:** Return the identifiers carried by every object reachable from the seeds.
 - **Behavior:** Walk depth first. A seed or successor that was visited before is skipped; otherwise the walk adds

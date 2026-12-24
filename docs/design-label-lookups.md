@@ -17,11 +17,15 @@ A missing ordinary label raises the error below.
 
 ### `firstPresentUpTo(start: K, parent: (K) -> K?, stop: K, includeStart: Boolean = true, read: (K) -> R?): R?`
 
+Code: `algorithm/FirstPresentUpTo.kt`
+
 This inline function in `algorithm` accepts non-null elements and a finite chain ending at the stop or a null parent.
 It returns the first non-null value through the stop, including an empty collection, or null on a miss.
 Setting `includeStart` to false skips only the initial read. The stop still applies at the start.
 
 ### `firstGroupInOrder(records: Iterable<T>, keyOf: (T) -> K, order: Iterable<K>): List<T>`
+
+Code: `algorithm/FirstGroupInOrder.kt`
 
 This inline function in `algorithm` accepts finite inputs and keys with stable equality and hash codes.
 It returns the records of the first represented key in the supplied order, in record order, or an empty list.

@@ -14,6 +14,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 
 ### `TreeFrame<M, R>`
 
+Code: `algorithm/TreeFrame.kt`
+
 - **Responsibility:** One open value of the tree: it hands out its members, takes the result of each member after that member finished, and gives its own result.
 - **Methods:** `hasNext(): Boolean`; `next(): M`, called only after `hasNext` returned true; `accept(result: R)`, called after the frame of the member last returned by `next` finished; `finish(): R`, called once after `hasNext` returned false.
 - **Values:** Each frame supplies its own `finish` result. A nullable `R` permits null, including at a leaf.

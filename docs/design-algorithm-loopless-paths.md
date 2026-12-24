@@ -19,6 +19,8 @@ and bounds: [Loopless path search](spec-algorithm-loopless-paths.md).
 
 ### `RankedEdge<P>(rank: Int, payload: P, target: Int)`
 
+Code: `algorithm/RankedEdge.kt`
+
 - **Visibility:** Public class; `P` is covariant and may be null.
 - **Responsibility:** Hold one directed edge: where it leads, its place among its source's edges and a caller value.
 - **State:** `rank` is the place of the edge among the edges leaving the same node in tie order; `payload` is the
@@ -35,6 +37,8 @@ and bounds: [Loopless path search](spec-algorithm-loopless-paths.md).
 
 ### `PathSet<P>(prefix: RankedPath<P>, excluded: List<RankedEdge<P>>, shortest: RankedPath<P>)`
 
+Code: `algorithm/PathSet.kt`
+
 - **Visibility:** Public class; `P` is covariant.
 - **Responsibility:** Describe a set of loopless paths to the target by its prefix, its excluded edges and its
   shortest member.
@@ -48,6 +52,8 @@ and bounds: [Loopless path search](spec-algorithm-loopless-paths.md).
 
 ### `PathSearchResult<P>(kept: List<RankedPath<P>>, dropped: List<PathSet<P>>)`
 
+Code: `algorithm/PathSearchResult.kt`
+
 - **Visibility:** Public class; `P` is covariant.
 - **Responsibility:** Return what one search keeps and what it leaves open.
 - **State:** `kept` lists the kept paths, shortest first and, among equal lengths, in tie order. `dropped` lists the
@@ -57,6 +63,8 @@ and bounds: [Loopless path search](spec-algorithm-loopless-paths.md).
 - **Lifetime:** Immutable.
 
 ### `LooplessPathSearch<P>(out, sources, start, onSpurSearch = {})`
+
+Code: `algorithm/LooplessPathSearch.kt`
 
 - **Visibility:** Public class.
 - **Responsibility:** Find the shortest path from `start` to a target and up to a given number of further shortest

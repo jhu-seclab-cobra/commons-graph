@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-reverse-postorder.md#reversepostorderroot-k-successors-k---iterablek-listk
+
 /**
  * Returns each key reachable from [root] once, in reverse depth-first finish order. Each key is
  * marked at discovery and [successors] is requested once then, in caller iteration order.

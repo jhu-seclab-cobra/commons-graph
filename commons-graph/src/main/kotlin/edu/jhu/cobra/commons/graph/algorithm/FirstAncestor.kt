@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-acquisition-and-checks.md#firstancestoror
+
 /**
  * Returns the first element accepted by [matches] on the finite acyclic chain beginning at [start].
  * Reads [parentOf] only after rejection and calls [otherwise] only on reaching a null parent.

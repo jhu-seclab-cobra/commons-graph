@@ -16,6 +16,8 @@ entry keys. Only the vertex participates in the visit test. Entry keys have a se
 
 ### `forEachVisibleEntry`
 
+Code: `algorithm/VisibleEntries.kt`
+
 ```kotlin
 public inline fun <V, E, K> forEachVisibleEntry(
     starts: Iterable<Pair<V, Set<K>>>,

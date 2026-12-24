@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-level-reads.md#readlevels
+
 /**
  * Reads the candidates a frontier reaches level by level, one batch per level, taking from each group the first
  * candidate that is eligible.

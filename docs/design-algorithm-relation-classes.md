@@ -14,6 +14,8 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ### `relationClasses(elements: List<E>, related: (E, E) -> Boolean): Set<Set<E>>`
 
+Code: `algorithm/RelationClasses.kt`
+
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations and the public `visitPairs`, so the explicit API mode accepts it. `related` is inlined into the caller.
 - **Responsibility:** Join the elements that a chain of related pairs connects into one class and return the classes of two or more elements.
 - **Behavior:** Each element starts in a class of its own. The unordered pairs are visited once in list order, the earlier element first. A pair whose two elements are in one class is skipped without calling `related`. For another pair, `related` is called, and when it answers true the two classes merge. The relation needs no transitivity: the merge makes the classes transitive.

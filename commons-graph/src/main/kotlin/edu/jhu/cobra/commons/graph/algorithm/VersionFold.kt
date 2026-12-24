@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-version-fold.md#foldversions
+
 /**
  * Folds from [initial] with [combine] in first-pop order, starting at [start].
  *

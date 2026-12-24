@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-tagged-stops.md#taggedstopsv-p-rtableat-readersof-receiverof-sourceof
+
 /**
  * The stops of values at positions, each stored once per tag, with delivery of a first stop to the readers of its
  * position, and the backward walk from the stops of chosen positions.

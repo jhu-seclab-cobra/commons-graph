@@ -18,6 +18,8 @@ table key or any other items. Steps and bounds: [Ambiguous groups](spec-algorith
 
 ### `Iterable<T>.ambiguousGroupMembers(eligible, keyOf, accepts): Set<T>`
 
+Code: `algorithm/AmbiguousGroups.kt`
+
 - **Visibility:** Public; `T` and `K` are any types with stable equality and hash code, and `K` is non-null.
 - **Responsibility:** Return the items of the groups of two or more eligible items whose every item is accepted.
 - **Behavior:** Group the eligible items by `keyOf`; ignore the items whose key is null; keep the groups that hold two

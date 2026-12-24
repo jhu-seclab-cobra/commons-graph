@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-loopless-paths.md#looplesspathsearchpout-sources-start-onspursearch--
+
 // Shortest first; among equal lengths the path whose first differing edge has the lower rank first.
 private val SHORTEST_FIRST =
     Comparator<PathSet<*>> { left, right ->

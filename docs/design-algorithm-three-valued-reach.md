@@ -12,7 +12,9 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ## Function Specifications
 
-### `reachesOrUnknown(start: N, neighbors: (N) -> Iterable<N>, isGoal: (N) -> Boolean, isIncomplete: (N) -> Boolean): Boolean?`
+### `reachesOrUnknown(start: N, neighbors: (N) -> Iterable<N>, isGoal: (N) -> Boolean, isIncomplete: (N) -> Boolean): Boolean?` <a id="reachesorunknown"></a>
+
+Code: `algorithm/ThreeValuedReach.kt`
 
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations and a public function of the package. The three function parameters are inlined into the caller.
 - **Responsibility:** Answer `true` when a path of at least one step reaches a goal, and otherwise tell a definite miss (`false`) from a miss that an incomplete state leaves open (`null`).

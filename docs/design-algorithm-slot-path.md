@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/SlotPath.kt`
+
 - **Classes:** Public data class `SlotPath<T>` holds one path; no other class.
 - **Relationships:** `prependSlots` and `concatenateSlots` each read their arguments and return a new `SlotPath`.
 - **Abstract:** None.

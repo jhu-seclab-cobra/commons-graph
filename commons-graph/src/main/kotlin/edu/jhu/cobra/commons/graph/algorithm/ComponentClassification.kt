@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-component-classification.md#classifycomponents
+
 /**
  * Classifies [root] and every unclassified key reachable from it over [predecessors] by whether its strongly
  * connected component in that expansion holds a key accepted by [isMarked], recording the result for every key of

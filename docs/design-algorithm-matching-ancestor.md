@@ -16,6 +16,8 @@ of the chain with a null parent.
 
 ### `firstMatchingAncestor`
 
+Code: `algorithm/MatchingAncestor.kt`
+
 ```kotlin
 public inline fun <N : Any> firstMatchingAncestor(
     start: N,

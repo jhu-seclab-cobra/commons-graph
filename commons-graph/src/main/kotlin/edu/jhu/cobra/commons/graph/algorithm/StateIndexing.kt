@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-state-interning.md#indexstatesroots-iterables-keyof-s---k-expand-s-p-s---unit---unit-indexedstategraphs-p
+
 /**
  * Numbers the states reachable from the [roots] in the order they are first reached and records the transitions
  * between them.

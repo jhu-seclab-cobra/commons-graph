@@ -16,6 +16,8 @@ There are no new types. Each call owns its stack, visited set and insertion-orde
 
 ### `collectTerminalAnswers(seeds: Iterable<S>, step: (S, (A) -> Nothing?) -> List<S>?): Set<A>`
 
+Code: `algorithm/TerminalAnswers.kt`
+
 - **Responsibility** — Collect the answers of reachable terminal states.
 - **Input** — Finite seeds and predecessor lists over finitely many states. States and answers have stable
   equality and hash codes. For each new state, `step` returns its list or returns `terminal(answer)`.

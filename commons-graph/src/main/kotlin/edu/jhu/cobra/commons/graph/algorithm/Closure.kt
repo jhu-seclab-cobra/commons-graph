@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-closures.md#foreachclosure
+
 /**
  * Hands each item of the breadth-first closure of [seeds] to [visit], expanding each new item once, in the order the
  * items were first reached.

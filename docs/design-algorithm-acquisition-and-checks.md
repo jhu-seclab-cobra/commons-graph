@@ -13,6 +13,8 @@ The functions share no state. Only acquisition retains values across reads, in i
 
 ### `requireMinimumChildren`
 
+Code: `algorithm/MinimumChildren.kt`
+
 ```kotlin
 public inline fun <N, L> requireMinimumChildren(
     node: N,
@@ -28,6 +30,8 @@ failure returned for the node, label, minimum and actual count.
 
 ### `acquireAll`
 
+Code: `algorithm/Acquisition.kt`
+
 ```kotlin
 public inline fun <K, V : Any> acquireAll(
     keys: List<K>,
@@ -42,6 +46,8 @@ validating each non-null value before the next lookup. Only after all validation
 create one value for each missing position in order. Return all values in key order.
 
 ### `firstAncestorOr`
+
+Code: `algorithm/FirstAncestor.kt`
 
 ```kotlin
 public inline fun <K : Any> firstAncestorOr(

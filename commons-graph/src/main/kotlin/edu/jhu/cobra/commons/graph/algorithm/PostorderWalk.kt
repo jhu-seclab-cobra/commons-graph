@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-postorder-walk.md#postordersequenceroot-t-children-t---sequencet-keyof-t---k-sequencet
+
 /**
  * The items reachable from [root] in an iterative depth-first postorder: an item is yielded after every item it
  * entered, so a child comes before the item that entered it.

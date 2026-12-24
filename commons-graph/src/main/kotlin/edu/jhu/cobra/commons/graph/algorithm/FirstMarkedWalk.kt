@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-first-marked-walk.md#firstmarkedwalk
+
 /**
  * Returns the first pair removed for each [keyOf] in breadth-first order, starting with [start] and [startMarker].
  *

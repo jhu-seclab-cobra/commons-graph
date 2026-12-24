@@ -14,6 +14,8 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ### `visitPairs(items: List<A>, eligible: (A) -> Boolean, visit: (A, A) -> Boolean): Boolean`
 
+Code: `algorithm/PairVisits.kt`
+
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations, so the explicit API mode accepts it. `eligible` and `visit` are inlined into the caller.
 - **Responsibility:** Visit each unordered pair of items once, except a pair of two items that are not eligible, and stop at the first visit that answers false.
 - **Behavior:** `eligible` runs once for each item and splits the list into the eligible items and the others, each in list order. Each eligible item in order is visited with every later eligible item, then with every other item. A visit that answers false ends the call.

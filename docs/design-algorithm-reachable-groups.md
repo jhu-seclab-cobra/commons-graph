@@ -15,6 +15,8 @@ The caller supplies all three types and the scan that recognizes keys in a seque
 
 ### `scanReachableGroups`
 
+Code: `algorithm/ReachableGroups.kt`
+
 ```kotlin
 public fun <N, K, G> scanReachableGroups(
     seed: Sequence<N>,

@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/ExpansionWalks.kt`
+
 - **Classes** — Three public functions in `ExpansionWalks.kt` (package `edu.jhu.cobra.commons.graph.algorithm`)
   in the core `commons-graph` module introduce no classes.
 - **Relationships** — Each function takes its relation from the caller. The

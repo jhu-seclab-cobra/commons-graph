@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-insertion-propagation.md#propagateinsertionstart-s-insertifabsent-s---boolean-readers-s---sequences-unit
+
 /**
  * Propagates one member from [start] to the readers of each vertex that gains it.
  *

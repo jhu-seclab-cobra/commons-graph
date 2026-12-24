@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-slot-walk.md#slotwalkv-k-s--anypath-slotpaths-keyof-v---k
+
 /**
  * A walk over the pairs of a value and a slot of a [SlotPath].
  *

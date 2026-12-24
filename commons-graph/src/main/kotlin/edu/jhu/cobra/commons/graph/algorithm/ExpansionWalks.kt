@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-expansion-walks.md#design-overview
+
 /**
  * Returns distinct leaves of a finite acyclic expansion in first occurrence order.
  * Calls [acquire] and then [children] on [root] immediately and on descendants as needed.

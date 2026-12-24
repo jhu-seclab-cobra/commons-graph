@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-distinct-links.md#function-specifications
+
 /**
  * Calls [link] once per new key in first-occurrence order, on its first source in [sources].
  * Calls [idOf] once per source and links before requesting the next source.

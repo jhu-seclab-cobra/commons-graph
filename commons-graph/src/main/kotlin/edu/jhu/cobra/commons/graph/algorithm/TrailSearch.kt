@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-reader-paths.md#foreachtrail
+
 /**
  * Hands each trail from the [starts] to an end node to [finishTrail]: a chain of incoming edges that repeats no edge.
  *

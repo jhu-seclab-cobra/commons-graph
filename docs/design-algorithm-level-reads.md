@@ -12,7 +12,9 @@ The declaration lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 
 ## Function Specifications
 
-### `readLevels(inputs: List<N>, seen: MutableSet<G>, expand: (List<N>) -> Iterable<N>, group: (N) -> G?, eligible: (N) -> Boolean, readBatch: (Set<N>) -> List<N>)`
+### `readLevels(inputs: List<N>, seen: MutableSet<G>, expand: (List<N>) -> Iterable<N>, group: (N) -> G?, eligible: (N) -> Boolean, readBatch: (Set<N>) -> List<N>)` <a id="readlevels"></a>
+
+Code: `algorithm/LevelReads.kt`
 
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations, so the explicit API mode accepts it. The four function parameters are inlined into the caller, so a lambda of the caller may return from the caller.
 - **Responsibility:** Test only the first candidate of each unseen group and read a batch only when it is nonempty.

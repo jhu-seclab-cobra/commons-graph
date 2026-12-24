@@ -16,7 +16,9 @@ function unchanged. Steps and bounds: [Trail search](spec-algorithm-reader-paths
 
 ## Function Specifications
 
-### `forEachTrail(starts: Iterable<N>, isEnd: (N) -> Boolean, incoming: (N) -> Iterable<E>, sourceOf: (E) -> N, finishTrail: (List<E>, N) -> Unit)`
+### `forEachTrail(starts: Iterable<N>, isEnd: (N) -> Boolean, incoming: (N) -> Iterable<E>, sourceOf: (E) -> N, finishTrail: (List<E>, N) -> Unit)` <a id="foreachtrail"></a>
+
+Code: `algorithm/TrailSearch.kt`
 
 - **Visibility:** Public; not `inline`, since its local functions and the four caller functions are held for the
   whole search.

@@ -9,7 +9,9 @@ The caller supplies the key, incoming pairs and acceptance test.
 
 ## Function Specifications
 
-### `firstMarkedWalk(start: V, startMarker: M, keyOf: (V) -> K, incoming: (V) -> Sequence<Pair<V, M>>, accept: (V, V) -> Boolean): List<Pair<V, M>>`
+### `firstMarkedWalk(start: V, startMarker: M, keyOf: (V) -> K, incoming: (V) -> Sequence<Pair<V, M>>, accept: (V, V) -> Boolean): List<Pair<V, M>>` <a id="firstmarkedwalk"></a>
+
+Code: `algorithm/FirstMarkedWalk.kt`
 
 - **Responsibility** — Return each reached vertex with the marker of the first pair removed for its key.
 - **Behavior** — The start pair comes first. Each incoming pair passes through `accept` in sequence order,

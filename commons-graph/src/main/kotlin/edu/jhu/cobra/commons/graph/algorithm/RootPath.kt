@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-root-paths.md#design-overview
+
 /**
  * A root and the steps taken to reach it.
  *

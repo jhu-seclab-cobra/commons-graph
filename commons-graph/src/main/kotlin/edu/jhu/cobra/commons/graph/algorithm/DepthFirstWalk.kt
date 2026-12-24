@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-depth-first-walk.md#design-overview
+
 /**
  * The items of a depth-first walk with a last-in first-out stack, over children the caller supplies, with no seen
  * set.

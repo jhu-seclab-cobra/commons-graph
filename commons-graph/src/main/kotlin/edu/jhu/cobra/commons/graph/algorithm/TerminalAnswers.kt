@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-terminal-answers.md#collectterminalanswersseeds-iterables-step-s-a---nothing---lists-seta
+
 /**
  * Collects distinct answers from terminal states in first encounter order, starting at [seeds].
  *

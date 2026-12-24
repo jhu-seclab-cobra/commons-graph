@@ -15,6 +15,8 @@ Each iteration owns its stack and seen keys. A second iteration requires repeata
 
 ### `terminalVertices`
 
+Code: `algorithm/TerminalVertices.kt`
+
 ```kotlin
 public fun <V, K> terminalVertices(
     starts: Sequence<V>,

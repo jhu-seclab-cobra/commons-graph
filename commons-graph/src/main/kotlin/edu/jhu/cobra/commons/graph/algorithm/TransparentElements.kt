@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-transparent-elements.md#expandtransparentby
+
 /**
  * Replaces each occurrence selected by [transparent] with its [expand] sequence, one level deep.
  *

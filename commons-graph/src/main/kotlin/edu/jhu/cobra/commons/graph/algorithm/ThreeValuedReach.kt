@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-three-valued-reach.md#reachesorunknown
+
 /**
  * Whether a goal is reached from [start] by a path of at least one step, with `null` when the search found no goal
  * but met a state it could not fully explore.

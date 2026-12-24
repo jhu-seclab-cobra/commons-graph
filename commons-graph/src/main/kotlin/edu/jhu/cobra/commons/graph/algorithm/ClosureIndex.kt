@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-closure-index.md#closureindex
+
 /**
  * Returns the reverse closure of [starts] in discovery order and records grouped by predecessor.
  *

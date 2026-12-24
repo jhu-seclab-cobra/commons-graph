@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-tree-fold.md#treeframem-r
+
 /**
  * One open value of a tree that [foldTree] folds: it hands out its members one at a time, takes the result of each
  * member once that member is finished, and gives its own result when no member is left.

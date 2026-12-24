@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-component-order.md#dependentclosuregraph-mapk-collectionk-joins-setk---boolean-setk
+
 /**
  * Returns the nodes of every component of [graph] that [joins] accepts, together with the nodes of every component
  * that has a node with an edge into a node already returned.

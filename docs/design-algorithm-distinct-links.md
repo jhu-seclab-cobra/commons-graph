@@ -9,6 +9,8 @@ The caller supplies the action that links one source to its target.
 
 ## Function Specifications
 
+Code: `algorithm/DistinctLinks.kt`
+
 ```kotlin
 public inline fun <T, K> linkDistinct(
     sources: Iterable<T>,

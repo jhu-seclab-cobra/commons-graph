@@ -14,7 +14,9 @@ The functions live in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ## Function Specifications
 
-### `forEachClosure(seeds: Iterable<N>, seen: MutableSet<K>, keyOf: (N) -> K, cancel: () -> Unit, neighbors: (N) -> Iterable<N>, visit: (N) -> Unit)`
+### `forEachClosure(seeds: Iterable<N>, seen: MutableSet<K>, keyOf: (N) -> K, cancel: () -> Unit, neighbors: (N) -> Iterable<N>, visit: (N) -> Unit)` <a id="foreachclosure"></a>
+
+Code: `algorithm/Closure.kt`
 
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations, so the explicit API mode accepts it. `keyOf`, `cancel`, `neighbors` and `visit` are inlined into the caller. `cancel` and `visit` default to a function that does nothing.
 - **Responsibility:** Hand each item of the breadth-first closure of the seeds to `visit` once, in the order it was first reached, and add its key to `seen`.
@@ -34,6 +36,8 @@ The functions live in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ### `forEachMemberLeaf(roots: Iterable<V>, keyOf: (V) -> K, members: (V) -> List<V>, leaf: (V) -> Unit)`
 
+Code: `algorithm/MemberLeaves.kt`
+
 - **Visibility:** Public `inline`.
 - **Responsibility:** Walk the members of each vertex depth first and hand each leaf to `leaf`.
 - **Behavior:** The roots are pushed in order. A popped vertex whose key is visited is skipped; otherwise its key is marked and `members` runs once. An empty answer makes the vertex a leaf; otherwise the answer is pushed in the order given, so its last item is walked next.
@@ -43,7 +47,9 @@ The functions live in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 - **Errors:** None for the documented input.
 - **Verification:** `MemberLeavesTest` covers the push order, a caller that reverses it, a vertex reached by two paths, a cycle, a root without members, leaves that share an identity, and a step to another vertex.
 
-### `memoizedBackwardSearch(start: K, cache: MutableMap<K, Boolean>, predecessors: (K) -> Iterable<K>, matches: (K) -> Boolean): Boolean`
+### `memoizedBackwardSearch(start: K, cache: MutableMap<K, Boolean>, predecessors: (K) -> Iterable<K>, matches: (K) -> Boolean): Boolean` <a id="memoizedbackwardsearch"></a>
+
+Code: `algorithm/BackwardSearch.kt`
 
 - **Visibility:** Public `inline`; `K` is non-null.
 - **Responsibility:** Answer whether a match lies backward from the start, and keep the answer of every key the search reached.

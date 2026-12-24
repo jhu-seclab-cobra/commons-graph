@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-loopless-paths.md#rankededgeprank-int-payload-p-target-int
+
 /** A loopless path from the start node of a [LooplessPathSearch]: its edges in order. */
 public typealias RankedPath<P> = List<RankedEdge<P>>
 

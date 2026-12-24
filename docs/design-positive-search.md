@@ -16,6 +16,8 @@ The backward search of [Closures](design-closures.md) (`memoizedBackwardSearch`)
 
 ### `hasPositivePathTo(start: N, neighbors: (N) -> Iterable<N>, matches: (N) -> Boolean): Boolean`
 
+Code: `algorithm/PositivePath.kt`
+
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations, so the explicit API mode accepts it. `neighbors` and `matches` are inlined into the caller.
 - **Responsibility:** Answer whether a path of at least one step leads from `start` to a node that `matches` accepts, stopping at the first.
 - **Behavior:** The search is breadth first. `neighbors` of a node is called once, when the node reaches the front of the queue; the start is the first node. Each neighbor is looked up in the mark set: a marked neighbor is skipped, any other is marked, tested with `matches` and, when the test fails and it is not the start, queued. The first neighbor that `matches` accepts ends the search with `true`; an empty queue ends it with `false`.

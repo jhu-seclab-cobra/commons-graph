@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-prefix-tree.md#prefixtreek--any
+
 /**
  * A prefix tree (trie) over sequences of keys. Sequences that begin with the same keys share one node for each common
  * prefix. The root stands for the empty prefix; every other node stands for the keys on the way from the root to it.

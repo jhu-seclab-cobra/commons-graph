@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-transparent-joins.md#design-overview
+
 /**
  * The members of [of], with each transparent member replaced by its own members, one level deep.
  *

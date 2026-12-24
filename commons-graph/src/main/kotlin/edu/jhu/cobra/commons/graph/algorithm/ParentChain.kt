@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-parent-chain.md#design-overview
+
 /**
  * Hands [start] and each item of its chain to [visit], in order: [start], then `next(start)`, and so on until [next]
  * gives null. An absent [start] is an empty chain.

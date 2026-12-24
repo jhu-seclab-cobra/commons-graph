@@ -19,7 +19,9 @@ the projection loop stays independent of any graph schema. Steps and bounds:
 
 ## Function Specifications
 
-### `adjacencyBySites(vertices: Sequence<V>, idOf: (V) -> K, sites: (V) -> Sequence<S>, targets: (S) -> Sequence<K>, cancel: () -> Unit = {}): Map<K, Set<K>>`
+### `adjacencyBySites(vertices: Sequence<V>, idOf: (V) -> K, sites: (V) -> Sequence<S>, targets: (S) -> Sequence<K>, cancel: () -> Unit = {}): Map<K, Set<K>>` <a id="adjacencybysites"></a>
+
+Code: `algorithm/AdjacencyBySites.kt`
 
 - **Visibility:** Public; `K` is any type with stable equality and hash code.
 - **Responsibility:** Map every vertex key in `vertices` to the distinct target keys of all its intermediate sites.

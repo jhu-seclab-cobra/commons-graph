@@ -46,6 +46,8 @@ Two walks over caller sequences [keep the first incoming pair for each key](desi
 
 ### `tarjanScc(graph: Map<K, Collection<K>>): List<Set<K>>`
 
+Code: `algorithm/StronglyConnected.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Return the strongly connected components using [@tarjan_depthfirst_1972].
 - **Behavior:** Include every map key and every node in its neighbour collections exactly once.
@@ -59,6 +61,8 @@ Two walks over caller sequences [keep the first incoming pair for each key](desi
   a neighbour without an entry, integer keys and a 100000-node chain.
 
 ### `immediateDominators(root: NodeID, successors: Map<NodeID, Collection<NodeID>>): Map<NodeID, NodeID>`
+
+Code: `algorithm/DominatorTree.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Return the immediate dominators using [@lengauer_fast_1979].

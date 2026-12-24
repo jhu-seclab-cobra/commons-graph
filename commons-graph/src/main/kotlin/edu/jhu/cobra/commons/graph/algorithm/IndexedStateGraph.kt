@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-state-interning.md#indexedstategraphs-p
+
 /**
  * The states an [indexStates] call reached and the transitions between them.
  *

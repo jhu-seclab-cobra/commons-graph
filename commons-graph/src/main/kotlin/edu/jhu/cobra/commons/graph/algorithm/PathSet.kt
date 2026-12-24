@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-loopless-paths.md#pathsetpprefix-rankedpathp-excluded-listrankededgep-shortest-rankedpathp
+
 /**
  * A set of loopless paths to the target of a [LooplessPathSearch], fixed by a prefix, the edges excluded right after
  * it, and looplessness over the prefix; [shortest] is the member that is shortest and comes first in tie order.

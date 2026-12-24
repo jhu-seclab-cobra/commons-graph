@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-nearest-targets.md#nearesttargetstargets-iterablen-incoming-n---iterablen-nearesttargetsn
+
 /**
  * For each node that reaches a target, its distance to the nearest target and its first successor on a shortest path
  * to it, as [nearestTargets] computed them.

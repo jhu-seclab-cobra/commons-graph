@@ -14,7 +14,9 @@ There are no new types. A list holds the replacements only when the predicate se
 
 ## Function Specifications
 
-### `List<T>.expandTransparentBy(transparent: (T) -> Boolean, keyOf: (T) -> K, expand: (T) -> Sequence<T>): List<T>`
+### `List<T>.expandTransparentBy(transparent: (T) -> Boolean, keyOf: (T) -> K, expand: (T) -> Sequence<T>): List<T>` <a id="expandtransparentby"></a>
+
+Code: `algorithm/TransparentElements.kt`
 
 - **Responsibility** — Keep the position of each replacement relative to the surrounding elements.
 - **Input** — A finite list that stays unchanged during the call, finite expansions and keys with stable

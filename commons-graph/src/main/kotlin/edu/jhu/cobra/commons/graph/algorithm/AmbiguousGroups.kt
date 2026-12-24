@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-ambiguous-groups.md#iterabletambiguousgroupmemberseligible-keyof-accepts-sett
+
 /**
  * The members of the ambiguous groups of these items. The eligible items are grouped by their key; a group is
  * ambiguous when it holds two or more items and [accepts] holds for every one of them. An item with no key belongs to

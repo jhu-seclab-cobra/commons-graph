@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-reverse-propagation.md#propagatetoroots
+
 /**
  * Propagates the declarations of every node reachable from [roots] over [parents] back along the reverse edges to the
  * roots that reach them. A declaration does not pass a node that holds a declaration of the same key.

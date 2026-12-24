@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/RootPath.kt`
+
 - **Classes:** Public data class `RootPath<R, T>` holds one result; internal `RootVisit` holds one path in progress
   and is `@PublishedApi` because the inline function builds it.
 - **Relationships:** `rootPaths` owns the stack and result and calls four caller functions.
@@ -29,6 +31,8 @@ as a root and returns every such path, without ranking them. Algorithm steps and
 - **Lifetime:** Created for each result; shares nothing with the walk.
 
 ### `RootVisit<V, K, T>` (internal)
+
+Code: `algorithm/RootVisit.kt`
 
 - **Responsibility:** Hold one entry of the stack: the value, the steps of the path so far and the keys of the values
   before it on the path.

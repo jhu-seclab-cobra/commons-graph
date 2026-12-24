@@ -11,6 +11,8 @@ reader can use [tagged stops](design-algorithm-tagged-stops.md).
 
 ### `propagateInsertion(start: S, insertIfAbsent: (S) -> Boolean, readers: (S) -> Sequence<S>): Unit`
 
+Code: `algorithm/InsertionPropagation.kt`
+
 - **Responsibility** — Deliver one member through a finite graph of readers.
 - **Behavior** — Attempt insertion at the start and then once per queued reader in first-in first-out order.
   Read the readers once after each successful insertion. See [steps and bounds](spec-algorithm-insertion-propagation.md).

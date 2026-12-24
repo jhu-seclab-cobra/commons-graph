@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-label-lookups.md#firstgroupinorderrecords-iterablet-keyof-t---k-order-iterablek-listt
+
 /**
  * Groups finite [records] once by [keyOf] and returns the group of the first key in [order] with records.
  * The group retains encounter order. An empty list means no key matched.

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-reachability.md#recursivereachabilityn-kisstart-n---boolean-predecessors-n-k---iterablen
+
 /**
  * Whether a start node is reached from a node, where the predecessors of a node can themselves depend on `reached`.
  *

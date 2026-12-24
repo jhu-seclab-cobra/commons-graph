@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-visible-entries.md#foreachvisibleentry
+
 /**
  * Calls [emit] in breadth-first vertex order and then in [entries] order. Each vertex is its own visit
  * key. The first path from [starts] supplies its blocked keys. Entries satisfying [alwaysVisible] bypass

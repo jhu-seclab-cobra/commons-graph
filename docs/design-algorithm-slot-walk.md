@@ -19,6 +19,8 @@ bounds: [Slot walk](spec-algorithm-slot-walk.md).
 
 ### `SlotWalk<V, K, S : Any>(path: SlotPath<S>, keyOf: (V) -> K)`
 
+Code: `algorithm/SlotWalk.kt`
+
 - **Visibility:** Public final class; `V` and `K` are any type, `S` is non-null.
 - **Responsibility:** Read each distinct pair of a value and a slot once, in first-in first-out order, and split the
   values a read found into those at the end of the path and those that continue.

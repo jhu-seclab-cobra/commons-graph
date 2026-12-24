@@ -14,6 +14,8 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ### `ReverseSearchCounters` (public)
 
+Code: `algorithm/ReverseSearchCounters.kt`
+
 - **Responsibility:** Receive the work of one search for a caller that bounds or reports it.
 - **State:** None; the implementing caller holds the counts.
 - **Methods:** `nodeRead(declarations)` once per node with its declaration count, `parentEdgeRead()` once per parent edge, `reverseEdgeExamined()` once per examined reverse edge, `resultYielded()` once per returned pair and `visitedSize(size)` once per popped node with the number of nodes marked so far.
@@ -28,7 +30,9 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ## Function Specifications
 
-### `propagateToRoots(roots: Set<N>, parents: (N) -> Iterable<N>, declarations: (N) -> List<D>, keyOf: (D) -> K, counters: ReverseSearchCounters): Sequence<Pair<N, D>>`
+### `propagateToRoots(roots: Set<N>, parents: (N) -> Iterable<N>, declarations: (N) -> List<D>, keyOf: (D) -> K, counters: ReverseSearchCounters): Sequence<Pair<N, D>>` <a id="propagatetoroots"></a>
+
+Code: `algorithm/ReversePropagation.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Return each root with each declaration that reaches it over reverse parent edges until a node holding a declaration with an equal key blocks it.

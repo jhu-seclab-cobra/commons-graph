@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-keyed-lookup.md#keyedlookuppointread-k---e-scan----sequencee-keyof-e---k-k---e
+
 /**
  * Returns a lookup function `(K) -> E?` backed either by [pointRead] or by a single index built from [scan].
  *

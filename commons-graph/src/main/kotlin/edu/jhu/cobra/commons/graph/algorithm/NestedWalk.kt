@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-nested-walk.md#walknested
+
 /**
  * Walks a finite nesting from [root] in item order, finishing each nested list before the next sibling.
  *

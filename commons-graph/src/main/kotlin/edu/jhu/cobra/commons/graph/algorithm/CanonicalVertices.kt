@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.algorithm
 
 import edu.jhu.cobra.commons.graph.NodeID
 
+// Design: docs/design-algorithm-canonical-vertices.md#canonicalvertices
+
 /**
  * Keeps one vertex for each identity among [vertices]: the vertex whose ID is the lowest of the vertices that share
  * that identity. The kept vertices are ordered by the text key of their identity.

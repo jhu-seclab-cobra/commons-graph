@@ -14,6 +14,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 
 ### `TaggedStops<V, P, R>(tableAt, readersOf, receiverOf, sourceOf)`
 
+Code: `algorithm/TaggedStops.kt`
+
 - **Visibility:** Public final class; `R` is non-null. `tableAt: (P) -> MutableMap<V, MutableSet<R?>>`, `readersOf: (P) -> Collection<R>`, `receiverOf: (R) -> P`, `sourceOf: (R) -> P`.
 - **Responsibility:** Store a stop once per value, position and tag, hand the first stop of a value at a position on to the readers of that position, and trace the stops back from chosen positions.
 - **State:** None. The tables belong to the caller, so a caller whose positions are objects keeps the table in the position.
@@ -31,6 +33,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.algorithm` in the core `co
 - **Verification:** `TaggedStopsTest` covers a repeated tag, a second tag, delivery to the readers of a position and to the readers of the receiver, and no second delivery.
 
 ### `trace(roots: Iterable<P>, accepted: (V) -> Boolean, cancel: () -> Unit): Map<V, StopTrace<P, R>>`
+
+Code: `algorithm/StopTrace.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Return, for each accepted value stopped at a root, the positions its tags lead back to, the positions where it stopped directly and the readers it was delivered through.

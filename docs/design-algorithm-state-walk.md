@@ -17,6 +17,8 @@ Equal keys must permit the first state to represent all of them for expansion an
 
 ### `walkStates`
 
+Code: `algorithm/StateWalk.kt`
+
 ```kotlin
 public fun <S, K> walkStates(
     seeds: Iterable<S>,

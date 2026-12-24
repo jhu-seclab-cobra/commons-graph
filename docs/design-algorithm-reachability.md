@@ -14,6 +14,8 @@ The class lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commons-
 
 ### `RecursiveReachability<N, K>(isStart: (N) -> Boolean, predecessors: (N, K) -> Iterable<N>)`
 
+Code: `algorithm/RecursiveReachability.kt`
+
 - **Visibility:** Public final class; the constructor is public.
 - **Responsibility:** Answer whether a start node reaches a node, with the answers kept across questions and with a predecessor function that may ask again.
 - **State:** `known` maps a (node, key) pair to its decided answer; `running` holds the pairs being solved; `assumptions` counts the requests answered for a running pair. All three belong to the object and live as long as it.

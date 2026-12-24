@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-reachable-groups.md#scanreachablegroups
+
 /**
  * Runs [scan] on [seed] and then on the concatenated [members] of each queued key's new groups.
  * The scan reports keys through its second argument as it reads the sequence once, stopping at the

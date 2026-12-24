@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `algorithm/NeighborGrouping.kt`
+
 - **Classes:** None; three public extension functions and one private helper in `NeighborGrouping.kt`.
 - **Relationships:** `distinctNeighbors` in both forms builds the same insertion-ordered neighbor sets through the
   private helper; `distinctNeighborPairs` is independent of it.

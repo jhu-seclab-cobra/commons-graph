@@ -17,6 +17,8 @@ through the returned view.
 
 ### `reversePostorder(root: K, successors: (K) -> Iterable<K>): List<K>`
 
+Code: `algorithm/ReversePostorder.kt`
+
 - **Responsibility** — Give each reachable key once in reverse finish order.
 - **Input** — A root and ordered successor iterables describing a finite graph. Keys have
   stable equality and hash codes. Keep each iterator valid until exhausted.

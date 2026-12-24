@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-terminal-vertices.md#terminalvertices
+
 /**
  * Lazily yields vertices satisfying [stop], taking [starts] one at a time in order. Mark each [keyOf]
  * on first push across all starts. Expand only nonmatches, pushing [predecessors] in iteration order,

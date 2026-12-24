@@ -16,6 +16,8 @@ Each call owns its active keys, completed results and suspended visits.
 
 ### `memoizedRewrite`
 
+Code: `algorithm/MemoizedRewrite.kt`
+
 ```kotlin
 public fun <N, K> memoizedRewrite(
     root: N,

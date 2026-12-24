@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-parent-chain.md#memoizedparentsearchstart-n-cache-mutablemapk-a-keyof-n---k-decide-n---a-parent-n---n-atend-n---a-a
+
 /**
  * The answer of the first decisive item on the parent chain that starts at [start], stored in [cache] under the key
  * of every item the search walked.

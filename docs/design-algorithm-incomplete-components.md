@@ -17,6 +17,8 @@ keys to sets of dependents. The seen set of the closure is the result. No new ty
 
 ### `incompleteComponents`
 
+Code: `algorithm/IncompleteComponents.kt`
+
 ```kotlin
 public fun <K : Any, C> incompleteComponents(
     components: Map<K, C>,

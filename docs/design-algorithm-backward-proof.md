@@ -12,7 +12,9 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ## Function Specifications
 
-### `provesBackwardToGoal(start: P, isGoal: (P) -> Boolean, admit: (P) -> Boolean, predecessors: (P) -> List<P>?, spend: () -> Boolean): Boolean`
+### `provesBackwardToGoal(start: P, isGoal: (P) -> Boolean, admit: (P) -> Boolean, predecessors: (P) -> List<P>?, spend: () -> Boolean): Boolean` <a id="provesbackwardtogoal"></a>
+
+Code: `algorithm/BackwardProof.kt`
 
 - **Visibility:** Public `inline`; it calls only Kotlin standard library declarations, so the explicit API mode accepts it. The four function parameters are inlined into the caller.
 - **Responsibility:** Prove that every point reachable backward from `start` passes the caller's check, that no path ends open, and that a goal point was reached, within the budget `spend` meters.

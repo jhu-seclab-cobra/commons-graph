@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-prefix-tree.md#prefixshapek--anychildren-mapk-prefixshapek
+
 /**
  * The frozen form of a [PrefixTree] node: the shapes of its children by key. Equality and hash code are structural,
  * so two shapes are equal exactly when the nodes they were read from have the same keys below them.

@@ -14,12 +14,16 @@ A construct (the owner) can have a position for each of several roles, for examp
 
 ### `RoleLookup(roles: List<R>, owner: (P) -> P?, position: (R, P) -> P?, exists: (P) -> Boolean)`
 
+Code: `algorithm/RoleLookup.kt`
+
 - **Visibility:** Public final class; `P` has stable equality and hash code.
 - **Responsibility:** Find the owner and role of a position and remember a null answer for a position that exists.
 - **State:** One `HashSet<P>` of positions that exist and matched no role.
 - **Lifetime:** As long as the caller needs the answers. Not thread-safe: the set has no lock, so one thread uses one lookup.
 
 ### `RoleMatch(owner: P, role: R)`
+
+Code: `algorithm/RoleMatch.kt`
 
 - **Visibility:** Public data class; the owner and the role of an answer.
 

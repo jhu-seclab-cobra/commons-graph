@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-reverse-propagation.md#reversesearchcounters-public
+
 /**
  * Receives the work of one [propagateToRoots] search. Every method does nothing by default, so a caller overrides
  * only the counts it reads.

@@ -18,6 +18,8 @@ The function lives in `edu.jhu.cobra.commons.graph.algorithm` in the core `commo
 
 ### `SlotPath<T>.remaining(owed: List<S>, position: (Int, S) -> T, step: (T) -> S): List<SlotPath<T>>`
 
+Code: `algorithm/SlotPathContinuation.kt`
+
 - **Visibility:** Public inline extension; `T` is non-null, `S` is any type.
 - **Responsibility:** Compute the slot paths that remain after consuming `owed` along a `SlotPath`.
 - **Behavior:** Tests three cases in order:

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-parallel-targets.md#sequencersharedsearchtargetof-r---t-search-t---s-listpairr-s
+
 /**
  * Evaluates [search] at most once per distinct target named by [targetOf] across this sequence of requests, returning
  * each request paired with its target's search result in request order.

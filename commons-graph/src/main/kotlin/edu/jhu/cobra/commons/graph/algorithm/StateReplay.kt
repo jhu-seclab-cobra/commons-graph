@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-state-replay.md#replayinputsstarting-sets-inputs-listi-step-s-i---iterables-sets
+
 /**
  * Applies [inputs] in order to [starting], returning [starting] when there are no inputs.
  * For each input, consume each state's [step] result in full before visiting the next state in

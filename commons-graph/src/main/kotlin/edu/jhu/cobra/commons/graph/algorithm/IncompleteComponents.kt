@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-incomplete-components.md#incompletecomponents
+
 /**
  * Returns the keys of [components] that are incomplete or depend directly or transitively on an incomplete key.
  *

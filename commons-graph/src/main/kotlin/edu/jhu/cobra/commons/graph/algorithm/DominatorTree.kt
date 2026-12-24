@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.algorithm
 
 import edu.jhu.cobra.commons.graph.NodeID
 
+// Design: docs/design-algorithm.md#immediatedominatorsroot-nodeid-successors-mapnodeid-collectionnodeid-mapnodeid-nodeid
+
 /**
  * The immediate dominator of every node reachable from [root] in [successors] (Lengauer and Tarjan 1979).
  *

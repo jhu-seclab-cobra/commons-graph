@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.algorithm
 
+// Design: docs/design-algorithm-single-parent-chain.md#singleparentchains-kstart-s-keyof-s---k-countsstart-boolean--true-parents-s---lists
+
 /**
  * The states from [start] along the only parent of each state, produced lazily by [states], with the reason the walk
  * ended in [end].

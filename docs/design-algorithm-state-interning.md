@@ -19,6 +19,8 @@ payload type `P` are type parameters. Steps and bounds: [State interning](spec-a
 
 ### `IndexedStateGraph<S, P>`
 
+Code: `algorithm/IndexedStateGraph.kt`
+
 - **Responsibility:** Hold what one `indexStates` call reached.
 - **State:** `states: List<S>`, the first state reached for each key by index; `out: List<List<RankedEdge<P>>>`, the
   transitions leaving each state in emission order. The two lists have one size.
@@ -27,6 +29,8 @@ payload type `P` are type parameters. Steps and bounds: [State interning](spec-a
 ## Function Specifications
 
 ### `indexStates(roots: Iterable<S>, keyOf: (S) -> K, expand: (S, (P, S) -> Unit) -> Unit): IndexedStateGraph<S, P>`
+
+Code: `algorithm/StateIndexing.kt`
 
 - **Visibility:** Public; not `inline`.
 - **Responsibility:** Number the states reachable from the roots in first-discovery order and record each transition
