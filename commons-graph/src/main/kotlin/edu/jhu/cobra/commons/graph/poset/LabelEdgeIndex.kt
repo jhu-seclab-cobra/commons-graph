@@ -46,10 +46,7 @@ public class LabelEdgeIndex<E : AbcEdge> {
         built = true
     }
 
-    /**
-     * Adds [edge] to [label]'s candidates under the next record number, replacing an entry under the same storage
-     * ID, so the edge becomes the latest candidate of [label].
-     */
+    /** Records [edge] as the latest candidate of [label], replacing an entry under the same storage ID. */
     internal fun record(
         label: Label,
         edge: E,
@@ -59,11 +56,7 @@ public class LabelEdgeIndex<E : AbcEdge> {
         candidates[edge.storageId] = Candidate(edge, ++recordCount)
     }
 
-    /**
-     * Records every current label of each edge that [resolve] returns for an ID of [ids]; an ID it resolves
-     * to null (an edge outside the graph) is skipped. An index not yet built stays unbuilt, so its first
-     * scan reads the final storage.
-     */
+    /** Records the labels of each edge that [resolve] returns for [ids]; an index not yet built stays unbuilt. */
     internal fun restoreEdges(
         ids: Set<Int>,
         resolve: (Int) -> E?,
@@ -77,10 +70,7 @@ public class LabelEdgeIndex<E : AbcEdge> {
     /** Snapshot of [label]'s candidates, safe to iterate while the index changes. */
     internal fun candidates(label: Label): List<E> = candidateSets[label]?.values?.map { it.edge }.orEmpty()
 
-    /**
-     * Snapshot of [label]'s candidates whose latest record came after record number [since], latest first. It
-     * reads only those candidates, not the earlier ones.
-     */
+    /** Snapshot of [label]'s candidates recorded after record number [since], latest first. */
     internal fun candidatesSince(
         label: Label,
         since: Long,

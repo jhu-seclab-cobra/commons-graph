@@ -41,13 +41,7 @@ public inline fun leastRankOf(
     return best
 }
 
-/**
- * The contexts of the labels in [labelSets], the contexts a read finds written by the active layer.
- *
- * @param labelSets The active labels of each scanned record.
- * @param contextOf The context of a label.
- * @return The set of contexts.
- */
+/** The contexts of the labels in [labelSets], the active labels of the scanned records. */
 @PublishedApi
 internal inline fun writtenContexts(
     labelSets: List<Set<Label>>,

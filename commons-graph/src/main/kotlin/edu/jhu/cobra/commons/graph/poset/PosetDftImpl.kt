@@ -15,32 +15,20 @@ import java.util.Collections
 internal const val LABEL_PROP = "label"
 
 /**
- * Default [IPoset] implementation backed by an [IStorage] for label DAG persistence.
+ * [IPoset] stored in an [IStorage]: one node per label and one edge from each label to each parent.
  *
- * Ancestor queries use a memoized ancestor-closure table, correct on arbitrary
- * DAGs including labels with multiple parents. The table is built lazily on the
- * first query. Once built, [setParents] keeps it when the parents are unchanged,
- * recomputes the row of a label without descendants, new or existing, and discards
- * it otherwise. A cycle in the hierarchy is detected during the build and rejected.
- * On an [IRevertibleStorage], a revert drops the rows of the removed labels and keeps
- * the other rows, unless the revert notice shows a parent edge of a surviving label
- * removed or exposed again: then the table is discarded.
+ * [compare] reads a table of the ancestors of every label, built on its first use; a cycle in the hierarchy fails
+ * that build with [IllegalStateException]. [setParents] with unchanged parents keeps the table, new parents of a
+ * label without descendants recompute its row alone, and any other change discards the table. On an
+ * [IRevertibleStorage], a revert that removes or restores a parent edge of a surviving label discards it too.
+ * [getParents] and [getAncestors] read the parent edges of a label from storage once and then from a memo.
  *
- * [getParents] and [getAncestors] read the parent edges of a label from storage once and answer
- * later calls from a memo of parent edges keyed by the label's node, one entry per label and no
- * ancestor list, until [setParents] changes the parents of the label or the storage reverts.
- * [getAncestors] walks the memoized parent edges on every call. One storage has one poset: the label
- * nodes and their parent edges are written only through this instance. Between a storage revert and
- * this poset's own notification, a read may give the state before the revert. A freeze keeps the
- * order of a node's edges when the frozen layer is the default `NativeStorageImpl`; a custom
- * frozen-layer factory may reorder them. All caching state is private.
- * Consumers interact only through the [IPoset] interface.
+ * One storage has one poset: only this instance writes the label nodes and their parent edges. Between a storage
+ * revert and this poset's own notification, a read may give the state before the revert. A freeze keeps the order of
+ * a node's edges when the frozen layer is the default `NativeStorageImpl`; a custom frozen-layer factory may reorder
+ * them. Every operation runs inside [storage]'s critical section, the lock of the graphs that share the storage.
  *
- * Every public operation runs inside [criticalSection] on [storage] — the same
- * lock instance used by graphs sharing this storage — so a caching read/write
- * or a closure rebuild is never interleaved with a concurrent mutation.
- *
- * @param storage The storage instance for label DAG persistence.
+ * @param storage The storage that holds the label DAG.
  */
 public class PosetDftImpl(
     private val storage: IStorage,
@@ -52,19 +40,7 @@ public class PosetDftImpl(
     // Invariant while non-null: one row per label in intToLabel, each equal to the label's ancestors.
     private var ancestorClosure: MutableMap<Int, Set<Int>>? = null
 
-    /**
-     * The parent edges of the labels read so far, keyed by the label's node ID: what one read of the label's parent
-     * edges returned. [getParents] returns the map of an entry and [getAncestors] walks the entries.
-     *
-     * Size: one entry per label whose parents were read or walked through, about 240 bytes plus 60 bytes per parent,
-     * so at most `L * (240 + 60 * P)` bytes for the `L` label nodes of the storage with `P` parents each, whatever
-     * the depth of the hierarchy. No ancestor list is kept; a list per label would hold `L * A` references for `A`
-     * ancestors each.
-     *
-     * Release: the parent edges of a label node have two writers, and each removes what it makes stale. [setParents]
-     * with changed parents removes the entry of its label before its first edge write. A storage revert removes every
-     * entry, so no label of a node the revert removes stays reachable from the memo.
-     */
+    /** Parent edges read so far, by label node ID; [setParents] drops the entry it changes, a revert drops all. */
     private val parentEdges = HashMap<Int, ParentEdges>()
 
     // [byName] is the read-only map of the named parent labels; [nodeIds] lists the parent nodes in edge order.
@@ -160,7 +136,7 @@ public class PosetDftImpl(
                 // First visit: expand unresolved parents and revisit after them.
                 onPath.add(nodeId) && expandParents(nodeId, closure, onPath, pending) -> Unit
 
-                // Revisit: every parent is resolved; finalize this node.
+                // Every parent is resolved: finalize this node.
                 else -> finalizeNode(nodeId, closure, onPath, pending)
             }
         }

@@ -62,18 +62,7 @@ public inline fun <R, W> rankedRows(
     return rows
 }
 
-/**
- * The labels each record of [records] holds: the labels of its active layer and the labels of its frozen layer whose
- * context no active label of any record has.
- *
- * @param records The records of one group.
- * @param seen The visible labels of each record.
- * @param lone Whether [records] holds one record.
- * @param active The labels of a record in the active layer, or null when it has none.
- * @param frozen The labels of a record in the frozen layer, or null when it has none.
- * @param contextOf The context of a label.
- * @return The held labels of each record, in input order; [seen] when no record has a frozen layer.
- */
+/** The held labels of each record: its active labels and the frozen labels whose context no record's active label has. */
 @PublishedApi
 internal inline fun <R> heldLabels(
     records: List<R>,

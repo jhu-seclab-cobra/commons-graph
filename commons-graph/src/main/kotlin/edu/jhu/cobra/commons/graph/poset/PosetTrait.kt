@@ -29,8 +29,8 @@ import edu.jhu.cobra.commons.graph.storage.criticalSection
  * bypasses filtering and returns all edges, labeled or not; edges with no
  * labels are otherwise visible only through unfiltered queries.
  *
- * Label assignments go through [addEdge], [delEdge], [relabel], [copyLabel] and [setLabels], which
- * maintain [labelIndex]; [getLabeledEdges] and [relabel] then cost O(candidates of the label) instead
+ * Label assignments go through [addEdge], [delEdge], [relabel], [copyLabel], [visitLabeledEdgesSince] and
+ * [setLabels], which maintain [labelIndex]; [getLabeledEdges] and [relabel] then cost O(candidates of the label) instead
  * of a full edge scan, and [copyLabel] O(candidates recorded after its cursor)
  * (spec-poset-label-index.md). Label assignments and direct carrier selection run inside
  * [storage]'s critical section. Lazy traversal filters run during iteration. For a consistent
@@ -283,7 +283,6 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
         return stored.filter { containNode(it.srcNid) && containNode(it.dstNid) && label in it.indexedLabels }
     }
 
-    // Pure covering per the interface visibility semantics: by == label or by > label.
     private fun covers(
         by: Label,
         label: Label,
