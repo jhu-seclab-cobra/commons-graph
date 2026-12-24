@@ -281,10 +281,7 @@ internal fun mergeEdgeIdsInto(target: MutableSet<Int>, selected: List<Set<Int>>,
     }
 }
 
-/**
- * The index of the head of [heads] with the least [rank], the first among equal ranks, or -1 when every head is null.
- * A single remaining head is taken without asking its rank.
- */
+/** The index of the least-[rank] non-null head, first among equals, or -1; a sole head is not ranked. */
 internal inline fun leastHead(heads: Array<Int?>, rank: (Int) -> Long): Int {
     var best = -1
     var bestRank = 0L

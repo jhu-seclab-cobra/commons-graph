@@ -4,25 +4,9 @@ import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-storage.md#nativestorageimpl
 
-/**
- * Property rows of one entity kind, shared by [NativeStorageImpl], [NativeConcurStorageImpl], and the
- * active layer of [LayeredStorageImpl].
- *
- * Each entity with properties holds one exactly sized array of its own names and values,
- * `[name0, value0, name1, value1, ...]`, in the order the names were first set; a name deleted and
- * set again moves to the end. An entity without properties has no row. Every read and write of an
- * entity looks up that entity's row once and never visits another row; a named read scans the
- * row's names.
- *
- * The store keeps one instance per property name, so rows share one String per name. The name pool
- * keeps every name ever set until [clear], so it holds at most the distinct property names of the
- * store.
- *
- * Not thread-safe; the owning storage guards every call, the name pool included.
- *
- * @param rows the row table, keyed by entity id (a test passes a counting map).
- */
+/** Property rows of one entity kind, one array of names and values per entity; the owner guards every call. */
 internal class RowProperties(
+    // The row table by entity ID; a test passes a counting map.
     private val rows: HashMap<Int, Array<Any?>> = HashMap(),
 ) {
     private val names = HashMap<String, String>()
@@ -73,11 +57,7 @@ internal class RowProperties(
         }
     }
 
-    /**
-     * Applies property updates for [id]. Non-null values are set; null values delete the property.
-     * Takes O(properties of the row) per updated name and one row copy per deleted name and per
-     * call that adds a name.
-     */
+    /** Applies property updates for [id]: a non-null value is set, a null value deletes the property. */
     fun set(
         id: Int,
         properties: Map<String, IValue?>,
@@ -196,11 +176,7 @@ internal class RowProperties(
         if (value is CapturedProperty) value.compatibility(name) else value as IValue
 }
 
-/**
- * Lazy read-only map view over one entity's properties in a [RowProperties] store.
- * `get` and `containsKey` read the row on each call; entries are materialized once on first access,
- * in first-set order, and cached; size and emptiness reuse the cache when present.
- */
+/** A lazy read-only view of one row: `get` reads the row, `entries` are materialized once on first access. */
 internal class RowViewMap(
     private val entityId: Int,
     private val rows: RowProperties,

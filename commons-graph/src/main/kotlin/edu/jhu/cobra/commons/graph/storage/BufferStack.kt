@@ -4,15 +4,7 @@ import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 
 // Design: docs/design-storage-interpretation.md#write-buffers
 
-/**
- * The open and committed buffers of one view and their chronological segments.
- *
- * @property base The underlying storage the outermost commit publishes to.
- * @property nodeIds Logical node IDs, bound to storage IDs on publication.
- * @property edgeIds Logical edge IDs, bound to storage IDs on publication.
- * @property view The reads that classify the entities a discard touches.
- * @property notify Receives the notice of a discard, a hold or a release.
- */
+/** The open and committed buffers of one view and their segments, in write order. */
 internal class BufferStack(
     private val base: ContentStorage,
     private val nodeIds: LogicalIds,
@@ -29,10 +21,8 @@ internal class BufferStack(
     val visibleValues: StoredValues
         get() = StoredValues(base, nodeIds, edgeIds, points)
 
-    /**
-     * The registry of the held buffers while at least one buffer is held, an empty one included; null otherwise. A
-     * public field: the outermost commit and the refusal of clear and transfer read it without a call.
-     */
+    /** The registry of the held buffers; null when none is held, and non-null even for an empty held buffer. */
+    // A public field: the outermost commit and the refusal of clear and transfer read it without a call.
     @JvmField
     var held: HeldBuffers? = null
 

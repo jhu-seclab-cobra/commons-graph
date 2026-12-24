@@ -2,10 +2,7 @@ package edu.jhu.cobra.commons.graph.storage
 
 // Design: docs/design-storage-publication.md#publication-admission
 
-/**
- * The entities of the underlying storage by logical ID: the one presence test of H's reference checks and of the
- * admission of an ordinary commit, and the records the required-content comparison reads.
- */
+/** The underlying storage's entities by logical ID, for presence checks and required-content records. */
 internal class StoredEntities(
     private val base: ContentStorage,
     private val nodeIds: LogicalIds,
@@ -57,29 +54,11 @@ internal class StoredEntities(
         }
 }
 
-/**
- * The comparison of admitted effects with the required fixed content of stored entities, run inside the outside-family
- * inspection of an ordinary commit and of a publication. A held buffer relies on the nodes its non-null values and edge
- * types name and on the nodes its own writes attach to, change or delete; a stored record is required content of that
- * family when any writing [ReferenceEnumeration] selects the whole record given all those nodes across the family.
- * An effect invalidates required content when it deletes a required entity or changes its properties to different
- * values. An equal write and a write
- * to a record no outside buffer requires invalidate nothing, and no merge law decides what is required.
- *
- * Fixed-content selection starts only when an effect differs from a stored value.
- *
- * @property storage The stored entities the effects are compared with.
- */
+/** Compares admitted effects with the required fixed content of stored entities that held buffers rely on. */
 internal class RequiredContent(
     private val storage: StoredEntities,
 ) {
-    /**
-     * Whether an effect of [removing] invalidates a dependency or content the outside family [held] requires. Both
-     * the dependency checks and whole-family selection read each original segment's named nodes by membership in the
-     * original-write index ([RetirementIndex.namedBy]): its payload references, the nodes it changes or deletes and the
-     * endpoints of the edges it adds. An admission thus enumerates no payload of the family; the selector set is the
-     * union of those memberships and the endpoints of the stored edges the family changes or deletes.
-     */
+    /** Whether an effect of [removing] invalidates a dependency or content the outside family [held] requires. */
     fun invalidates(
         held: List<Segment>,
         removing: Segment,
@@ -116,14 +95,7 @@ internal class RequiredContent(
             effects.edges.deleted.asSequence().mapNotNull(storage::edgeRecord)
 }
 
-/**
- * The admission of an outermost ordinary commit while buffers are held. It runs before the commit changes anything:
- * every record the chronological replay executes must refer only to entities the storage holds or the family adds,
- * and no effect may remove what a held buffer's writes depend on. It applies neither H's normalization, nor edge
- * coalescing, nor merge laws.
- *
- * @property registry The held buffers whose original writes are the outside records.
- */
+/** The checks of an outermost ordinary commit while buffers are held, run before the commit changes anything. */
 internal class FamilyAdmission(
     private val registry: HeldBuffers,
     base: ContentStorage,
@@ -134,12 +106,7 @@ internal class FamilyAdmission(
     private val required = RequiredContent(storage)
     private val named = ArrayList<Pair<Int, String>>()
 
-    /**
-     * Checks [segments], the family's chronological records.
-     *
-     * @throws IllegalStateException A record names an entity neither stored nor in the family, or an effect removes
-     *   something a held buffer's write depends on.
-     */
+    /** Checks the family's chronological records [segments]; throws IllegalStateException on a refused one. */
     fun admit(segments: List<Segment>) {
         if (segments.isEmpty()) return
         val allocations = Allocations(segments, { value, _ -> value }, ::inspect)

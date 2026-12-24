@@ -5,13 +5,7 @@ import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-storage.md#layeredstorageimpl
 
-/**
- * The two layers of a [LayeredStorageImpl] and the resolution of its reads over them.
- *
- * The active layer is authoritative for the entities it holds; an entity only the frozen layer holds reads from
- * the frozen layer; an edge the active layer tombstoned reads as absent. Not synchronized: the owning storage
- * calls every member under its lock.
- */
+/** The active and frozen layers of a [LayeredStorageImpl] and their read resolution; callers hold its lock. */
 internal class LayerStack(
     tagGroup: (String) -> String = IDENTITY_TAG_GROUP,
     private val families: () -> EdgePropertyFamilies?,

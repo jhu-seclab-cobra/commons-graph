@@ -4,13 +4,7 @@ import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-storage.md#layeredstorageimpl
 
-/**
- * Frozen layer of [LayeredStorageImpl]: a merged [IStorage] snapshot with
- * bidirectional global/local ID mappings and a cache of edge structures
- * translated to global IDs.
- *
- * Instances are built by [merge] and never mutated afterwards.
- */
+/** The frozen layer of [LayeredStorageImpl]: a merged snapshot addressed by global IDs, built by [merge] only. */
 @Suppress("TooManyFunctions")
 internal class FrozenLayer private constructor(
     private val storage: IStorage,
@@ -151,12 +145,7 @@ internal class FrozenLayer private constructor(
     }
 
     companion object {
-        /**
-         * Builds a new frozen layer by copying [previous] (when present) and overlaying
-         * [active] into [merged]. A promoted edge contributes only its explicit edits;
-         * all other properties still come from the previous frozen row. Edges tombstoned
-         * in [active] are not transferred.
-         */
+        /** A new frozen layer: [previous] overlaid with [active], copied into [merged]. */
         fun merge(
             previous: FrozenLayer?,
             active: ActiveLayer,

@@ -23,14 +23,7 @@ public class WriteMerge(
     public val metaLaw: (String) -> PropertyMergeLaw = { PropertyMergeLaw.EQUAL_OR_FAIL },
 )
 
-/**
- * The checked writes of a publication group, ready to apply.
- *
- * @property group The held buffers that publish.
- * @property segment The normalized writes of the group, in the order [BufferStack.publish] applies them.
- * @property nodes The nodes the group adds, changes or deletes.
- * @property edges The edges the group adds, changes, deletes or merges into an existing edge.
- */
+/** The checked writes of a publication group, ready to apply. */
 internal class PublicationPlan(
     val group: List<HoldableBuffer>,
     val segment: Segment,
@@ -38,17 +31,7 @@ internal class PublicationPlan(
     val edges: Set<Int>,
 )
 
-/**
- * The checks and the merge of a publication group. Everything it reads is current when it runs under the storage's
- * lock, and it changes nothing: a check that fails leaves the view, the buffers, the bindings and the underlying
- * storage as they were.
- *
- * @property stack The buffer stack whose held buffers publish.
- * @property base The underlying storage the group publishes to.
- * @property nodeIds Logical node IDs.
- * @property edgeIds Logical edge IDs.
- * @property merge The laws the writes merge under.
- */
+/** The checks and the merge of a publication group; it changes nothing, so a failed check leaves no trace. */
 internal class PublicationPlanner(
     private val stack: BufferStack,
     private val base: ContentStorage,

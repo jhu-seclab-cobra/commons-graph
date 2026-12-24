@@ -2,13 +2,7 @@ package edu.jhu.cobra.commons.graph.storage
 
 // Design: docs/design-storage-interpretation.md#held-buffers
 
-/**
- * The writes of one held buffer.
- *
- * @property buffer The held outermost buffer.
- * @property own The segments of the buffer and its committed children, oldest first.
- * @property before The values the view showed for the keys the buffer changed, frozen when it was held.
- */
+/** The writes of one held buffer: its segments and the values the view showed for its keys when it was held. */
 internal class HeldWrites(
     val buffer: HoldableBuffer,
     val own: List<Segment>,
@@ -29,12 +23,7 @@ internal class HeldWrites(
     val changedEdges: Set<Int> =
         own.flatMapTo(LinkedHashSet()) { it.edges.changed.keys + it.edges.deleted } - addedEdges
 
-    /**
-     * The nodes and edges the held buffer added with their later changes and deletions, and its changes to stored
-     * edges, one segment per segment of [own]. Supplied reads do not walk them: [EntityPointIndex.suppliedRows] and
-     * [RelationEffects.suppliedRelations] select their records in place of those of [own], so a change to a stored
-     * node and a deletion of a stored entity stay hidden.
-     */
+    /** The held adds, their later writes and the changes to stored edges, which supplied reads show. */
     val view: List<Segment> = own.map { visibleCopy(it, restored) }
 
     /** The folded images of the added nodes that are still alive; the plain reads see the held nodes through it. */
@@ -105,27 +94,14 @@ internal class HeldWrites(
     }
 }
 
-/**
- * The buffers a view holds, in hold order. A held buffer's segments leave the view's segment list and a projection of
- * its added nodes takes their place, so every plain read sees the held nodes and nothing else the buffer wrote.
- * The projections stay a prefix of the segment list: only the outermost buffer holds, and a buffer opened later
- * writes after them.
- *
- * @property stack The buffer stack whose segment list the projections join.
- * @property base The underlying storage whose lock guards every hold and release.
- * @property view The reads that classify a release; they also show the nodes and edges held buffers added.
- * @property notify Receives the notice of a release.
- */
+/** The held buffers of a view in hold order; a projection of the added nodes of each prefixes the segment list. */
 internal class HeldBuffers(
     private val stack: BufferStack,
     private val base: ContentStorage,
     private val view: ViewReads,
     private val notify: RevertListener,
 ) {
-    /**
-     * The writes of each held buffer by that buffer, in hold order. A drop or a refresh finds an entry through its
-     * buffer, the root of every segment the entry carries, without testing other entries.
-     */
+    /** The writes of each held buffer, by that buffer, in hold order. */
     val entries = LinkedHashMap<WriteBuffer, HeldWrites>()
     private val projections = HashSet<Segment>()
 
@@ -178,11 +154,7 @@ internal class HeldBuffers(
         if (entries.isEmpty()) stack.held = null
     }
 
-    /**
-     * Rebuilds the held buffers whose segments a retirement changed, without the segments it left empty, in hold
-     * order. The root of each changed segment names its held buffer, so the entries of other held buffers are not
-     * tested. The open buffer keeps the values it saw of their nodes.
-     */
+    /** Rebuilds, in hold order, the held buffers whose segments a retirement changed. */
     fun refresh(changed: Set<Segment>, restored: RetiredEdgeImages) {
         val selected = changed.mapNotNullTo(LinkedHashSet()) {
             stack.work.heldRefreshVisits++
@@ -190,6 +162,7 @@ internal class HeldBuffers(
         }
         // Projections take point orders in hold order and a rebuilt projection keeps its order.
         for (old in selected.sortedBy { it.projection.pointOrder }) {
+            // The open buffer keeps the values it saw of these nodes.
             BeforeImages.pinMoved(stack, old.projection)
             val rebuilt = HeldWrites(old.buffer, old.own.filterNot(Segment::isEmpty), old.before, restored)
             val order = old.projection.pointOrder

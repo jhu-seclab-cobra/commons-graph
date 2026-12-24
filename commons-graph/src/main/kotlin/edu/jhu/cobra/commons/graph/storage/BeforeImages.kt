@@ -4,15 +4,7 @@ import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-storage-interpretation.md#before-images
 
-/**
- * The values a before-image reads: the underlying storage's, by logical ID, and for a node only a held buffer added,
- * the property of that buffer's projection, which is the value a later buffer saw through the view.
- *
- * @property base The underlying storage.
- * @property nodeIds Logical node IDs.
- * @property edgeIds Logical edge IDs.
- * @property points The existing point owner selecting held node projections; null when none can be selected.
- */
+/** Reads before-image values from the underlying storage, or from a held projection for a node only it added. */
 internal class StoredValues(
     private val base: ContentStorage,
     private val nodeIds: LogicalIds,
@@ -20,20 +12,14 @@ internal class StoredValues(
     private val points: EntityPointIndex? = null,
 ) {
     internal var nodeProjectionReadForTest: ((Segment) -> Unit)? = null
-    /**
-     * The reader of the properties of node [id] in the underlying storage; null for a node without a storage ID,
-     * whose values only a projection holds.
-     */
+    /** Reads the stored properties of node [id]; null for a node without a storage ID. */
     fun storedNode(id: Int): ((String) -> PropertyValue?)? {
         val stored = nodeIds.baseOf(id) ?: return null
         val present = base.containsNode(stored)
         return { name -> if (present) base.nodeContent(stored, name) else null }
     }
 
-    /**
-     * The reader of the properties of node [id]: the underlying storage's value, or for a node without a storage ID
-     * the value of the projection that holds it; null for a node not visible or a property it lacks.
-     */
+    /** Like [storedNode], but reads a node without a storage ID from the projection that holds it. */
     fun node(id: Int): (String) -> PropertyValue? {
         storedNode(id)?.let { return it }
         val image = points?.rows(edge = false, id = id)?.firstNotNullOfOrNull {
@@ -53,24 +39,13 @@ internal class StoredValues(
     fun meta(name: String): IValue? = base.getMeta(name)
 }
 
-/**
- * The values the view showed for the keys a holdable buffer changes: for each entity and property name, and each
- * metadata name, the value before the buffer's first write of it. A null image means the key was absent. A held
- * buffer's images are what its publication merges against.
- *
- * The images are read from the underlying storage when the buffer is held, so a buffer that is not held records
- * nothing while it writes. A publication that moves a key under an open buffer pins the value it replaced on every
- * segment of that buffer that wrote the key.
- */
+/** For each key a holdable buffer wrote, the value the view showed before; a null image records an absent key. */
 internal class BeforeImages {
     val nodes = LinkedHashMap<Int, MutableMap<String, PropertyValue?>>()
     val edges = LinkedHashMap<Int, MutableMap<String, PropertyValue?>>()
     val meta = LinkedHashMap<String, IValue?>()
 
-    /**
-     * Pins the visible value of each key [moved] changes and [segment] also wrote, unless this already pins it; of
-     * every key [segment] wrote on a node [moved] adds, whose visible image [moved] replaces.
-     */
+    /** Pins each key of [segment] that [moved] changes or whose node [moved] adds; an earlier pin of a key stays. */
     fun pin(
         segment: Segment,
         moved: Segment,
@@ -83,12 +58,7 @@ internal class BeforeImages {
     }
 
     companion object {
-        /**
-         * Pins, on every segment of the open buffer of [stack] that wrote a key [moved] changes in the underlying
-         * storage or a node [moved] adds, the value [moved] replaces: the open buffer's before-image of that key is the
-         * value it saw, which the view no longer shows. [moved] is the normalized writes of a publication, or the
-         * projection a retirement replaces; the values are read before it takes effect.
-         */
+        /** Calls [pin] for every segment of the open buffer; call it before [moved] takes effect. */
         fun pinMoved(
             stack: BufferStack,
             moved: Segment,
@@ -101,13 +71,7 @@ internal class BeforeImages {
             }
         }
 
-        /**
-         * The segments of the open buffer and the images of their keys, found in one pass over [input]'s segments.
-         * The pass takes the segments of the buffer and its committed children, oldest first, collecting the keys each
-         * wrote: the first writer of a key takes the value the pins hold for its segment, else the value stored now.
-         * Then it visits the projections, oldest first, only while a node without a storage ID waits for its value,
-         * which the projection that added it holds. Each segment is visited at most once.
-         */
+        /** The segments of the open buffer's family, oldest first, and the images of the keys they wrote. */
         fun select(input: SelectionInput): Selection {
             val pending = Pending(BeforeImages(), input.stored)
             val own = collectSuffix(input, pending)
@@ -145,15 +109,7 @@ internal class BeforeImages {
     }
 }
 
-/**
- * The inputs of a hold selection.
- *
- * @property segments The segments of the view, whose first [projected] elements are the held buffers' projections.
- * @property projected The number of held projections at the start of [segments].
- * @property family The segments of the buffer and its committed children.
- * @property pins The values an earlier publication pinned, per segment of the buffer.
- * @property stored The values read from the storage and the projections.
- */
+/** The inputs of a hold selection; the first [projected] of [segments] are the held buffers' projections. */
 internal class SelectionInput(
     val segments: List<Segment>,
     val projected: Int,

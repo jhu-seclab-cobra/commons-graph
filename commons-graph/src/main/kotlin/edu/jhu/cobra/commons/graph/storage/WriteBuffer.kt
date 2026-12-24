@@ -25,10 +25,7 @@ public open class WriteBuffer internal constructor(
     internal val segments = ArrayList<Segment>()
     internal val committed = ArrayList<WriteBuffer>()
 
-    /**
-     * The enumeration of the nearest holdable buffer from this one outwards; null when none is holdable. Like [root],
-     * it is fixed when this buffer opens.
-     */
+    /** The enumeration of the nearest holdable buffer from this one outwards, fixed at open; null when none is. */
     internal open val enumeration: ReferenceEnumeration? = parent?.enumeration
 
     /**
@@ -54,10 +51,6 @@ public open class WriteBuffer internal constructor(
  * buffer; the parent's hold then carries it. A held buffer hides its edges, its changes to and deletions of entities
  * it did not add, and its metadata writes from plain reads, and keeps the nodes it added visible with their own
  * properties. The held buffer leaves the view through [InterpretationStorage.publish] or [discard].
- *
- * @property references The graph codec that names the entities a record refers to; the retention, publication and
- *   protection of this buffer's writes read it.
- * @property registry The view's one registry of held buffers; a hold of this buffer enters it.
  */
 public class HoldableBuffer internal constructor(
     parent: WriteBuffer?,

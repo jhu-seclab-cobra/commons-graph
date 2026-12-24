@@ -25,11 +25,7 @@ import kotlin.io.path.notExists
 private val NODE_FIXED_COLUMNS = listOf(NODE_ID_COL)
 private val EDGE_FIXED_COLUMNS = listOf(EDGE_ID_COL, EDGE_SRC_COL, EDGE_DST_COL, EDGE_TAG_COL)
 
-/**
- * Streams a storage's nodes, edges, and metadata into a CSV directory in
- * [NativeCsvFormat]. Property headers grow as entities are written; changed
- * headers are rewritten into the files on [close].
- */
+/** Writes a [NativeCsvFormat] directory; property headers grow with the rows and are rewritten on [close]. */
 internal class NativeCsvWriter(
     path: Path,
 ) : Closeable {

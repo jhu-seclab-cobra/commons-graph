@@ -2,10 +2,7 @@ package edu.jhu.cobra.commons.graph.storage.nio
 
 // Design: docs/design-storage.md#storage-exportimport
 
-/**
- * Shared CSV format definition for [NativeCsvIOImpl]: file and column names,
- * delimiter, escaping rules, and line splitting.
- */
+/** The CSV format of [NativeCsvIOImpl]: file and column names, delimiter, escaping and line splitting. */
 internal object NativeCsvFormat {
     const val CSV_DELIMITER = ","
     private val CSV_DELIMITER_CHAR: Char = CSV_DELIMITER.single()
@@ -36,17 +33,7 @@ internal object NativeCsvFormat {
 
     fun unescape(value: String): String = value.replace(unescapeRegex) { r -> unescapeMap[r.value] ?: r.value }
 
-    /**
-     * Splits an escaped CSV line on unescaped delimiters.
-     *
-     * A delimiter is unescaped when preceded by an even number of backslashes;
-     * an odd count means the delimiter itself is escaped (`\,`). A lookbehind
-     * regex cannot express this: a cell ending in an escaped backslash (`\\`)
-     * would hide the following delimiter.
-     *
-     * @param limit maximum number of cells; 0 means unlimited. Once reached,
-     * the remainder of the line becomes the last cell verbatim.
-     */
+    /** Splits a line at unescaped delimiters into at most [limit] cells (0: unlimited); the last keeps the rest. */
     fun splitCsvLine(
         line: String,
         limit: Int = 0,
@@ -55,6 +42,8 @@ internal object NativeCsvFormat {
         val current = StringBuilder()
         var backslashCount = 0
         for (char in line) {
+            // An odd backslash count escapes the delimiter. A lookbehind regex cannot count them: it would also
+            // hide the delimiter after a cell that ends in an escaped backslash.
             val isDelimiter = char == CSV_DELIMITER_CHAR && backslashCount % 2 == 0
             if (isDelimiter && (limit <= 0 || cells.size < limit - 1)) {
                 cells.add(current.toString())

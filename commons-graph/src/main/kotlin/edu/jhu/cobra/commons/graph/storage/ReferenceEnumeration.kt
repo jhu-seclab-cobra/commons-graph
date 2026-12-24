@@ -43,8 +43,7 @@ private class ContentProperties(private val content: ContentMap) : AbstractMap<S
  * Typed direct-reference enumeration of the logical storage IDs named by node properties, edge properties, edge types
  * and metadata values, and a pure domain selector over a whole candidate record and the current retained allocation
  * set. Each graph's codecs implement it and it holds no phase policy; the storage consumes it while it
- * retains, publishes and protects buffer writes. The runtime stores no schema tags; its original-write
- * reference index retains codec-produced logical IDs separately from semantic payloads.
+ * retains, publishes and protects buffer writes.
  *
  * The IDs returned by this enumeration are logical node IDs of the interpretation view.
  */

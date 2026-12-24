@@ -4,13 +4,7 @@ import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-storage.md#layeredstorageimpl
 
-/**
- * Mutable active layer of [LayeredStorageImpl].
- *
- * Holds node/edge property rows, edge endpoints, adjacency sets,
- * metadata, and edge/metadata tombstones, all keyed by global IDs. Property rows are kept in
- * one [RowProperties] store per entity kind.
- */
+/** The mutable active layer of [LayeredStorageImpl]: nodes, edges, metadata and tombstones, by global ID. */
 internal class ActiveLayer(
     private val families: () -> EdgePropertyFamilies? = { null },
     tagGroup: (String) -> String = IDENTITY_TAG_GROUP,

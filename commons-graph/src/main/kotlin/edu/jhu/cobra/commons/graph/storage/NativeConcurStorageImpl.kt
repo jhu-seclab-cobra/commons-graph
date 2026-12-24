@@ -16,10 +16,7 @@ private val operationLogger = KotlinLogging.logger {}
  * Thread-safe in-memory graph storage using read-write locks with auto-generated Int IDs.
  *
  * Concurrent reads, exclusive writes. Suitable for read-heavy workloads.
- * Uses internal non-locking helpers to avoid lock re-entrance overhead.
- * Int-based keys throughout; each node and edge keeps one row of its own property names and values.
- * Adjacency uses snapshot-on-demand: mutable sets for O(1) writes,
- * cached immutable snapshots for O(1) repeated reads (invalidated on write).
+ * Adjacency writes are O(1); an adjacency read returns an immutable snapshot, cached until a write changes it.
  *
  * @constructor Creates a new empty thread-safe storage instance.
  * @see NativeStorageImpl
@@ -47,13 +44,7 @@ public class NativeConcurStorageImpl(
     // Edge property rows, with their name pool; every read and write holds [lock]
     private val edgeRows = RowProperties()
 
-    /**
-     * Adjacency entry: mutable set for O(1) writes, cached snapshot for repeated reads.
-     * Writers mutate the set and invalidate the snapshot. Readers return the cached snapshot
-     * or lazily rebuild it. Under read lock the mutable set is stable, so the snapshot is safe
-     * to construct and cache via a volatile write (benign race: concurrent readers may each
-     * build an equivalent snapshot; one wins the volatile store).
-     */
+    /** A mutable edge set and its cached snapshot. */
     private class AdjEntry {
         val set = LinkedHashSet<Int>()
 
@@ -72,20 +63,19 @@ public class NativeConcurStorageImpl(
 
         fun snapshot(): Set<Int> {
             cached?.let { return it }
+            // The set is stable under the read lock; concurrent readers may build equal snapshots and one store wins.
             val snap = java.util.Collections.unmodifiableSet(LinkedHashSet(set))
             cached = snap
             return snap
         }
     }
 
-    // Adjacency lists with snapshot-on-demand
     private val outEdges = HashMap<Int, AdjEntry>()
     private val inEdges = HashMap<Int, AdjEntry>()
 
-    // Metadata
     private val metaProperties = HashMap<String, IValue>()
 
-    // Internal helpers (callers must hold appropriate lock)
+    // Internal helpers take no lock, which avoids re-entrance overhead; the caller holds it.
     private fun collectNodeProperties(id: Int): Map<String, IValue> = nodeRows.collect(id)
 
     private fun collectEdgeProperties(id: Int): Map<String, IValue> = edgeRows.collect(id)

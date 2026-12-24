@@ -30,10 +30,7 @@ internal data class EdgeRecord(
     val properties: Map<String, IValue>,
 )
 
-/**
- * Streams nodes, edges, and metadata out of a CSV directory in [NativeCsvFormat].
- * The meta file is optional; node and edge files must exist and be non-empty.
- */
+/** Streams rows of a [NativeCsvFormat] directory; the meta file is optional, the other two must be non-empty. */
 internal class NativeCsvReader(
     path: Path,
 ) : Closeable {

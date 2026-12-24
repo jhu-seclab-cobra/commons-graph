@@ -7,7 +7,8 @@ a publication group and an ordinary commit are checked, merged and reported.
 
 `ReferenceEnumeration` is the caller's typed enumeration of the logical node IDs that a node or edge property, an edge
 type or a metadata value names. The storage consumes it while it retains, publishes and protects buffer writes, and it
-holds no phase policy, so the caller decides which content is required.
+holds no phase policy, so the caller decides which content is required. The storage keeps no schema tags: its
+original-write reference index holds the enumerated logical IDs apart from the payloads.
 
 - `resolveNode` maps a graph node name to its logical ID and returns null by default.
 - `inContent` reads an admitted property and by default enumerates its snapshot through `inProperty`.
@@ -55,8 +56,9 @@ logical ID.
 `RequiredContent` decides whether an effect invalidates a held family: it removes something the family's writes depend on,
 or it deletes, or changes to a different value, a stored record that a codec of the family selects as required content.
 The selector reads the nodes the family's original segments name, taken from the original-write index, and the endpoints
-of the stored edges the family changes or deletes. An equal write invalidates nothing, and records are compared only when
-an effect differs from a stored value.
+of the stored edges the family changes or deletes, so an admission enumerates no payload of the family. An equal write
+invalidates nothing, records are compared only when an effect differs from a stored value, and no merge law decides what
+is required.
 
 `FamilyAdmission` checks an ordinary outermost commit before it changes anything. It replays the records chronologically:
 every changed or deleted entity and every endpoint of an added edge must be held at that point, and no effect may

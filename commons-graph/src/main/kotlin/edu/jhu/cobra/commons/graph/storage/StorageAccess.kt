@@ -43,7 +43,7 @@ public class StorageAccess(
     private val guard = StorageAccessGuard(requireNotNull(storage.criticalSectionLock) { "Storage requires a guard" })
     private val typed = (storage as? LayeredStorageImpl)?.takeIf { it.hasRegisteredSchema }
 
-    /** Existing combined access for callers migrating to separate capabilities. */
+    /** The same storage through the combined [LayeredStorage] interface. */
     public val compatibility: LayeredStorage get() = this
 
     /** Read-only access whose borrowed results remain confined to a callback. */

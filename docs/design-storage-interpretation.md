@@ -67,7 +67,9 @@ Code: `storage/OverlayEntities.kt`
 Only the outermost open buffer holds. `HeldBuffers` then takes its segments out of the plain reads and puts in their place
 one projection segment with its alive added nodes. For supplied reads it keeps a copy of each segment with the added nodes
 and edges, their later changes and deletions, and the changes to stored edges; a change to a stored node and a deletion of
-a stored entity stay hidden. A held buffer is not discarded while another write refers to an entity it adds. After a
+a stored entity stay hidden. The point index and the relation reads select records from these copies in place of the held
+segments. The projections stay a prefix of the segment list, since only the outermost buffer holds and a buffer opened
+later writes after them. A held buffer is not discarded while another write refers to an entity it adds. After a
 retirement only the held buffers whose segments changed are rebuilt, in hold order.
 
 Code: `storage/HeldBuffers.kt`

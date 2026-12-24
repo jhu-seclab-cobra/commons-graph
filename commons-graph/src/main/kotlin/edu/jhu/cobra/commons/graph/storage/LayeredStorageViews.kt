@@ -2,8 +2,7 @@ package edu.jhu.cobra.commons.graph.storage
 
 // Design: docs/design-storage.md#layeredstorageimpl
 
-// Read-only view collections backing LayeredStorageImpl query results.
-// Each view resolves lazily against the underlying layer data instead of copying it.
+// Set views over layer data for LayerStack and FrozenLayer; each resolves lazily instead of copying.
 
 /** Lazy set view translating frozen-local edge IDs to global edge IDs. */
 internal class MappedEdgeSet(

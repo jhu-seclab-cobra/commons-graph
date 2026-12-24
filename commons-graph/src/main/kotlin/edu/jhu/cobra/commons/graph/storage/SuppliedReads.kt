@@ -15,10 +15,7 @@ import edu.jhu.cobra.commons.value.IValue
  */
 public data class Supplied<out T>(public val value: T, public val suppliers: Set<WriteBuffer>)
 
-/**
- * The structure of edge [id] over [segments], in logical IDs; the receiver is the edge reads. [observe] receives each
- * segment the structure was read from.
- */
+/** The structure of edge [id] over [segments], in logical IDs; [observe] receives each segment read. */
 internal inline fun OverlayEntities.structureIn(
     id: Int,
     nodeIds: LogicalIds,
@@ -42,13 +39,6 @@ internal inline fun OverlayEntities.structureIn(
  * suppliers. A plain read of the view shows a held buffer's nodes and nothing else it wrote; a supplied read also
  * shows the edges it added and its changes to edges, and never its change to a node it did not add or its deletion of
  * an entity it did not add.
- *
- * @property stack The buffer stack whose held buffers the reads extend.
- * @property nodes The node reads.
- * @property edges The edge reads.
- * @property nodeIds Logical node IDs.
- * @property edgeIds Logical edge IDs.
- * @property base The underlying storage.
  */
 public class SuppliedReads internal constructor(
     private val stack: BufferStack,

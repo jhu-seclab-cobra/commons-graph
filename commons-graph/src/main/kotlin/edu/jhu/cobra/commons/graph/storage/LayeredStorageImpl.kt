@@ -17,11 +17,7 @@ private val operationLogger = KotlinLogging.logger {}
 /**
  * Multi-layer freeze-and-stack storage for phased analysis pipelines.
  *
- * Active layer data lives in an [ActiveLayer] using global Int IDs.
- * The frozen layer is a [FrozenLayer]: an independent [IStorage] snapshot with
- * its own local IDs plus global-to-local ID mappings.
- *
- * Each [freeze] merges active + frozen data into a new frozen layer and resets
+ * Writes go to the active layer. Each [freeze] merges active and frozen data into a new frozen layer and resets
  * the active layer, keeping query depth at O(1).
  *
  * Query resolution:
@@ -36,7 +32,7 @@ private val operationLogger = KotlinLogging.logger {}
  * restricted to nodes that exist only in the active layer; deleting a frozen-layer node
  * throws [FrozenLayerModificationException].
  *
- * Reads reuse the current thread's exclusive hold on [lock] or take its shared lock. Every
+ * Reads reuse the current thread's exclusive hold on the storage lock or take its shared lock. Every
  * returned collection is a copy taken under the lock; later writes, [freeze], and
  * [clearActiveLayer] never change it.
  * [criticalSectionLock] is its write lock; revert listeners run while it is held. [clearActiveLayer] and [clear]
@@ -52,7 +48,7 @@ public class LayeredStorageImpl(
     override val tagGroup: (String) -> String,
     private val frozenLayerFactory: () -> IStorage = { NativeStorageImpl(tagGroup = tagGroup) },
 ) : LayeredStorage {
-    /** Constructs registered entity-local rows with the existing topology and layered lifecycle. */
+    /** Constructs layered storage with the property keys registered in [schema] and no edge property families. */
     public constructor(
         schema: StorageSchema,
         projection: AdjacencyProjection? = null,
@@ -63,12 +59,12 @@ public class LayeredStorageImpl(
 
     private var registered: SchemaState? = null
     internal val hasRegisteredSchema: Boolean get() = registered != null
-    /** Constructs unconfigured storage through the same initialization as a projected storage. */
+    /** Constructs storage with no adjacency projection and no edge property families. */
     @JvmOverloads
     public constructor(frozenLayerFactory: () -> IStorage = { NativeStorageImpl() }) :
         this(projection = null, propertyFamilies = EdgePropertyFamilies.NONE, frozenLayerFactory = frozenLayerFactory)
 
-    /** Preserves the projected constructor and its default-factory source/JVM entry points. */
+    /** Constructs layered storage with an adjacency projection and no edge property families. */
     public constructor(projection: AdjacencyProjection?, frozenLayerFactory: () -> IStorage = { NativeStorageImpl() }) :
         this(projection, EdgePropertyFamilies.NONE, frozenLayerFactory)
 

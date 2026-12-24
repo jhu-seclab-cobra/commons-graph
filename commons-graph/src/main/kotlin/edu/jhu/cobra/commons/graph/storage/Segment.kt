@@ -23,8 +23,7 @@ internal class EntityWrites {
     fun isEmpty(): Boolean = added.isEmpty() && changed.isEmpty() && deleted.isEmpty()
 }
 
-// A run of consecutive writes by one buffer. Segments of all open and committed buffers form one chronological list,
-// so a parent's write after a committed child's write stays after it.
+// The reads a segment shows in: both (OPEN), plain reads only (PLAIN) or supplied reads only (SUPPLIED).
 internal enum class SegmentView { OPEN, PLAIN, SUPPLIED }
 
 internal sealed interface RelationKey
@@ -48,6 +47,8 @@ internal data class RelationMembership(
 
 internal data class RelationBlock(val segment: Segment, val records: LinkedHashSet<Int>)
 
+// A run of consecutive writes by one buffer. Segments of all open and committed buffers form one chronological list,
+// so a parent's write after a committed child's write stays after it.
 internal class Segment(
     val owner: WriteBuffer,
     val view: SegmentView = SegmentView.OPEN,

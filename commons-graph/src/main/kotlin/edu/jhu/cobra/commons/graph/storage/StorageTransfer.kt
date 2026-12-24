@@ -4,7 +4,7 @@ import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-storage-capabilities.md#compatibility-snapshots
 
-// The existing transfer owns traversal and ID mapping; its destination must not retain source-owned values.
+// The transfer owns traversal and ID mapping; its destination must not retain source-owned values.
 internal class StorageTransfer(private val target: IStorage) : IStorage by target {
     override fun addNode(properties: Map<String, IValue>): Int = target.addNode(capture(properties))
 

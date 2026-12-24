@@ -11,13 +11,11 @@ import java.util.Collections
 private val operationLogger = KotlinLogging.logger {}
 
 /**
- * In-memory graph storage using Int-keyed HashMaps with auto-generated IDs.
+ * In-memory graph storage with auto-generated Int IDs.
  *
  * Expected O(1) insertion and lookup; removal scans matching ID buckets; property access scans its row.
  * Not thread-safe.
- * Uses split incoming/outgoing adjacency sets for directional edge queries.
- * Node and edge properties are kept per entity: one row of names and values per node or edge.
- * Adjacency queries return unmodifiable views without allocation.
+ * An adjacency query by node alone returns an unmodifiable view without copying the edge set.
  *
  * @constructor Creates a new empty storage instance.
  * @see NativeConcurStorageImpl
@@ -34,14 +32,13 @@ public class NativeStorageImpl(
     override val adjacencyProjection: AdjacencyProjection? get() = exact?.projection
 
     internal val indexedEdgeCount: Int get() = exact?.size ?: 0
-    // Auto-increment counters
+
     private var nodeCounter: Int = 0
     private var edgeCounter: Int = 0
 
     // Node property rows: each node holds its own names and values
     private val nodeRows = RowProperties()
 
-    // Edge property rows
     private val edgeRows = RowProperties()
 
     internal fun capturedNodeRow(id: Int): CapturedRow? = if (containsNode(id)) nodeRows.captured(id) else null
@@ -70,7 +67,6 @@ public class NativeStorageImpl(
     private val outEdges = HashMap<Int, MutableSet<Int>>()
     private val inEdges = HashMap<Int, MutableSet<Int>>()
 
-    // Metadata
     private val metaProperties = HashMap<String, IValue>()
 
     // ============================================================================

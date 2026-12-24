@@ -4,10 +4,7 @@ import edu.jhu.cobra.commons.graph.EntityNotExistException
 
 // Design: docs/design-storage-interpretation.md#logical-ids
 
-/**
- * Logical IDs of one entity kind. An entity of the underlying storage keeps its storage ID; an entity a buffer adds
- * takes a negative ID that stays its ID after publication, so a cache keyed by storage ID never sees it change.
- */
+/** Logical IDs of one entity kind; a buffer-added entity keeps its negative ID after publication. */
 internal class LogicalIds {
     private var next = -1
     private val toBase = HashMap<Int, Int>()

@@ -412,13 +412,7 @@ public class InterpretationStorage(
             edges.property(id, name)
         }
 
-    /**
-     * A reader of the properties of edge [id] for a run of reads that no write and no change of the restored-edge
-     * read scope separates, such as the entries of the labels of one edge. Its first read resolves what
-     * [getEdgeProperty] resolves for every name (the restored image of the edge, the bound property family and the
-     * tag of the edge) and the later reads use it; a reader that is never called reads nothing. Each read returns
-     * what [getEdgeProperty] returns for the same name, and throws what it throws.
-     */
+    /** A reader of edge [id] that reads as [getEdgeProperty], for reads no write or restored-edge scope separates. */
     internal fun edgeProperties(id: Int): (String) -> IValue? = EdgePropertyRun(id)
 
     private inner class EdgePropertyRun(

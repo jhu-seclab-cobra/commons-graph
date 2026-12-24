@@ -4,7 +4,7 @@ import java.util.TreeMap
 
 // Design: docs/design-storage-points.md#metadataeffects
 
-// The existing point owner's metadata memberships; payloads remain in the original segments.
+// The metadata memberships of EntityPointIndex; the values stay in the segments.
 internal class MetadataEffects {
     private val histories = HashMap<String, TreeMap<Long, Segment>>()
 

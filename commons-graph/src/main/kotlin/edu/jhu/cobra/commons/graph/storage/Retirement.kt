@@ -2,33 +2,13 @@ package edu.jhu.cobra.commons.graph.storage
 
 // Design: docs/design-storage-retirement.md#design-overview
 
-/**
- * The retirement of superseded evaluations: the writes of the superseded buffers that no longer matter leave the
- * view, and the allocations a root still reaches stay with the fixed content and payload references they need.
- *
- * An allocation is reachable when a root names it, when the property of a reachable allocation or kept edge names it,
- * or when it is an endpoint of a kept edge. First select whole creation records under the roots until neither
- * selection nor reference closure grows. A surviving edit or deletion then requires the original edge addition,
- * even when the edge is no longer visible. Resume selection with its endpoints and typed references.
- * The superseded segments lose all entity deletions and all changes to entities they did not allocate.
- * Metadata stays in a submitted subtree that keeps a node or edge if every node the metadata names survives.
- *
- * @property stack The buffer stack the superseded buffers belong to.
- * @property view The reads that classify the retirement; they also show the nodes and edges held buffers added.
- * @property notify Receives the notice of the retirement.
- */
+/** Removes the writes of superseded buffers that no root reaches, keeping what the reached allocations need. */
 internal class Retirement(
     private val stack: BufferStack,
     private val view: ViewReads,
     private val notify: (RevertNotice, RetiredEdgeImages) -> Unit,
 ) {
-    /**
-     * Retires [superseded], keeping what [roots] reach. Returns the buffers it left without any write, which are
-     * released; a buffer with a retained write, or a retained committed child, stays.
-     *
-     * @throws IllegalStateException A superseded buffer is neither held nor committed into its parent, or a write
-     *   that stays refers to an allocation the retirement drops. Nothing changes.
-     */
+    /** Retires [superseded], keeping what [roots] reach; returns the released buffers. A refusal changes nothing. */
     fun retire(
         superseded: Collection<WriteBuffer>,
         roots: Collection<Int>,

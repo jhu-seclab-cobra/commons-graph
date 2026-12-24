@@ -19,14 +19,10 @@ import java.util.concurrent.locks.ReentrantReadWriteLock
  *
  * Reentrant: a call nested inside another critical section on the same storage,
  * on the same thread, proceeds without blocking, and so does every storage call
- * the action makes. A thread that already holds the lock enters without taking
- * it again: its hold excludes every other thread until the outermost holder
- * exits, so a second hold would add no exclusion.
+ * the action makes.
  *
- * The lock is released on every exit, a [StackOverflowError] included. A section
- * that takes the lock and finds too little stack to release it throws the overflow
- * before it takes the lock, and every exit also releases the holds that a storage
- * call made by [action] left behind when the overflow cut that call's own release.
+ * The lock is released on every exit, a [StackOverflowError] included; a section
+ * that lacks the stack to release the lock throws before it takes the lock.
  */
 public inline fun <T> IStorage.criticalSection(action: () -> T): T {
     val lock = criticalSectionLock ?: return action()
@@ -45,20 +41,7 @@ public inline fun <T> IStorage.criticalSection(action: () -> T): T {
 // `StorageCriticalSectionTest` leaves the lock held at 4 frames and passes at 8; 16 is twice that.
 private const val RELEASE_FRAMES = 16
 
-/**
- * Returns the holds this thread has on this lock, or -1 when the lock does not count them, after preparing the entry
- * of a section at the caller's frame.
- *
- * A thread without a hold is about to take the lock: this throws [StackOverflowError] when less stack than
- * [RELEASE_FRAMES] frames is free at the caller's frame. Taking the lock after this check leaves the stack the release
- * of the lock needs when the section exits at the same frame; the check runs before the lock is taken so that the
- * overflow it raises leaves no hold behind.
- *
- * A thread that already holds the lock takes no hold in the section, so the section has no release of its own to
- * reserve stack for. A holder that is itself a section reserved stack at its own frame and releases down to its entry
- * holds; a holder that takes the lock with a plain `withLock` reserves none.
- * Such an entry runs only the checks the lock applies after an acquisition ([HoldCountingLock.checkHeldEntry]).
- */
+/** This thread's hold count, -1 when uncounted; throws [StackOverflowError] when a first entry lacks release stack. */
 @PublishedApi
 internal fun Lock.reserveStackToRelease(): Int {
     val holds = holdsOfCurrentThread()
@@ -73,11 +56,7 @@ internal fun Lock.reserveStackToRelease(): Int {
 private fun reserve(frames: Int, a: Long, b: Long, c: Long, d: Long, e: Long, f: Long): Long =
     if (frames == 0) a + f else reserve(frames - 1, b, c, d, e, f, a) + a + b + c + d + e + f
 
-/**
- * Releases this lock until this thread holds it [outerHolds] times; releases it once when the lock does not count holds
- * ([outerHolds] is -1). A section entered by a holder releases nothing unless a storage call of the section lost its
- * own release to a [StackOverflowError]; a section that took the lock releases more than once only in that case.
- */
+/** Releases this lock until this thread holds it [outerHolds] times; once when [outerHolds] is -1. */
 @PublishedApi
 internal fun Lock.releaseDownTo(outerHolds: Int) {
     if (outerHolds < 0) {
@@ -98,11 +77,6 @@ internal fun Lock.holdsOfCurrentThread(): Int = when (this) {
 internal interface HoldCountingLock : Lock {
     fun holdsOfCurrentThread(): Int
 
-    /**
-     * Runs the checks [lock] applies after an acquisition, for a thread that holds the lock and enters a critical
-     * section without acquiring it again.
-     *
-     * @throws IllegalStateException The checks reject the entry.
-     */
+    /** The after-acquisition checks for a holder entering a section; [IllegalStateException] on rejection. */
     fun checkHeldEntry()
 }

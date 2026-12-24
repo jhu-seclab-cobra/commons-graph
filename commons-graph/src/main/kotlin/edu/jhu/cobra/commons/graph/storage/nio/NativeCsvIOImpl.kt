@@ -18,8 +18,6 @@ private val operationLogger = KotlinLogging.logger {}
  *
  * Node CSV format: __nid__ structural column + property columns.
  * Edge CSV format: __eid__, __src__, __dst__, __tag__ structural columns + property columns.
- * Format details live in [NativeCsvFormat]; streaming lives in [NativeCsvWriter] and
- * [NativeCsvReader].
  */
 public object NativeCsvIOImpl : IStorageExporter, IStorageImporter {
     override fun isValidFile(file: Path): Boolean {
@@ -111,11 +109,7 @@ public object NativeCsvIOImpl : IStorageExporter, IStorageImporter {
         return nodeStringToInt to filteredNodeIds
     }
 
-    /**
-     * Applies the [EntityFilter] to a CSV entity ID column. The filter operates on the
-     * original storage Int IDs; an ID that does not parse as Int (hand-edited CSV) has no
-     * original Int identity and is never filtered.
-     */
+    /** Applies [predicate] to the original Int ID of a CSV row; an ID that is no Int is never filtered. */
     private fun isFilteredOut(
         entityId: String,
         predicate: EntityFilter,

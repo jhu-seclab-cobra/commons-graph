@@ -74,11 +74,7 @@ internal fun ContentStorage.edgeContent(
     return registered.getEdgeContent(id, name)
 }
 
-/**
- * A reader of the properties of edge [id] for a run of reads that no write separates. An [InterpretationStorage]
- * resolves the edge once for the run ([InterpretationStorage.edgeProperties]); any other storage reads each name
- * through [IStorage.getEdgeProperty]. Each read returns what [IStorage.getEdgeProperty] returns for the name.
- */
+/** A reader of edge [id]'s properties for a run of reads with no write between; reads as [IStorage.getEdgeProperty]. */
 internal fun ContentStorage.edgePropertyRun(id: Int): (String) -> IValue? {
     if (this is InterpretationStorage) return edgeProperties(id)
     return { name -> getEdgeProperty(id, name) }

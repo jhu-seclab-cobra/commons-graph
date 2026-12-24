@@ -11,10 +11,8 @@ import java.util.concurrent.locks.Lock
 /**
  * Core interface for graph storage with auto-generated Int IDs.
  *
- * Manages nodes and edges identified by auto-generated `Int` IDs. Callers
- * provide properties and structural info (src, dst, tag for edges); the
- * storage assigns monotonically increasing Int identifiers. This eliminates
- * String hashing overhead on all internal lookups and adjacency operations.
+ * Callers provide properties and structural info (src, dst, tag for edges); the storage assigns the `Int` identifier
+ * of each node and edge.
  *
  * @see NativeStorageImpl
  * @see NativeConcurStorageImpl

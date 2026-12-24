@@ -4,28 +4,14 @@ import edu.jhu.cobra.commons.graph.storage.IStorage.EdgeStructure
 
 // Design: docs/design-storage-publication.md#touched-entity-audit
 
-/**
- * The reads of the interpretation view that classify a discard, in logical IDs.
- *
- * @property containsNode Whether the view shows the node.
- * @property containsEdge Whether the view shows the edge.
- * @property edgeStructure The structure of an edge the view shows.
- */
+/** The reads of the interpretation view that classify a discard, in logical IDs. */
 internal class ViewReads(
     val containsNode: (Int) -> Boolean,
     val containsEdge: (Int) -> Boolean,
     val edgeStructure: (Int) -> EdgeStructure,
 )
 
-/**
- * The classification of the entities a discard, a hold, a retirement or a publication touches. The audit reads the
- * view before the touched entities change and again after, so an entity absent both times (added, then deleted) is
- * named by neither side, and an entity a retained write still shows counts as present.
- *
- * @property view The view the touched entities belong to.
- * @property touchedNodes The nodes the operation adds, changes or deletes.
- * @property touchedEdges The edges the operation adds, changes or deletes.
- */
+/** Classifies the entities an operation touches, from what the view shows before and after it. */
 internal class DiscardAudit(
     private val view: ViewReads,
     private val touchedNodes: Set<Int>,
