@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-group-membership.md#groupmembershipgroup-g-groupof-label---g-label---boolean
+
 /**
  * A memoized predicate over labels that holds when [groupOf] projects a label to [group].
  *

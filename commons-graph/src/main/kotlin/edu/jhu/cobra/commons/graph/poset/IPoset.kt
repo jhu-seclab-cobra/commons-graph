@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label.md#iposet
+
 /**
  * Contract for a label partial-order set (poset).
  *

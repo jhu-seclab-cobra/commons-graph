@@ -7,6 +7,8 @@ import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 
+// Design: docs/design-loop-record.md#looprecordcodecencoderecord-looprecordnodeid-listval
+
 /**
  * The storage codec of a [LoopRecord]: translates it to a structured list of existing graph IDs and labels, and back.
  * The stored form is positional: a list of bindings, each `[binding ID, path ID, [entry value ID, ...],

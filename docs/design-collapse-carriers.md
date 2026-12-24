@@ -8,6 +8,8 @@ The caller owns the cursor, arrival lookup and eligibility tests. See the [scan 
 
 ## Function Specifications
 
+Code: `poset/CollapseCarriers.kt`
+
 - `carriersSince(since, visitSince, eligible): Pair<List<E>, Long>` accepts a record cursor and a synchronous
   scan of one label. The scan takes the cursor and a visitor returning a nullable label and returns the final cursor.
   The result pairs eligible carriers in visit order with that cursor. Store it only after the call returns.

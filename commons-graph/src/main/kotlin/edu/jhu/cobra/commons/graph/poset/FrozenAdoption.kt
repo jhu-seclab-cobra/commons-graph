@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-frozen-adoption.md#function-specifications
+
 /**
  * Adopts this frozen history into [active] for [label] at [count] collapsing into [parent] in [log].
  * Calls [write] for a missing own parent before reading [originChains]. For each distinct [writerOf] result

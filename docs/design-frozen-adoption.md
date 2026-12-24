@@ -9,6 +9,8 @@ The caller reads the two layers and supplies the origin representation and stora
 
 ## Function Specifications
 
+Code: `poset/FrozenAdoption.kt`
+
 `LabelHistory<O>.adoptFrozen(active, log, label, parent, count, write, originChains, writerOf, record): Boolean`
 takes the frozen history as receiver, the active history, their log, the collapsing label, its parent and its
 current count. Both rows must exist. The caller supplies these operations.

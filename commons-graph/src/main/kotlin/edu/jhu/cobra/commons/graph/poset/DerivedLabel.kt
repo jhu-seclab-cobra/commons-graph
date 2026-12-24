@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.poset
 import edu.jhu.cobra.commons.graph.framedDigestHex
 import edu.jhu.cobra.commons.value.encodeGeneralizedUtf8
 
+// Design: docs/design-label-claim.md#derivedlabelkind-string-base-label-vararg-parts-string-label
+
 private const val DERIVED_DIGEST_BYTES = 16
 
 /**

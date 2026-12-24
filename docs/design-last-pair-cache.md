@@ -17,6 +17,8 @@ consulting a shared two-level map. Steps and bounds: [Last pair cache](spec-last
 
 ### `LastPairCache<A, B, V>`
 
+Code: `index/LastPairCache.kt`
+
 - **Responsibility:** Answer `get(first, second, load)` using a per-instance last-pair cache backed by a shared
   two-level `HashMap<A, HashMap<B, V>>`.
 - **Constructors:** `LastPairCache()` creates an empty cache with its own backing nested map and no last pair.

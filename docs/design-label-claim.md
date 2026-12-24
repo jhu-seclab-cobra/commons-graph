@@ -14,6 +14,8 @@ The functions hold no name from a caller's domain: the caller states the kind te
 
 ### `derivedLabel(kind: String, base: Label, vararg parts: String): Label`
 
+Code: `poset/DerivedLabel.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Name the label a kind, a base and name parts identify, the same text for the same inputs.
 - **Behavior:** Returns `Label("<kind>_<digest>")`, where `<digest>` is `framedDigestHex` with 16 bytes over the generalized UTF-8 of `base.core` followed by each of `parts`.
@@ -21,6 +23,8 @@ The functions hold no name from a caller's domain: the caller states the kind te
 - **Verification:** `LabelClaimTest` checks the text against `framedDigestHex`, equal inputs, a different part or base, and the separation of part lists.
 
 ### `IPoset.claimChild(label: Label, baseKey: String, base: Label, parents: () -> Map<String, Label>): Label`
+
+Code: `poset/LabelClaim.kt`
 
 - **Visibility:** Public extension.
 - **Responsibility:** Record `label` as the child of `base` under `baseKey` with the other parents, or reuse it, and refuse a label that two derivations would share.

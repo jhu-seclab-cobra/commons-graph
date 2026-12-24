@@ -17,6 +17,8 @@ dependents a change to one dependency affects. Its steps and bounds: [Reverse in
 
 ### `ReverseIncidenceIndex<D, K>`
 
+Code: `index/ReverseIncidenceIndex.kt`
+
 - **Responsibility:** Keep, per dependent, the dependencies its last record read and, per dependency, the dependents
   that hold it, the two directions in step; keep the marks of the dependents a change affected.
 - **State:** The record of each dependent (a set of dependencies, kept by reference), the dependents of each dependency

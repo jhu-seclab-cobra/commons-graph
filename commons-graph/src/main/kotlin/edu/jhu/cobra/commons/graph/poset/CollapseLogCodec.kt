@@ -6,6 +6,8 @@ import edu.jhu.cobra.commons.value.StoredTrees
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
 
+// Design: docs/design-label-records.md#collapselogcodecheader-link-arrival-diagnostic
+
 /**
  * The stored form of the history a [LabelCollapseLog] holds, as metadata records. Per label `x`:
  * - `<header>x`: `[count, arrivals, parent]`, the collapses of `x`, the arrivals recorded at that count, and the

@@ -14,6 +14,8 @@ The class serves a caller that records a value for a label and reads it from a l
 
 ### `LabelChainIndex<K : Any, V : Any>(poset: IPoset, parentKey: String)`
 
+Code: `poset/LabelChainIndex.kt`
+
 - **Visibility:** Public final class. The index keeps no copy of the poset.
 - **Responsibility:** Hold values by key and label and find the one under the nearest label of a chain.
 

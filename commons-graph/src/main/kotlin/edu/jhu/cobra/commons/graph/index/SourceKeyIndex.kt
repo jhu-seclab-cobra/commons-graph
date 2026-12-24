@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.index
 
+// Design: docs/design-source-key-index.md#indexsourcesbykeysources-outgoing-keyifeligible
+
 /**
  * Indexes [sources] by the non-null keys extracted from their [outgoing] records.
  *

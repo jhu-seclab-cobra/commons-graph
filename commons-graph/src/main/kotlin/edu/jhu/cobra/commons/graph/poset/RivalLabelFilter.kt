@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-rival-label-filter.md#onlyrivallabelskeys-listk-classify-k-label---boolean-collectionlabel---boolean
+
 /**
  * A predicate over a record's labels that holds when, for some key of [keys], [classify] assigns `false` to at least
  * one label of the record and `true` to none.

@@ -17,6 +17,8 @@ receiving a mutable map it can extend afterward. Steps and bounds: [Source key i
 
 ### `indexSourcesByKey(sources, outgoing, keyIfEligible)`
 
+Code: `index/SourceKeyIndex.kt`
+
 ```kotlin
 public fun <S, R, K : Any> indexSourcesByKey(
     sources: Iterable<S>,

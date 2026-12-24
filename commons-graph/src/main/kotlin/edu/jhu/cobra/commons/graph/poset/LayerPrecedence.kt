@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.storage.StorageLayer
 
+// Design: docs/design-layer-precedence.md#selectbylayeredges-labels-active-frozen-contextof-selected-t
+
 /**
  * The edges of one key that the first label of [labels] selects, reading the active layer before the frozen layer.
  *

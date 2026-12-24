@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-history.md#labeloriginreadso-out-w
+
 /**
  * Reads the [Label] and writer identity of a caller origin [O], and produces the same writer under another [Label].
  *

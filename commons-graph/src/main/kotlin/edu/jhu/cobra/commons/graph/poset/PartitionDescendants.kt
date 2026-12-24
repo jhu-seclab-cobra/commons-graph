@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-partition-descendants.md#partitiondescendantsitems-start-labelof-partitionof-ancestors-listt
+
 /**
  * The items of [items], in input order, whose label is a strict descendant of [start] in the same partition.
  *

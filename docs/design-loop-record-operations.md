@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `record/LoopRecordOperations.kt`
+
 - **Classes** — The [loop record types](design-loop-record.md) hold the input and output data.
 - **Relationships** — Two public extensions in the core module `commons-graph`, package
   `edu.jhu.cobra.commons.graph.record`, follow the [loop record operations](spec-loop-record-operations.md).

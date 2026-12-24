@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.algorithm.firstOnChain
 
+// Design: docs/design-label-chain-index.md#labelchainindexk--any-v--anyposet-iposet-parentkey-string
+
 /**
  * Values recorded under a key and a [Label], found for a key and a label under the nearest label of the chain that
  * starts at the label and follows one named parent.

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.index
 
+// Design: docs/design-keyed-index.md#keyedindexk-v--any-s
+
 /**
  * One derived entry per key, reused while it follows the stored value and decoded again otherwise.
  *

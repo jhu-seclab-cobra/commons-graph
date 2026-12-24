@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-history.md#labelownentryfirst-int-latest-int
+
 /**
  * The collapse counts recorded for an own [Label] of a fact: the count of the label at its first record and at its
  * latest own write, if any.

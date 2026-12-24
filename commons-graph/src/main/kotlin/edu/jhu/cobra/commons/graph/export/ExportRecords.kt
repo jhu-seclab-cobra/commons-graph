@@ -8,6 +8,8 @@ import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.toJsonTree
 
+// Design: docs/design-export-records.md#function-specifications
+
 /**
  * Builds the export record of every edge between graph rows of [storage], in a total order.
  *

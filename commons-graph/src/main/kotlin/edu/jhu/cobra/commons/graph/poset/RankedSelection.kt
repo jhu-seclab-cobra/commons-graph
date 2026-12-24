@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-ranked-selection.md#leastrankedranked-listpairr-int-listr
+
 /**
  * The items of [ranked] at the least rank, in input order; empty when [ranked] is empty.
  *

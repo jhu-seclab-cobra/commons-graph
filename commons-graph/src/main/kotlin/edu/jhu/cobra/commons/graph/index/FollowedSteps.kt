@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.index
 import java.util.Collections
 import java.util.IdentityHashMap
 
+// Design: docs/design-followed-steps.md#followedstepsr--any-l-k
+
 /**
  * An identity-following step log over immutable stored values.
  *

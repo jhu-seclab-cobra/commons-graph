@@ -8,6 +8,8 @@ import edu.jhu.cobra.commons.value.StoredTrees
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.intVal
 
+// Design: docs/design-label-records.md#labelentriescodecoprefix-cut-diagnostic
+
 /**
  * The stored form of a [LabelHistory] on one edge row. The `labels` property keeps the stored labels; one property per
  * stored label holds its own entry and its cut, and is absent for an own label first written at count 0 and never

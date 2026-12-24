@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-path-index.md#labelpathindex
+
 /**
  * Bidirectional many-to-one index between [Label] values, mapping each entered label to one path label and
  * each path label to the entered labels recorded under it in insertion order.

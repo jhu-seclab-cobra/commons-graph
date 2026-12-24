@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.record
 
 import edu.jhu.cobra.commons.graph.poset.Label
 
+// Design: docs/design-loop-record.md#looprecordout-nbindings-listloopbindingn
+
 /**
  * The loop record of one loop entry: per binding of the entry's domain, the values on the entry edges and the value on
  * each back-edge arrival. [LoopRecordCodec] stores it as a positional list of identifiers and label cores.

@@ -16,6 +16,8 @@ import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
 
+// Design: docs/design-label-records.md#impliededgelabelsostorage-codec-log-implies
+
 /**
  * The labels of an edge that its stored [LabelHistory] and a [LabelCollapseLog] imply, and the writes that keep the
  * history and the label index in step. An edge whose tag [implies] accepts keeps its label history in the entries of

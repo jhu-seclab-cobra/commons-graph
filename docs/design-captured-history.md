@@ -22,6 +22,8 @@ by entry order. Their steps and bounds: [Captured history](spec-captured-history
 
 ### `SingleLabelHistory<L : Any, E>`
 
+Code: `index/SingleLabelHistory.kt`
+
 - **Responsibility:** Hold one label and the root of a nonempty persistent history of entries, and compare two
   histories by label and by entries in recording order.
 - **Constructor:** `SingleLabelHistory(label: L, trees: StoredTreeLink<E>)`; the caller guarantees that the entries
@@ -38,6 +40,8 @@ by entry order. Their steps and bounds: [Captured history](spec-captured-history
 - **Threading:** Immutable; any thread may use it when the entries are immutable.
 
 ### `replayByLabel`
+
+Code: `index/HistoryReplay.kt`
 
 `StoredTreeLink<Pair<L, I>>?.replayByLabel(repeated: (L, I) -> String): Map<L, List<I>>` replays the pairs of a history
 oldest first and returns the inputs of each label in recording order. A null history is an empty history.

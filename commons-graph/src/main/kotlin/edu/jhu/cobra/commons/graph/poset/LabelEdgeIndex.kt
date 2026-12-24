@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.poset
 import edu.jhu.cobra.commons.graph.AbcEdge
 import java.util.SequencedCollection
 
+// Design: docs/design-label.md#labeledgeindex
+
 /**
  * Inverted index from a label to the edges of one graph that may carry it.
  *

@@ -14,6 +14,8 @@ The function holds no name from a caller's domain. It does not call `derivedLabe
 
 ### `onlyRivalLabels(keys: List<K>, classify: (K, Label) -> Boolean?): (Collection<Label>) -> Boolean`
 
+Code: `poset/RivalLabelFilter.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Build a memoized predicate that holds when a record's labels contain at least one rival label (`false`) and no matching label (`true`) for some key in `keys`.
 - **Behavior:** Keys are tried in list order until one holds. For each key reached, every label in the record is classified before checking whether `false` is present and `true` is absent. Each key keeps one `HashMap<Label, Boolean?>` checked by key membership (`in`), so `null` classifications are cached and not recomputed.

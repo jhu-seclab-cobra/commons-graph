@@ -18,6 +18,8 @@ read a graph or a Storage instance. Algorithm steps and bounds: [Partition membe
 
 ### `PartitionMembership<K : Any>(globalKey: K, initialKeys: Set<K>?)`
 
+Code: `partition/PartitionMembership.kt`
+
 - **Visibility:** Public, open.
 - **Responsibility:** Own the partitions one request reaches and the elements it looked up, and decide whether the request holds an element.
 - **State:** A volatile reached set, replaced as a whole and never changed in place, where null stands for every partition; a concurrent set of looked-up `NodeID`s; the immutable global key.
@@ -51,6 +53,8 @@ read a graph or a Storage instance. Algorithm steps and bounds: [Partition membe
 - **Verification:** `PartitionMembershipTest` covers a restricted request, a request without initial keys, an unexpected and an expected visit, and a looked-up element.
 
 ### `orderByPartition(entries, partitionKeys, eligible, sortKey): Sequence<N>`
+
+Code: `partition/PartitionOrder.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Order the entries a request holds: the entries without partition keys, then the eligible entries with keys.

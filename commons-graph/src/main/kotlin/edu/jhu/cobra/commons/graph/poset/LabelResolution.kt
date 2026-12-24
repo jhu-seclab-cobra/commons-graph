@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-lookups.md#iposetresolvelabelidorboundlabel-label-int
+
 /**
  * Returns the stored ID of [label] without creating a row, or null for an unstored structural bound.
  *

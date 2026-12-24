@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.partition
 import edu.jhu.cobra.commons.graph.NodeID
 import java.util.concurrent.ConcurrentHashMap
 
+// Design: docs/design-partition-membership.md#partitionmembershipk--anyglobalkey-k-initialkeys-setk
+
 /**
  * The partitions one request reaches and the elements it looked up itself.
  *

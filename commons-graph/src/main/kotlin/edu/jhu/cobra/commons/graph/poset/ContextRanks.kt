@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-layer-precedence.md#nearestcontextranksranks-declarationof-contextof-maplabel-int
+
 /**
  * The entries of [ranks] whose label has the first context seen for its declaration, in the order of [ranks].
  *

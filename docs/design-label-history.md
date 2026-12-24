@@ -14,6 +14,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `common
 
 ### `LabelCollapseLog`
 
+Code: `poset/LabelCollapseLog.kt`
+
 - **Visibility:** Public interface.
 - **Responsibility:** Supply the collapse parent, current collapse count, and per-collapse parent count for each `Label`.
 - **Methods:**
@@ -23,10 +25,14 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `common
 
 ### `LabelOwnEntry(first: Int, latest: Int?)`
 
+Code: `poset/LabelOwnEntry.kt`
+
 - **Visibility:** Public data class.
 - **Responsibility:** Hold the collapse counts of one own `Label` on a fact: `first` (count at first record) and `latest` (count at latest own write, or null when only a removal promoted the label to own).
 
 ### `LabelOriginReads<O, out W>`
+
+Code: `poset/LabelOriginReads.kt`
 
 - **Visibility:** Public interface.
 - **Responsibility:** Project a caller origin `O` without coupling `LabelHistory` to any domain origin or writer type.
@@ -36,6 +42,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `common
   - `atLabel(origin: O, label: Label): O` — the origin with the same writer as `origin` under `label`.
 
 ### `LabelHistory<O>(own, cuts, origins)`
+
+Code: `poset/LabelHistory.kt`
 
 - **Visibility:** Public data class.
 - **Responsibility:** Represent the immutable counted label history of one fact and compute visibility, origin chains, front labels/writers, writes, removals, and heals against a `LabelCollapseLog`.

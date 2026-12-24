@@ -16,6 +16,8 @@ The package is named `export` because it prepares what an exporter writes; it is
 
 ## Function Specifications
 
+Code: `export/ExportRecords.kt`
+
 | Function | Behavior | Input | Output | Errors |
 |----------|----------|-------|--------|--------|
 | `edgeRecords` | One record per Edge row between Graph rows, in a total order. | `storage: IStorage`, `graphEdges: Sequence<AbcEdge>` | `List<Map<String, Any?>>` | `IllegalStateException` |
@@ -38,6 +40,8 @@ Each record is a map with the keys `label`, `parent` and `name`, in that order, 
 The result iterates in key order and holds the values of `IValue.toJsonTree`: `null`, `String`, `Long`, `Double`, `Boolean`, `List` and `Map`.
 
 ### Surrogate escape
+
+Code: `export/SurrogateEscape.kt`
 
 The escape applies to a JSON text, where a surrogate unit occurs only inside a string. A high unit followed by a low unit is a pair and stays raw; every other surrogate unit becomes `\u` and four lowercase hexadecimal digits, so a JSON reader reads back the same unit. A text without an unpaired unit is returned as the same instance.
 

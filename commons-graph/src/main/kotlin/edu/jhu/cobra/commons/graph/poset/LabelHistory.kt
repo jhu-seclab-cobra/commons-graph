@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.poset
 
 import java.util.TreeSet
 
+// Design: docs/design-label-history.md#labelhistoryoown-cuts-origins
+
 /**
  * The counted [Label] history of one fact, from which its visible labels and origins follow through a
  * [LabelCollapseLog]. A label reached at count `k` of its collapses implies its collapse parent at `link(label, k)`

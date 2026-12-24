@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-layer-precedence.md#openregionsh-n
+
 /**
  * The regions that a traversal has open, each held under a header and a label with the members it covers.
  *

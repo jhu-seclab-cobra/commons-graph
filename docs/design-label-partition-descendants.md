@@ -14,6 +14,8 @@ The function holds no name from a caller's domain. It does not call `IPoset.inhe
 
 ### `partitionDescendants(items, start, labelOf, partitionOf, ancestors): List<T>`
 
+Code: `poset/PartitionDescendants.kt`
+
 - **Visibility:** Public `inline`.
 - **Responsibility:** Select the items in `items` whose label is a strict descendant of `start` in the same partition, preserving input order.
 - **Behavior:** Computes `partitionOf(start)` once, then tests each item in order with three short-circuiting checks: `label != start`, `partitionOf(label) == partition`, and `start in ancestors(label)`. Items satisfying all three are collected into the returned list in input order.

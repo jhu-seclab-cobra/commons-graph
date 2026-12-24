@@ -16,7 +16,7 @@ See `model.md` for label ordering semantics, edge visibility rules, and invarian
 
 ### Label
 
-**Responsibility:** Inline value object representing a label in the partial-order structure.
+**Responsibility:** Inline value object representing a label in the partial-order structure. Code: `poset/Label.kt`
 
 **State / Fields:**
 
@@ -42,7 +42,7 @@ See `model.md` for label ordering and structural-bound semantics.
 
 ### IPoset
 
-**Responsibility:** Contract for a pure label partial-order set (poset). No graph awareness.
+**Responsibility:** Contract for a pure label partial-order set (poset). No graph awareness. Code: `poset/IPoset.kt`
 
 **Methods:**
 
@@ -70,7 +70,7 @@ interface IPoset {
 
 ### PosetDftImpl
 
-**Responsibility:** Default `IPoset` implementation backed by an `IStorage` for label DAG persistence. All caching state is private. Every public operation runs inside `storage.criticalSection` (`design-storage.md`), so cache reads/writes and closure rebuilds never interleave with a concurrent mutation.
+**Responsibility:** Default `IPoset` implementation backed by an `IStorage` for label DAG persistence. All caching state is private. Every public operation runs inside `storage.criticalSection` (`design-storage.md`), so cache reads/writes and closure rebuilds never interleave with a concurrent mutation. Code: `poset/PosetDftImpl.kt`
 
 **Constructor:** `PosetDftImpl(storage: IStorage)`
 
@@ -101,7 +101,7 @@ val storedLabels: Set<Label>
 
 ### LabelEdgeIndex
 
-**Responsibility:** Per-graph inverted index from a label to the edges that may carry it, keyed by edge storage ID. Owned by one graph instance; mutated only by `PosetTrait` default methods. Algorithm, invariants, and preconditions: `spec-poset-label-index.md`.
+**Responsibility:** Per-graph inverted index from a label to the edges that may carry it, keyed by edge storage ID. Owned by one graph instance; mutated only by `PosetTrait` default methods. Algorithm, invariants, and preconditions: `spec-poset-label-index.md`. Code: `poset/LabelEdgeIndex.kt`
 
 **Constructor:** `LabelEdgeIndex<E : AbcEdge>()` — public; every member is `internal`.
 
@@ -120,7 +120,7 @@ Not synchronized: every member is called inside the owning graph's `storage.crit
 
 ### PosetTrait (label-filtered graph operations)
 
-**Responsibility:** Optional trait providing label-filtered graph operations. Mixed in by concrete graph classes alongside `AbcMultipleGraph` or `AbcSimpleGraph`. Combines `IGraph` with a pluggable `IPoset`.
+**Responsibility:** Optional trait providing label-filtered graph operations. Mixed in by concrete graph classes alongside `AbcMultipleGraph` or `AbcSimpleGraph`. Combines `IGraph` with a pluggable `IPoset`. Code: `poset/PosetTrait.kt`
 
 **State / Fields:**
 

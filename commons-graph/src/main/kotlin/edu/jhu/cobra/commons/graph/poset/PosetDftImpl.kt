@@ -9,6 +9,8 @@ import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 import java.util.Collections
 
+// Design: docs/design-label.md#posetdftimpl
+
 // Poset-store node property holding the label core; fixed by the label design (design-label.md).
 internal const val LABEL_PROP = "label"
 

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-inheritance-order.md#iposetinheritanceorderlabel-label-listlabel
+
 /**
  * The labels a read under [label] inherits from, nearest first: [label] itself, its proper ancestors other than
  * [Label.INFIMUM] in the order [IPoset.getAncestors] gives (breadth-first over the named parents), and last

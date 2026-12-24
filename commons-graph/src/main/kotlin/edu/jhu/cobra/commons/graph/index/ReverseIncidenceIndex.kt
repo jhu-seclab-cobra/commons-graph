@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.index
 
+// Design: docs/design-reverse-incidence.md#reverseincidenceindexd-k
+
 /**
  * The reverse incidence index of dependents on the dependencies they read: per dependent, the set of dependencies its
  * last record read, and per dependency, the dependents whose record holds it. Both directions change together on every

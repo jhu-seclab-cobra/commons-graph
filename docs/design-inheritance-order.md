@@ -14,6 +14,8 @@ The function holds no name from a caller's domain. It gives the order in which a
 
 ### `IPoset.inheritanceOrder(label: Label): List<Label>`
 
+Code: `poset/InheritanceOrder.kt`
+
 - **Visibility:** Public extension.
 - **Responsibility:** List the labels a read under `label` inherits from, nearest first.
 - **Behavior:** Returns `label`, then each proper ancestor other than `Label.INFIMUM` in the order `getAncestors` gives (breadth-first over the named parents), then `Label.INFIMUM`, each label once.

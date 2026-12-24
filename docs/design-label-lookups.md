@@ -10,6 +10,8 @@ The [lookup algorithms](spec-label-lookups.md) specify read order and cost.
 
 ### `IPoset.resolveLabelIdOrBound(label: Label): Int?`
 
+Code: `poset/LabelResolution.kt`
+
 The extension in `poset` accepts any label. It returns the ID from `resolveLabelId` when present.
 Only [Label.INFIMUM](glossary/glossary-labels.md#labelinfimum) and
 [Label.SUPREMUM](glossary/glossary-labels.md#labelsupremum) may return null.

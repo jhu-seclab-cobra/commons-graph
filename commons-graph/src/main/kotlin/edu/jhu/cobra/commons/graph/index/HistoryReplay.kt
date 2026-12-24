@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph.index
 import edu.jhu.cobra.commons.value.StoredTreeLink
 import edu.jhu.cobra.commons.value.newestFirst
 
+// Design: docs/design-captured-history.md#replaybylabel
+
 /**
  * Replays this persistent history of (label, input) pairs oldest first and groups the inputs by label.
  *

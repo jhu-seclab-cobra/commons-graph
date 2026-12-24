@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-collapse-carriers.md#function-specifications
+
 /**
  * Collects [eligible] carriers in visit order. [visitSince] scans one label from [since] using the
  * [PosetTrait.visitLabeledEdgesSince] visitor contract. Returns the list and the cursor after a complete scan.

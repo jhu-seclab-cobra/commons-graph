@@ -11,6 +11,8 @@ import edu.jhu.cobra.commons.graph.mergeMemberSets
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 
+// Design: docs/design-label.md#posettrait-label-filtered-graph-operations
+
 /**
  * Graph trait that adds label-filtered operations via a pluggable [IPoset].
  *

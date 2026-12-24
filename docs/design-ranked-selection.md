@@ -14,6 +14,8 @@ The functions live in `edu.jhu.cobra.commons.graph.poset` in the core `commons-g
 
 ### `leastRanked(ranked: List<Pair<R, Int>>): List<R>`
 
+Code: `poset/RankedSelection.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Keep the items at the least rank.
 - **Behavior:** Every item whose rank equals the least rank stays, in input order; an empty list gives an empty list.
@@ -45,6 +47,8 @@ The functions live in `edu.jhu.cobra.commons.graph.poset` in the core `commons-g
 - **Verification:** `RankedSelectionTest` covers the early stop, the written context and the tie.
 
 ### `rankedRows(records, alone, visible, active, frozen, rank, contextOf, row): List<Pair<W, Int>>`
+
+Code: `poset/LayeredRows.kt`
 
 - **Visibility:** Public `inline`.
 - **Responsibility:** The rows each record of one group selects, with the layer that holds them.

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.export
 
 import edu.jhu.cobra.commons.value.hasSurrogatePairAt
 
+// Design: docs/design-export-records.md#surrogate-escape
+
 /**
  * Escapes each unpaired surrogate unit of this JSON text as `\uXXXX` with four lowercase hexadecimal digits, which a
  * JSON reader reads back as the same unit, so that a UTF-8 writer accepts the text. The two units of a surrogate

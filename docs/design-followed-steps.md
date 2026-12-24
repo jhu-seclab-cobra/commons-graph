@@ -20,6 +20,8 @@ steps and bounds: [Followed steps](spec-followed-steps.md).
 
 ### `FollowedSteps<R : Any, L, K>`
 
+Code: `index/FollowedSteps.kt`
+
 - **Responsibility:** Track the currently followed stored value, the steps recorded since construction, the reference
   identity of each value a step replaced mapped to the step count before that step, the distinct labels in recording
   order, and the total count of undone steps.

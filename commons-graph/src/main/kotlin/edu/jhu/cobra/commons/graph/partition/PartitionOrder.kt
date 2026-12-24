@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.partition
 
+// Design: docs/design-partition-membership.md#orderbypartitionentries-partitionkeys-eligible-sortkey-sequencen
+
 /**
  * The entries of [entries] a request holds, in the order of the partition rule: every entry without partition keys
  * first in its own order, then the eligible entries with partition keys in the text order of their sort keys.

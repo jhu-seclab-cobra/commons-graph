@@ -14,6 +14,8 @@ The function holds no name from a caller's domain. It does not call `derivedLabe
 
 ### `groupMembership(group: G, groupOf: (Label) -> G): (Label) -> Boolean`
 
+Code: `poset/GroupMembership.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Build a memoized predicate over labels that holds when `groupOf(label) == group`.
 - **Behavior:** Holds one `HashMap<Label, Boolean>` for the lifetime of the returned predicate. On each call with `label`, returns the cached answer if present; otherwise evaluates `groupOf(label) == group`, stores the result (whether `true` or `false`), and returns it.

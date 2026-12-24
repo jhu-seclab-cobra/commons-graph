@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.storage.StorageLayer
 
+// Design: docs/design-ranked-selection.md#rankedrowsrecords-alone-visible-active-frozen-rank-contextof-row-listpairw-int
+
 /**
  * The rows the records of one group select, each with its rank, when a record can hold labels in the visible and the
  * frozen layer of a layered storage.

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-claim.md#iposetclaimchildlabel-label-basekey-string-base-label-parents----mapstring-label-label
+
 /**
  * Records [label] as the child of [base] under the parent key [baseKey] together with the other parents [parents]
  * supplies, or reuses it. A label with no recorded parents takes the parents [parents] returns, which is called once.

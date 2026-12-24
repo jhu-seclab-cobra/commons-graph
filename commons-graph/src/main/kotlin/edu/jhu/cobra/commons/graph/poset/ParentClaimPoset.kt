@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-parent-claim.md#parentclaimposetbase-iposet--iposet
+
 /**
  * A view of [base] in which the parents of a label are written once. Reads forward to [base]; [setParents] records
  * the parents of a label that has none, accepts a repeat of exactly the recorded parents without a write, and

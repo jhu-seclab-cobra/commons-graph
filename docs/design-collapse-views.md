@@ -11,6 +11,8 @@ The caller chooses records, serializes access, owns transactions and supplies st
 
 ### `public class CollapseViews<R, K, I : Any, O, W>`
 
+Code: `poset/CollapseViews.kt`
+
 Create one instance per run. Do not discard log links made during the run. Constructor inputs are as follows.
 
 | Inputs | Contract |

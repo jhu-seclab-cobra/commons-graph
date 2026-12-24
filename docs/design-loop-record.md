@@ -18,6 +18,8 @@ steps and bounds: [Loop record](spec-loop-record.md).
 
 ### `LoopRecord<out N>(bindings: List<LoopBinding<N>>)`
 
+Code: `record/LoopRecord.kt`
+
 - **Visibility:** Public data class.
 - **Responsibility:** Hold the bindings of one loop entry in the order the producer wrote them.
 - **State:** The immutable list `bindings`. `N` is a node identifier in the stored form or an acquired node.
@@ -44,6 +46,8 @@ steps and bounds: [Loop record](spec-loop-record.md).
 - **Verification:** `LoopRecordCodecTest` covers the kept order, labels and repeated values.
 
 ### `LoopRecordCodec.encode(record: LoopRecord<NodeID>): ListVal`
+
+Code: `record/LoopRecordCodec.kt`
 
 - **Visibility:** Public.
 - **Responsibility:** Translate a record to its stored form.

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.value.StrVal
 
+// Design: docs/design-label.md#label
+
 public typealias LabelID = String
 
 /**

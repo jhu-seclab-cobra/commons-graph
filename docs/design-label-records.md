@@ -14,6 +14,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset`. Names of propertie
 
 ### `LabelEntriesCodec<O>(prefix, cut, diagnostic)`
 
+Code: `poset/LabelEntriesCodec.kt`
+
 - **Visibility:** Public open class.
 - **Responsibility:** Define the stored form of the entries of one edge row: one property per stored label, named `prefix` followed by the label's core. The `labels` property of the row keeps the stored labels. An own label first written at count 0 and never written since has no property.
 - **Members:**
@@ -33,12 +35,16 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset`. Names of propertie
 
 ### `CollapseLogCodec(header, link, arrival, diagnostic)`
 
+Code: `poset/CollapseLogCodec.kt`
+
 - **Visibility:** Public open class.
 - **Responsibility:** Define the metadata records that persist a collapse log, per label `x`: the header `[count, arrivals, parent?]` under `header + x`; the link, the parent's count at collapse `k`, under `link + k + "_" + x`; the arrival `[child, j]` under `arrival + count + "_" + i + "_" + x`.
 - **Members:** `headerKey`, `linkKey`, `arrivalKey`, `decodeHeader`, `decodeLink`, `decodeArrival`, and `labelsOf(name, value)`, the labels a record of any of the three kinds retains. The nested `Header(count, arrivals, parent)` has `value()`, the stored list.
 - **Not included:** reading and appending records in a storage, which is the caller's (a log decides where its metadata lives).
 
 ### `ImpliedEdgeLabels<O>(storage, codec, log, implies)`
+
+Code: `poset/ImpliedEdgeLabels.kt`
 
 - **Visibility:** Public final class.
 - **Responsibility:** For edges whose tag `implies` accepts, give the stored, visible, indexed and per-layer labels, ownership, the map form, and the write and removal of one label. Every other edge keeps only its stored labels; its graph leaves it to `PosetTrait`.

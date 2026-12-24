@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.index
 
+// Design: docs/design-last-pair-cache.md#lastpaircachea-b-v
+
 /**
  * Two-key memoization cache with a one-entry last-pair fast path in front of a nested [HashMap].
  *

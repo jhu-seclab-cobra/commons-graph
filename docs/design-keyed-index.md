@@ -25,6 +25,8 @@ and bounds: [Keyed index](spec-keyed-index.md).
 
 ### `KeyedIndex<K, V : Any, S>`
 
+Code: `index/KeyedIndex.kt`
+
 - **Responsibility:** Hold at most one entry per key and answer, for a key and a stored value, an entry that follows
   that value.
 - **Constructor:** `KeyedIndex(decode: (S) -> V, follows: (V, S) -> Boolean)`. `decode` builds an entry from a stored
@@ -38,6 +40,8 @@ and bounds: [Keyed index](spec-keyed-index.md).
 - **Threading:** One owner calls every operation; the class holds no lock.
 
 ### `SlotCache<K, T, E>`
+
+Code: `index/SlotCache.kt`
 
 - **Responsibility:** Keep, per key, a fixed number of slots, each the last stored list and the unmodifiable set built
   from it, and answer the set of a stored list for one slot.

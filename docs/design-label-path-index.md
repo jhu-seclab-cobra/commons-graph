@@ -14,6 +14,8 @@ The index maintains a many-to-one relation from each entered label to one path l
 
 ### `LabelPathIndex`
 
+Code: `poset/LabelPathIndex.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Keep each entered label's path label and each path label's ordered set of entered labels consistent across additions and clears.
 - **State:** Two private maps: `paths` (`HashMap<Label, Label>`) from entered label to path label, and `enteredByPath` (`HashMap<Label, LinkedHashSet<Label>>`) from path label to its entered labels in insertion order.

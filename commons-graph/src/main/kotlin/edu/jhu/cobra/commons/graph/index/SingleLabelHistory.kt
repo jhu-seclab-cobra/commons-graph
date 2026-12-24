@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.value.StoredTreeLink
 import edu.jhu.cobra.commons.value.newestFirst
 import java.util.Collections
 
+// Design: docs/design-captured-history.md#singlelabelhistoryl--any-e
+
 /**
  * A nonempty persistent history of entries recorded under one label.
  *

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.value.CountedHistory
 
+// Design: docs/design-collapse-views.md#public-class-collapseviewsr-k-i--any-o-w
+
 /**
  * Label and origin views for one run below [root] in [log]. One caller serializes the run and preserves
  * its appended links. Records [R] have stable keys [K] from [idOf] and immutable histories from [entriesOf].

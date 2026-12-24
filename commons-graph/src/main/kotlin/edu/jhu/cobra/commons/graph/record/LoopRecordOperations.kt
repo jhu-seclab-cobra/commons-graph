@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.record
 
 import edu.jhu.cobra.commons.graph.poset.Label
 
+// Design: docs/design-loop-record-operations.md#design-overview
+
 /**
  * List references in binding, path, entry value and back-edge order. Each back edge contributes its [source],
  * its [label] unless the mapping returns null, and its value. All other fields use [node].

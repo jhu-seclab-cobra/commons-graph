@@ -14,6 +14,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `common
 
 ### `OpenRegions<H, N>`
 
+Code: `poset/OpenRegions.kt`
+
 - **Visibility:** Public class; the holder takes no lock and belongs to one traversal.
 - **Responsibility:** Hold the regions a traversal has open, each under a header and a label with the members it covers, and tell which keys a region visible to a read covers.
 - **Cost:** `open` and `close` are one hash operation each; the holder keeps one set reference per region.
@@ -34,6 +36,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `common
 
 ### `selectByLayer(edges, labels, active, frozen, contextOf, selected): T?`
 
+Code: `poset/LayerPrecedence.kt`
+
 - **Visibility:** Public `inline`.
 - **Responsibility:** Choose, among the edges of one key, the edges of the first label that selects any, reading the active layer before the frozen layer.
 - **Behavior:** For each label of `labels` in order: when an edge holds it among its active labels, `selected(edges, label, StorageLayer.ACTIVE)` is the result, with the edges that hold it in input order. Otherwise, when no active label of any edge has the same context as the label, the edges that hold it among their frozen labels give `selected(edges, label, StorageLayer.FROZEN)`. A label whose context an active label wrote is skipped in the frozen layer. The result is null when no label selects, and for no edge.
@@ -42,6 +46,8 @@ The declarations live in `edu.jhu.cobra.commons.graph.poset` in the core `common
 - **Verification:** `LayerPrecedenceTest` covers an active label over a nearer frozen label with no frozen read, a skipped frozen label of a written context, a frozen label of an unwritten context with one frozen read per edge, and no selection.
 
 ### `nearestContextRanks(ranks, declarationOf, contextOf): Map<Label, Int>`
+
+Code: `poset/ContextRanks.kt`
 
 - **Visibility:** Public `inline`; the declaration type `D` is a type parameter.
 - **Responsibility:** Keep, of a rank map of labels, the labels whose context is the first one seen for its declaration.

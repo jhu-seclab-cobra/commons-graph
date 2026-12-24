@@ -14,6 +14,8 @@ A caller that derives parents for the same Label more than once can enforce agre
 
 ### `ParentClaimPoset(base: IPoset) : IPoset`
 
+Code: `poset/ParentClaimPoset.kt`
+
 - **Visibility:** Public final class.
 - **Responsibility:** Reject changes to a nonempty parent map. Callers must serialize competing calls around both the check and the write.
 - **Behavior of `setParents(label, parents)`:** Reads `base.getParents(label)`. With no recorded parents, calls `base.setParents(label, parents)`. With recorded parents equal to `parents`, writes nothing. With other recorded parents, throws `IllegalStateException` and leaves them unchanged.

@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph.index
 
 import java.util.Collections
 
+// Design: docs/design-keyed-index.md#slotcachek-t-e
+
 /**
  * The last stored list and the immutable set built from it, kept per key and slot.
  *

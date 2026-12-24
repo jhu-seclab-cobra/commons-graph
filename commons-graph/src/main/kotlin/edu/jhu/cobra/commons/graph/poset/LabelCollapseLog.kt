@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.poset
 
+// Design: docs/design-label-history.md#labelcollapselog
+
 /**
  * The collapses each [Label] stored: its collapse parent and, for each collapse numbered from zero, the number of
  * collapses the parent had stored when that collapse occurred.
