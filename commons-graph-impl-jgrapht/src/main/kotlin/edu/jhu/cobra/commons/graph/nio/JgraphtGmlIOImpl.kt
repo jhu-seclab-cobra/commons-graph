@@ -38,13 +38,7 @@ public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {
     private const val EDGE_DST_ATTR = "edst"
     private const val EDGE_TAG_ATTR = "etype"
 
-    /**
-     * Type tags [DftCharBufferSerializerImpl] emits as the frame prefix before the first `:`.
-     * The shortest frame is a payload-less tag plus its terminator (`Null:`, `True:`).
-     * An attribute value whose prefix is not one of these tags was never produced by the
-     * serializer (e.g. GML `label` or `ID` values) and is legitimately not deserialized;
-     * a value with a matching tag whose payload fails to decode is corrupt data.
-     */
+    // Serializer frame tags: a value without one is skipped as foreign text; a tagged value that fails to decode is corrupt.
     private val SERIALIZED_TYPE_TAGS = Type.entries.map(Type::str).toSet()
 
     override fun isValidFile(file: Path): Boolean {
@@ -177,7 +171,6 @@ public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {
         return nodeIdMapping to filteredNodeIds
     }
 
-    // Resolves each cached edge's endpoints through the node mapping and adds it to the storage.
     private fun importEdges(
         edgesProps: Collection<MutableMap<String, IValue>>,
         into: IStorage,

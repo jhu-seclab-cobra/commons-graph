@@ -8,11 +8,8 @@ import kotlin.concurrent.write
 // Design: docs/design-storage.md#backend-base-classes
 
 /**
- * Thread-safe implementation of the [IStorage] interface using total in-memory storage backed by the JGraphT library.
- * Please notice that there are performance overheads for the concurrency features.
- * For normal use cases, use [JgraphtStorageImpl] instead (about 20% quicker for basic operations).
- *
- * All storage behavior lives in [AbcJgraphtStorage]; this class wraps actions in a [ReentrantReadWriteLock].
+ * Thread-safe [IStorage] held in memory by the JGraphT library: a read-write lock guards each operation. The lock
+ * adds overhead, so use [JgraphtStorageImpl] without concurrent access.
  */
 public class JgraphtConcurStorageImpl : AbcJgraphtStorage() {
     private val storageLock = ReentrantReadWriteLock()

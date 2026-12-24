@@ -12,21 +12,16 @@ import org.jgrapht.graph.DirectedPseudograph
 private val operationLogger = KotlinLogging.logger {}
 
 /**
- * Shared [IStorage] engine backed by the JGraphT library.
+ * [IStorage] base class held in memory by the JGraphT library. Property maps are returned as snapshot copies,
+ * never live views.
  *
- * Internally uses JGraphT String-based vertices/edges, with a bidirectional mapping layer
- * between external Int IDs and internal JGraphT String IDs. Property maps are returned as
- * snapshot copies, never live views.
- *
- * Subclasses supply the concurrency guards: [JgraphtStorageImpl] passes actions through
- * unguarded; [JgraphtConcurStorageImpl] wraps them in a read-write lock.
+ * A subclass supplies the concurrency guards [readGuarded] and [writeGuarded].
  */
 @Suppress("TooManyFunctions")
 public abstract class AbcJgraphtStorage protected constructor() : IStorage {
     private var nodeCounter: Int = 0
     private var edgeCounter: Int = 0
 
-    // Bidirectional mapping: external Int ID <-> JGraphT internal String vertex/edge
     private val intToVertex = HashMap<Int, String>()
     private val vertexToInt = HashMap<String, Int>()
     private val intToEdge = HashMap<Int, String>()
