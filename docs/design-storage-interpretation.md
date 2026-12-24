@@ -77,9 +77,11 @@ Code: `storage/HeldBuffers.kt`
 ## Before-images
 
 `BeforeImages` records, for each property and metadata name a holdable buffer changes, the value the view showed before
-the buffer's first write of it; publication merges against these values. They are read from the underlying storage when the
-buffer is held, so a buffer that is not held records nothing while it writes. A publication or retirement that replaces a
-value an open holdable buffer wrote pins the replaced value on that buffer's segments.
+the buffer's first write of it; publication merges against these values. A buffer that is not held records nothing while it
+writes: a hold collects the keys in one pass over the segments of the buffer and its committed children. A publication or
+retirement that replaces a value an open holdable buffer wrote pins the replaced value on that buffer's segments, and the
+hold takes that value first, else the stored one. For a node only an earlier held buffer added, it reads the projections,
+oldest first and each at most once.
 
 Code: `storage/BeforeImages.kt`
 
