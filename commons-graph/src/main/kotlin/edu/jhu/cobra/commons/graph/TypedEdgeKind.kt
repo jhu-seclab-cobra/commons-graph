@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-typed-edges.md#typededgekinde-t
+
 /**
  * The type contract of one kind of edge: the type its source Node must carry, the type its destination Node must
  * carry, its own edge type and how the types are read.

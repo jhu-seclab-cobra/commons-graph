@@ -15,6 +15,8 @@ Steps and bounds: [Positioned tag codec](spec-positioned-tag-codec.md).
 
 ### `PositionedTagCodec`
 
+Code: `PositionedTagCodec.kt`
+
 - **Visibility:** Public class.
 - **Constructor:** `PositionedTagCodec(singlePrefix: String, pairPrefix: String)`. Both prefixes must be nonempty and prefix-free (neither starts with the other).
 - **State:** `singlePrefix` and `pairPrefix` only; immutable and safe for concurrent use.

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-unordered-pair.md#unorderedpairt
+
 /**
  * Two distinct values of one type that compare and hash without regard to their order: `UnorderedPair(a, b)` equals
  * `UnorderedPair(b, a)` and gives the same [hashCode]. [first] and [second] keep the order of construction.

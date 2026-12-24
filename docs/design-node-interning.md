@@ -22,6 +22,8 @@ keeping key derivation, validation rules, node creation and locking with the cal
 
 ### `internNode(key, lookup, validate, create)`
 
+Code: `NodeInterning.kt`
+
 ```kotlin
 public inline fun <N : Any> internNode(
     key: NodeID,

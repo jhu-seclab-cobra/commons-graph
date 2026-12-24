@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-ranked-merge.md#rankedmergelawrankordefault-ivalue---r-order-comparatorin-r-propertymergelaw
+
 /**
  * Returns a pure property law that keeps the highest ranked present base or after-image, or null if all are absent.
  * A tie retains the earlier object, with the base first. Distinct present values must have distinct ranks under

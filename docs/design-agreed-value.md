@@ -14,6 +14,8 @@ Steps and bounds: [Agreed value](spec-agreed-value.md). The companion read that 
 
 ### `Iterable<T>.agreedValue(projection: (T) -> R): R?`
 
+Code: `AgreedValue.kt`
+
 - **Visibility:** Public, `inline`, with `R : Any`.
 - **Responsibility:** Return the one value `projection` gives on every element, or null when the collection is empty or two elements give different values.
 - **Behavior:** Reads the elements in iteration order, calls `projection` once per element read, and returns null at the first element whose value differs by `equals` from the first element's.

@@ -22,6 +22,8 @@ Steps and bounds: [Labeled sources](spec-labeled-sources.md).
 
 ### `labeledSources(edges, resolve, labels)`
 
+Code: `LabeledSources.kt`
+
 - **Visibility:** Public top-level function; `E`, `S` and `L` are any types.
 - **Responsibility:** List the pairs of a source and a label of a sequence of Edges, resolving the source once per Edge.
 - **Behavior:** For each Edge in order, call `resolve` once and then `labels` once, and add one pair for each label in

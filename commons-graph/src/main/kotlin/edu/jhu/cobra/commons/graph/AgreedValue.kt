@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-agreed-value.md#iterabletagreedvalueprojection-t---r-r
+
 /**
  * The one value [projection] gives on every element, or null when the collection is empty or two elements give
  * different values (by `equals`). The reading stops at the first element that disagrees with the first one, and

@@ -2,6 +2,8 @@
 
 ## Design Overview
 
+Code: `TypedEdges.kt`
+
 - **Classes:** Public `TypedEdgeKind<E, T>`.
 - **Functions:** Public `requireNodeType`, `addTypedEdge`, `raiseProperty`, `getTypedChildren`, `getSelectedTargets`
   and `getSelectedSources`; `addTypedEdge`, `getTypedChildren`, `getSelectedTargets` and `getSelectedSources` are
@@ -23,6 +25,8 @@ To validate an existing Edge and its endpoints against a `TypedEdgeKind` without
 ## Class / Type Specifications
 
 ### `TypedEdgeKind<E, T>`
+
+Code: `TypedEdgeKind.kt`
 
 - **Responsibility:** Group the type contract of one kind of Edge so that a call states it once: `fromType` and
   `toType` (the types the two end Nodes must carry), `edgeType` (an `IEntity.Type` whose name is the tag of every Edge

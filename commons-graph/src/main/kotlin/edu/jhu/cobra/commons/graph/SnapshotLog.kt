@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-snapshot-log.md#snapshotlogp--any-l--any-i--any-vidof-v---i
+
 /**
  * One observation identified by its [label] and the ordered keys in [values], including repetitions.
  */

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-typed-edge-check.md#requiretypededgeedge-kind
+
 /**
  * Checks that [edge] satisfies the contract of [kind] in order: its edge type read through
  * [TypedEdgeKind.edgeTypeProperty] equals [TypedEdgeKind.edgeType], its source Node exists in this Graph and

@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.StorageLayer
 
+// Design: docs/design-position-index.md#positionindexp-e-r
+
 /**
  * The outgoing edges of nodes grouped by position, with the selection of each node and position cached.
  *

@@ -16,6 +16,8 @@ Both insertion operations require [GraphWrite](design-graph.md#graphwrite) even 
 
 ### `getOrAddTypedEdge(from, to, type, typeProperty)`
 
+Code: `TypedEdgeInsertion.kt`
+
 - **Visibility:** Public extension of `AbcMultipleGraph<*, E>`.
 - **Responsibility:** Return the Edge between two Nodes whose tag is the name of an edge type, added and typed when absent.
 - **Behavior:** In one critical section of the Storage, get the Edge by `(from, to, type.name)` or add it and set `typeProperty` to `type`.

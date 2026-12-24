@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-pending-annotation.md#writeannotatededgeexisting-annotation-insert-stamp-combine
+
 /**
  * Writes one Edge that a construction may write more than once, with the annotation [PendingAnnotation.take] gave it.
  * With no [existing] Edge, [insert] adds one, and [stamp] puts [annotation] on it when there is one. With an

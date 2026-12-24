@@ -6,6 +6,8 @@ import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 import edu.jhu.cobra.commons.value.StrVal
 
+// Design: docs/design-graph.md#abcmultiplegraph
+
 /** Graph rows in Storage. OTHER denotes a Label or a parent link between Labels. */
 public enum class RowKind { GRAPH_NODE, GRAPH_EDGE, OTHER }
 

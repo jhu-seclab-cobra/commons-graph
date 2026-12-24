@@ -8,6 +8,8 @@ import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.listVal
 
+// Design: docs/design-entity.md#abcedge
+
 /**
  * The identity of an edge: its source node ID, destination node ID and tag.
  *

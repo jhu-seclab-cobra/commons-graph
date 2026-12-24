@@ -14,6 +14,8 @@ The function names no type of any application. Steps and bounds: [Typed edge che
 
 ### `requireTypedEdge(edge, kind)`
 
+Code: `TypedEdgeCheck.kt`
+
 - **Visibility:** Public extension of `AbcMultipleGraph<N, E>`.
 - **Responsibility:** Check that an existing Edge satisfies the edge type and end-Node type contract of `kind` without writing anything.
 - **Behavior:** Check in order that `kind.edgeTypeProperty.get(edge) == kind.edgeType`, that `getNode(whoseID = edge.srcNid)` exists with `kind.nodeTypeName` equal to `kind.fromType.name`, and that `getNode(whoseID = edge.dstNid)` exists with `kind.nodeTypeName` equal to `kind.toType.name`. The first failing check ends the call.

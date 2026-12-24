@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 
+// Design: docs/design-edge-type-property.md#typeproperty
+
 /**
  * One stored enum field shared by reads and scoped writes. [default] must be an enum constant.
  * [validate] checks each receiver. Supply [groupOf] for an Edge type constrained by its tag.

@@ -36,6 +36,8 @@ typealias NodeID = String
 
 ### IEntity
 
+Code: `IEntity.kt`
+
 **Responsibility:** Sealed interface defining the identity and property access contracts for all graph elements.
 
 **State / Fields:**
@@ -69,6 +71,8 @@ sealed interface IEntity {
 
 ### AbcEntity
 
+Code: `AbcEntity.kt`
+
 **Responsibility:** Sealed base class providing property delegate utilities (`EntityProperty`, `EntityType`) and a typed accessor `getTypeProp<T>(name)`.
 
 Both overloads of `EntityProperty` and the enum delegate `EntityType` return `ReadOnlyProperty`. They use `get` and retain the declared default or nullable result. Use [TypeProperty](design-edge-type-property.md#typeproperty) for a shared enum reader and writer.
@@ -76,6 +80,8 @@ Both overloads of `EntityProperty` and the enum delegate `EntityType` return `Re
 ---
 
 ### AbcNode
+
+Code: `AbcNode.kt`
 
 **Responsibility:** Abstract base class bridging node identity to storage-backed property access. No-arg constructor with post-construction `bind()` injection.
 
@@ -100,6 +106,8 @@ abstract class AbcNode : AbcEntity() {
 ---
 
 ### AbcEdge
+
+Code: `AbcEdge.kt`
 
 **Responsibility:** Abstract base class bridging edge identity to storage-backed property access. No-arg constructor with post-construction `bind()` injection. Structural info (source, destination, tag) is injected at bind time.
 

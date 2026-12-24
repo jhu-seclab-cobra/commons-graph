@@ -9,6 +9,8 @@ import edu.jhu.cobra.commons.value.SetVal
 import edu.jhu.cobra.commons.value.StrVal
 import java.util.Collections
 
+// Design: docs/design-graph.md#abcmultiplegraph
+
 /**
  * The owner marks one graph keeps on storage node rows: the [PROP_OWNERS] set of a row holds the ID of every
  * graph that registered the row. A row with no mark belongs to no graph.

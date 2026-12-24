@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 
+// Design: docs/design-typed-edges.md#design-overview
+
 /**
  * Checks that [node] carries the type [expected], as [typeNameOf] reads it. One read, no write.
  *

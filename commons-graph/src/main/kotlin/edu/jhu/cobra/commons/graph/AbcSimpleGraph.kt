@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 
+// Design: docs/design-graph.md#abcsimplegraph
+
 /**
  * Abstract simple directed graph where at most one edge exists between any
  * two nodes in a given direction within the visible graph view.

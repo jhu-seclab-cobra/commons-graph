@@ -9,6 +9,8 @@ import edu.jhu.cobra.commons.graph.storage.textPropertyKey
 import edu.jhu.cobra.commons.value.strVal
 import java.util.Collections
 
+// Design: docs/design-graph.md#abcmultiplegraph
+
 /**
  * Abstract directed multi-graph allowing multiple edges between the same pair of
  * nodes in a given direction.

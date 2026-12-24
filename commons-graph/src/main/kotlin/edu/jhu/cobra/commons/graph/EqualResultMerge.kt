@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-property-merge-operations.md#design-overview
+
 /**
  * The equal-result merge of a property whose writers must agree on a result, not on its encoding. The caller
  * supplies [same], the equality of two results (null, the absent key, equals only null), and [order], the total

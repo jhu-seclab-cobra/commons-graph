@@ -31,6 +31,8 @@ filter before the Nodes are taken builds that sequence and passes it to `collect
 
 ### `EdgeDirection`
 
+Code: `EdgeDirection.kt`
+
 - **Responsibility:** Name the side of a Node whose Edges a read takes, so that one declaration serves both sides.
 - **State:** Two entries. `OUTGOING` takes the Edges whose source is the Node, and their far endpoint is the
   destination. `INCOMING` takes the Edges whose destination is the Node, and their far endpoint is the source.
@@ -41,6 +43,8 @@ filter before the Nodes are taken builds that sequence and passes it to `collect
 
 ### `IGraph<*, E>.getIncidentEdges(of, direction, groups)`
 
+Code: `IncidentEdges.kt`
+
 - **Responsibility:** Read the Edges of one Node in one direction, either all of them or those of a set of tag groups.
 - **Parameters:** `of`, the node ID; `direction`; `groups`, a set of tag groups or null (default null).
 - **Returns:** The `Sequence<E>` of the query that matches the arguments: `getOutgoingEdges(of)` or
@@ -50,6 +54,8 @@ filter before the Nodes are taken builds that sequence and passes it to `collect
   selects. The mapping from a kind to its groups stays with the caller, because it names the caller's types.
 
 ### `collectEndpoints(edges, endpoint, resolve, onePerNode, accept)`
+
+Code: `CollectEndpoints.kt`
 
 - **Responsibility:** Turn a sequence of Edges into the list of Nodes at their far ends.
 - **Parameters:** `edges`, the Edges in the order to take them; `endpoint`, the node ID at the far end of an Edge;
@@ -62,6 +68,8 @@ filter before the Nodes are taken builds that sequence and passes it to `collect
   result; the function takes no cardinality parameter.
 
 ### `AbcMultipleGraph<N, E>.getEndpoints(of, direction, groups, onePerNode, accept)`
+
+Code: `GraphEndpoints.kt`
 
 - **Responsibility:** The Nodes at the far ends of the Edges of one Node, as one snapshot.
 - **Parameters:** As `getIncidentEdges` and `collectEndpoints`; `accept` is the last parameter, so a caller passes it as

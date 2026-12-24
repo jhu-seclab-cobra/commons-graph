@@ -32,6 +32,8 @@ sequence wrappers.
 
 ### `orderedChildren(edges: Sequence<E>, ordinal: (E) -> Int, resolve: (E) -> N?, accept: (E) -> Boolean = { true }): List<N>`
 
+Code: `OrderedChildren.kt`
+
 - **Visibility:** Public `inline`. `ordinal` is `crossinline` because it runs inside `List.sortWith`.
 - **Responsibility:** Select accepted Edges from `edges`, sort them stably by ascending `ordinal`, resolve each selected
   Edge once, drop null endpoints and return the endpoints in order.

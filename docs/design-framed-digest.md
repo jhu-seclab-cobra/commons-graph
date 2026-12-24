@@ -14,6 +14,8 @@ The functions turn a list of byte parts into a short hexadecimal identity. They 
 
 ### `framedDigestHex(parts: Sequence<ByteArray>, byteCount: Int): String`
 
+Code: `FramedDigest.kt`
+
 - **Visibility:** Public.
 - **Responsibility:** Give the lowercase hexadecimal text of the first `byteCount` bytes of the SHA-256 of the framed parts.
 - **Behavior:** Feeds each part to one SHA-256 as its length (4 bytes, big endian) followed by its bytes, consuming `parts` once and one part at a time; the text has `2 * byteCount` characters.

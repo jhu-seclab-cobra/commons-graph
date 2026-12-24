@@ -13,6 +13,8 @@ A node object can name a row of a storage that the graph does not use, a row tha
 
 ### `AbcMultipleGraph<*, *>.holdsRow(node: AbcNode, requireClaim: Boolean, roleMatches: (Int) -> Boolean = { true }): Boolean`
 
+Code: `RowOwnership.kt`
+
 - **Visibility:** Public inline; `node` may belong to another graph.
 - **Behavior:** Returns true only when all of these hold, tested in this order with the first failure ending the test: the storage `node` uses is `storage` or a delegate reached by `StorageDelegate.delegate`; `storage` contains the row `node.storageId`; that row carries the ID `node.id`; the claim holds (this graph has a node of that ID and the node is at the row, or it has none and `requireClaim` is false); `roleMatches(row)` returns true.
 - **Parameters:** `requireClaim`, whether a node that this graph has not registered fails the claim; `roleMatches`, the role test of the caller, which accepts every row by default.

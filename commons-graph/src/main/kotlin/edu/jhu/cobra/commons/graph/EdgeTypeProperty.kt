@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
 
+// Design: docs/design-edge-type-property.md#setedgetypekey-value-unset-groupof
+
 /**
  * Sets the property [key] of this Edge to the name of the edge type [value]. The value [unset] removes the property.
  * Any other value must be the name of the group that [groupOf] returns for the tag of this Edge. Writing the name the

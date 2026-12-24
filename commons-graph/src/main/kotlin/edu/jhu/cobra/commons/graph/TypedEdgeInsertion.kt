@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 
+// Design: docs/design-typed-edge-payloads.md#getoraddtypededgefrom-to-type-typeproperty
+
 /**
  * Returns the Edge from [from] to [to] whose tag is the name of [type], added when absent with [typeProperty] set to
  * [type]. The lookup and the addition run in one critical section of [storage], so a repeated call returns the same

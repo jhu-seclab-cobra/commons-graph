@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-positioned-tag-codec.md#positionedtagcodec
+
 private const val DECIMAL_BASE = 10
 
 /**

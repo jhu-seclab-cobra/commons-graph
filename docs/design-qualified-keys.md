@@ -15,6 +15,8 @@ Steps and bounds: [Qualified keys](spec-qualified-keys.md).
 
 ### `QualifiedTags`
 
+Code: `QualifiedTags.kt`
+
 - **Visibility:** Public class.
 - **Constructor:** `QualifiedTags(separator: Char, width: Int, accepts: (String) -> Boolean)`. `width` is not negative. `accepts` tells whether a complete tag carries a qualifier and is called once per `baseOf` and once per `qualifierOf`.
 - **State:** The three constructor values only; immutable, and safe for concurrent use when `accepts` is.

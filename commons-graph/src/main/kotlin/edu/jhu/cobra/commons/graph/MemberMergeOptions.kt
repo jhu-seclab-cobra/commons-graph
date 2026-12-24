@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-property-merge-operations.md#membermergeoptions
+
 /**
  * The choices of a [member merge][mergeMembers] about removals and about whether the property key is present.
  * A caller states all four at one place; the operation has no default for any of them.

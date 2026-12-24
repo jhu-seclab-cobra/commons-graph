@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 
+// Design: docs/design-adjacency-reads.md#abcmultiplegraphn-egetendpointsof-direction-groups-onepernode-accept
+
 /**
  * Returns the Nodes at the far ends of the Edges of [of] in [direction] that [accept] takes, read under [groups] as
  * [getIncidentEdges] reads them. The Edge read, the calls of [accept] and the Node lookups share one critical section

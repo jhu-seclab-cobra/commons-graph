@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-graph.md#propertymergelaw-and-writerchange
+
 /**
  * One writer's prospective change to a value: the value the writer read and the value it wants.
  * The null value of [IValue] stands for an absent key, so an absent key and a present value differ.

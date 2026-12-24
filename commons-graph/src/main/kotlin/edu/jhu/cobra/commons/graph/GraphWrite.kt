@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 
+// Design: docs/design-graph.md#graphwrite
+
 /** A synchronous write on the entering thread during one Storage critical section. */
 public class GraphWrite<G : Any> private constructor(private val storage: IStorage) {
     private var owner: Thread? = Thread.currentThread()

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-wrapped-graph-reads.md#wrappedgraphreads
+
 /**
  * The structural reads of [graph] that return wrapped entities. Each Node of an answer passes through [wrapNode] and
  * each Edge through [wrapEdge], once per returned entity, and a predicate of the caller runs on the wrapped entity, so

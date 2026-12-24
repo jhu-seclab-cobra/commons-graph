@@ -5,6 +5,8 @@ import edu.jhu.cobra.commons.value.StrVal
 import kotlin.properties.ReadOnlyProperty
 import kotlin.reflect.KProperty
 
+// Design: docs/design-entity.md#abcentity
+
 /**
  * Base entity for graph nodes and edges with property management.
  *

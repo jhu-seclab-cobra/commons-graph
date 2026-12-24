@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.StrVal
 
+// Design: docs/design-anchored-id-list.md#anchoredidlistcodec
+
 /**
  * Compatibility codec for a nonempty ordered list of [NodeID]s followed by one anchor [NodeID].
  *

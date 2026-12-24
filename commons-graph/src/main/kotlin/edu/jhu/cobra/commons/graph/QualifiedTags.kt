@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-qualified-keys.md#qualifiedtags
+
 /**
  * The tags whose key text ends in a qualifier: [separator] followed by exactly [width] characters. A tag that [accepts]
  * rejects holds no qualifier and is its own base.

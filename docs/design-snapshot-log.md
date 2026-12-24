@@ -15,6 +15,8 @@ Both fields participate in equality. The log supplies an immutable list.
 
 ### `SnapshotLog<P : Any, L : Any, I : Any, V>(idOf: (V) -> I)`
 
+Code: `SnapshotLog.kt`
+
 Each instance keeps a hash map from points to insertion-ordered sets of snapshots.
 Points, labels and keys must have stable equality and hash codes. The key function
 must leave the input and log unchanged. Both methods synchronize on the instance.

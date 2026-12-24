@@ -14,6 +14,8 @@ Steps and bounds: [Edge type property](spec-edge-type-property.md).
 
 ### TypeProperty
 
+Code: `TypeProperty.kt`
+
 A field binds a key and an enum default to one name table for both operations. Construction rejects a non-enum default. Each operation validates its receiver with the supplied check.
 
 - `get(entity)` reads without a context. A missing key returns the default. Non-text and unknown names go to the optional malformed-value function or yield the default.
@@ -22,6 +24,8 @@ A field binds a key and an enum default to one name table for both operations. C
 ## Function Specifications
 
 ### `setEdgeType(key, value, unset, groupOf)`
+
+Code: `EdgeTypeProperty.kt`
 
 - **Visibility:** Public extension of `AbcEdge` requiring `GraphWrite<*>` before either branch.
 - **Responsibility:** Write the edge type property of an Edge so that the stored name always names the group of the Edge tag.

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-node-interning.md#internnodekey-lookup-validate-create
+
 /**
  * Looks up a Node under [key] through [lookup]; on a hit, runs [validate] on the stored Node and returns it, and on a
  * miss, runs [create] with [key] to allocate and initialize a new Node and returns it.

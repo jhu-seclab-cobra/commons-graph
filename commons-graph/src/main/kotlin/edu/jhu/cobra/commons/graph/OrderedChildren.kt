@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-ordered-children.md#orderedchildrenedges-sequencee-ordinal-e---int-resolve-e---n-accept-e---boolean---true--listn
+
 @PublishedApi
 internal inline fun <E> selectOrderedEdges(
     edges: Sequence<E>,

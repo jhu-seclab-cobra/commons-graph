@@ -23,6 +23,8 @@ adding one. Steps and bounds: [Pending annotation](spec-pending-annotation.md).
 
 ### `PendingAnnotation<N, A : Any>(keyOf: (N) -> Any)`
 
+Code: `PendingAnnotation.kt`
+
 - **Visibility:** Public final class; `keyOf` is the identity of a source, so equal keys mean one source.
 - **Responsibility:** Hold at most one annotation with the key of its source.
 - **Behavior:** `start(source, annotation)` holds the annotation and replaces any held one; `clear()` drops it;
@@ -46,6 +48,8 @@ adding one. Steps and bounds: [Pending annotation](spec-pending-annotation.md).
 ## Function Specifications
 
 ### `writeAnnotatedEdge(existing, annotation, insert, stamp, combine)`
+
+Code: `AnnotatedEdgeWrite.kt`
 
 - **Visibility:** Public inline top-level function.
 - **Responsibility:** Write one Edge that may already exist, with the annotation the next write carries.

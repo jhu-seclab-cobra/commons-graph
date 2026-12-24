@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-edge-removal.md#removeedgesedges-matches-remove
+
 /**
  * Removes the Edges of [edges] that [matches] accepts. The accepted Edges are collected first, in one pass over
  * [edges] that calls [matches] once per Edge, and only then is [remove] called once per collected Edge, in that order.

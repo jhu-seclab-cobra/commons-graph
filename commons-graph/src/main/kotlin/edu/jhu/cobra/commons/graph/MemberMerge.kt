@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-property-merge-operations.md#design-overview
+
 /**
  * The member merge of a set-valued property. Each writer adds the members its after-image holds beyond its
  * before-image and removes the members its before-image held beyond its after-image. The result is the [base]

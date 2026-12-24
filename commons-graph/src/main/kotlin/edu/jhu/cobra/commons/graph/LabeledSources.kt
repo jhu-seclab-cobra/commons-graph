@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-labeled-sources.md#labeledsourcesedges-resolve-labels
+
 /**
  * The pairs of a source and a label of the incoming Edges [edges] of one Node: the source of each Edge is resolved
  * once, and one pair is made for each label of the Edge. The pairs are read into a list before the function returns,

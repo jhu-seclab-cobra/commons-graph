@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-storage.md#exception--error-types
+
 /**
  * Base type for storage, entity and merge failures.
  *

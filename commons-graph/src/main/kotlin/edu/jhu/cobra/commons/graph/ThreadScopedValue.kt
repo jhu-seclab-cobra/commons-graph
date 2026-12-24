@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-thread-scoped-value.md#threadscopedvaluet--anyoutside-t
+
 /**
  * A value that outer code chooses for the calling thread while a synchronous action runs, so that code inside the
  * action reads it as [current] without receiving it as an argument. A thread that the action starts does not see it.

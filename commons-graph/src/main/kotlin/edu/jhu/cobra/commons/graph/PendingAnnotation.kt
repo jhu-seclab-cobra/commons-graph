@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-pending-annotation.md#pendingannotationn-a--anykeyof-n---any
+
 /**
  * The one annotation held for the next Edge that leaves a given source. A construction that adds Edges in order
  * [start]s an annotation for a source, and the first write of an Edge from that source [take]s it, so the annotation

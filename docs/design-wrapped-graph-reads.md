@@ -21,6 +21,8 @@ arguments. Steps and bounds: [Wrapped graph reads](spec-wrapped-graph-reads.md).
 
 ### `WrappedGraphReads`
 
+Code: `WrappedGraphReads.kt`
+
 - **Responsibility:** Answer the ten structural reads of a graph with wrapped Nodes and Edges.
 - **State:** `graph`, `wrapNode` and `wrapEdge`, all constructor arguments and immutable.
 - **Methods:**

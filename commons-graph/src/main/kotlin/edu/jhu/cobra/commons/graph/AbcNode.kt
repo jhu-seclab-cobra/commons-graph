@@ -4,6 +4,8 @@ import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.RESERVED_NODE_PROP
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-entity.md#abcnode
+
 /**
  * User-provided node identifier.
  */

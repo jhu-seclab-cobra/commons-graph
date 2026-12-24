@@ -13,6 +13,8 @@ IDs such as `AST_9` and `AST_10` are texts that end in an issued count. A plain 
 
 ### `numericIdOrder(separator: Char = '_'): Comparator<String>`
 
+Code: `NumericIdOrder.kt`
+
 - **Visibility:** Public.
 - **Behavior:** Compares in turn the prefix (the text before the first `separator`), the number (the text after the last `separator` read as a `Long`; `Long.MAX_VALUE` when it is not one) and the whole text. A text with no separator is its own prefix and number text. A keyed ID whose text after the last separator is not a number sorts after the numbered IDs of its prefix and is ordered by the whole text.
 - **Cost:** One prefix split and one number parse per side of each comparison; no cache.

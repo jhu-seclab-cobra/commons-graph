@@ -20,6 +20,8 @@ is the caller's next statement. Steps and bounds: [Edge removal](spec-edge-remov
 
 ### `removeEdges(edges, matches, remove)`
 
+Code: `EdgeRemoval.kt`
+
 - **Visibility:** Public inline top-level function.
 - **Responsibility:** Remove every Edge of a sequence that a test accepts, with the accepted Edges fixed before the
   first removal.

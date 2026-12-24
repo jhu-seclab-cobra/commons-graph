@@ -14,6 +14,8 @@ A `ThreadScopedValue` gives code that runs inside a synchronous action a value t
 
 ### `ThreadScopedValue<T : Any>(outside: T)`
 
+Code: `ThreadScopedValue.kt`
+
 - **Visibility:** Public final class.
 - **Responsibility:** Hold the value of the innermost running action of the calling thread, or `outside` when none runs.
 - **State:** One `ThreadLocal` that holds the value of the innermost action of each thread, absent outside any action.

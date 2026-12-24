@@ -6,7 +6,7 @@
 - **Relationships**: `AbcMultipleGraph` implements `IGraph` and `GraphMergeLaws`; `AbcSimpleGraph` extends `AbcMultipleGraph`
 - **Abstract**: `IGraph` (implemented by `AbcMultipleGraph`); `AbcMultipleGraph` (extended by `AbcSimpleGraph`)
 - **Exceptions**: `EntityAlreadyExistException` raised on duplicate node/edge add; `EntityNotExistException` raised on edge add with missing src/dst; `MergeConflictException` raised by a merge law; all extend `GraphException`
-- **Dependency roles**: Data holders: `NodeID`. Orchestrator: `AbcMultipleGraph` (coordinates entity factories and graph storage). Helpers: `IStorage` (injected via abstract property); `GraphEntityCache` (internal — NodeID↔Int index and soft-referenced entity wrappers).
+- **Dependency roles**: Data holders: `NodeID`. Orchestrator: `AbcMultipleGraph` (coordinates entity factories and graph storage). Helpers: `IStorage` (injected via abstract property); `GraphEntityCache` (internal — NodeID↔Int index and soft-referenced entity wrappers). Code: `GraphEntityCache.kt`, `IdentityText.kt`
 
 The Graph coordinates calls to `IStorage` for [property access](design-entity.md#design-overview) and [backend operations](design-storage.md#design-overview).
 
@@ -17,10 +17,10 @@ A node ID is its canonical text, the `core` of `StrVal(id)` (commons-value `StrV
 ## Class / Type Specifications
 ### GraphWrite
 Public `GraphWrite<G : Any>` has a private constructor. `GraphWrite.atomic(graph, action)` supplies a graph member and `IStorage.atomic(action)` supplies a Storage caller with a fresh context inside `criticalSection`, including on reentry and when there is no lock. Each returns the callback result and expires only its own context in `finally`. Earlier writes survive failure.
-`checkWrite()` throws `IllegalStateException` outside the callback or on another thread. Passing an expected Storage also checks identity. Generic operations require `GraphWrite<*>` and check lifetime and thread before locking or returning early. A live context from another Storage suffices and does not lock the target for the caller.
+`checkWrite()` throws `IllegalStateException` outside the callback or on another thread. Passing an expected Storage also checks identity. Generic operations require `GraphWrite<*>` and check lifetime and thread before locking or returning early. A live context from another Storage suffices and does not lock the target for the caller. Code: `GraphWrite.kt`
 ### IGraph
 
-`NodeIdentity` exposes the existing `id: NodeID` and logical `storageId: Int` without a writer. `ReadableNode` adds the node type and read-only fixed-property queries (`get`, `contains`, `asMap`). `AbcNode` implements these contracts; a graph claim needs only `NodeIdentity` and reuses the same cache and owner-mark operation. No additional registry or source wrapper is allocated.
+`NodeIdentity` exposes the existing `id: NodeID` and logical `storageId: Int` without a writer. `ReadableNode` adds the node type and read-only fixed-property queries (`get`, `contains`, `asMap`). `AbcNode` implements these contracts; a graph claim needs only `NodeIdentity` and reuses the same cache and owner-mark operation. No additional registry or source wrapper is allocated. Code: `IGraph.kt`
 
 **Responsibility:** Domain-facing contract defining node/edge CRUD and structural traversal. Edges are identified by their `(src: NodeID, dst: NodeID, tag: String)` triple.
 
@@ -78,7 +78,7 @@ interface IGraph<N : AbcNode, E : AbcEdge> {
 | `getDescendants` / `getAncestors` | BFS traversal of all reachable nodes (typed edge queries: [spec-graph.md](spec-graph.md#bfs-traversal-descendants--ancestors)) | `of`: NodeID; `edgeCond` | `Sequence<N>` | -- |
 ### AbcMultipleGraph
 
-**Responsibility:** Canonical `IGraph` implementation. Maintains bidirectional `NodeID`-to-`Int` mapping, delegating to `IStorage` via auto-generated `Int` IDs. Allows multiple parallel edges between the same `(src, dst)` pair. Label-filtered operations provided by `PosetTrait` when mixed in by concrete graph classes.
+**Responsibility:** Canonical `IGraph` implementation. Maintains bidirectional `NodeID`-to-`Int` mapping, delegating to `IStorage` via auto-generated `Int` IDs. Allows multiple parallel edges between the same `(src, dst)` pair. Label-filtered operations provided by `PosetTrait` when mixed in by concrete graph classes. Code: `AbcMultipleGraph.kt`, `EdgeTags.kt`, `NodeOwners.kt`, `RowKind.kt`
 
 **State / Fields:**
 
@@ -118,10 +118,10 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 
 `lookupNodeId(id)` returns the stored text ID or null when the row has no text ID. `getNodeId(id)` requires that ID and raises `IllegalStateException` otherwise. Neither read requires registration in a particular Graph. Callers filtering stored properties use `AbcMultipleGraph.RESERVED_NODE_PROPS` to exclude identity and ownership.
 
-`addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. `rebuild()` restores the nodes whose owner set holds this graph's ID. A row with no owner set belongs to no graph. A graph reading a CSV import can call `rebuildInNodeOrder` with the imported storage IDs to expose the owned nodes in that order, followed by any other owned nodes already in storage. See `spec-graph.md` for the mark/rebuild algorithm.
+`addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. `rebuild()` restores the nodes whose owner set holds this graph's ID. A row with no owner set belongs to no graph. A graph reading a CSV import can call `rebuildInNodeOrder` with the imported storage IDs to expose the owned nodes in that order, followed by any other owned nodes already in storage. See `spec-graph.md` for the mark/rebuild algorithm. The internal `NodeOwners` reads and writes these marks for one graph and writes a mark only when the graph is missing from the set. Its `LAW` merges the owner sets of several writers with `memberMergeLaw` without removals, and a created key with no owner stays present as the empty set. `nodeOwnersKey` is the schema key of the same property; it decodes to `OwnerNames`, an unmodifiable copy of the graph IDs in stored order, and raises `IllegalArgumentException` for a value that is no set of texts.
 ### AbcSimpleGraph
 
-**Responsibility:** Graph variant enforcing at most one visible edge per directed `(src, dst)` pair. Extends `AbcMultipleGraph`. Node CRUD and traversal operations are inherited; label operations require `PosetTrait`.
+**Responsibility:** Graph variant enforcing at most one visible edge per directed `(src, dst)` pair. Extends `AbcMultipleGraph`. Node CRUD and traversal operations are inherited; label operations require `PosetTrait`. Code: `AbcSimpleGraph.kt`
 
 **Overridden Methods:**
 
@@ -131,7 +131,7 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 | `edgeUniqueKeys(edge)` | Declares the `(src, dst)` pair as a unique key, so `coalesceEdges` rejects two distinct edges on one pair (`model.md` Merge Laws) | `edge`: EdgeKey | `Map<String, List<String>>` | -- |
 ### GraphMergeLaws
 
-**Responsibility:** The pure merge laws a graph declares for the prospective changes of several writers; `AbcMultipleGraph` implements it. The laws and their rules: `model.md` Merge Laws; the steps: `spec-graph-merge.md`. Every member reads no storage, registers nothing and hooks no graph or storage write; it runs only when a caller invokes it.
+**Responsibility:** The pure merge laws a graph declares for the prospective changes of several writers; `AbcMultipleGraph` implements it. The laws and their rules: `model.md` Merge Laws; the steps: `spec-graph-merge.md`. Every member reads no storage, registers nothing and hooks no graph or storage write; it runs only when a caller invokes it. Code: `GraphMergeLaws.kt`
 
 | Member | Behavior | Input | Output | Errors |
 |--------|----------|-------|--------|--------|
@@ -145,7 +145,7 @@ A variant declares its own property law by overriding `nodePropertyLaw` or `edge
 
 - `WriterChange<T>(before, after)` is one writer's change; `PropertyChange` is `WriterChange<IValue?>`, where null is an absent key.
 - `PropertyMergeLaw.merge(base, changes): IValue?` is the pure law of one property. The companion holds `EQUAL_OR_FAIL`, the default, and `IMMUTABLE`. A declared law must not depend on the order of `changes`.
-- `MergeConflictException(detail)` extends `GraphException`; a conflict fails the whole set, so the caller applies none of it.
+- `MergeConflictException(detail)` extends `GraphException`; a conflict fails the whole set, so the caller applies none of it. Code: `PropertyMerge.kt`
 ### EdgeKey
 
 `EdgeKey(src, dst, tag)` is the graph-level identity of an edge; `AbcEdge.key` returns it for a bound edge. `NodeOwners` holds the owner law (`NodeOwners.LAW`) beside the owner marks it reads and writes.

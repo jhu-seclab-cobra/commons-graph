@@ -14,6 +14,8 @@ The class lives in `UnorderedPair.kt` beside the other root files of the core `c
 
 ### `UnorderedPair<T>`
 
+Code: `UnorderedPair.kt`
+
 - **Visibility:** Public class.
 - **Constructor:** `UnorderedPair(first: T, second: T)`; throws `IllegalArgumentException` when `first == second`.
 - **State:** `first` and `second` in the order of construction, and `members: Set<T>`, a set of the two values in that order, built once at construction. Immutable; safe for concurrent use when `T` is.

@@ -15,6 +15,8 @@ Steps and bounds: [Position index](spec-position-index.md).
 
 ### `PositionIndex<P, E, R>`
 
+Code: `PositionIndex.kt`
+
 - **Visibility:** Public class.
 - **Constructor:** `PositionIndex(outgoing: (NodeID) -> Sequence<E>, positionOf: (E) -> P, select: (P, List<E>) -> List<R>)`.
 - **State:** One map from a node to its edges grouped by position, and one map from a node and a position to the selection. Not thread-safe: one owner calls every operation.

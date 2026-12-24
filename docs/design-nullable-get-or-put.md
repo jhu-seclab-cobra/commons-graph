@@ -14,6 +14,8 @@ Steps and bounds: [Null-keeping map read](spec-nullable-get-or-put.md). Kotlin's
 
 ### `MutableMap<K, V?>.getOrPutNullable(key: K, compute: () -> V?): V?`
 
+Code: `GetOrPutNullable.kt`
+
 - **Visibility:** Public, `inline`, with `V : Any`.
 - **Responsibility:** Return the value stored for `key`, or compute it, store it and return it when the map holds no entry for `key`.
 - **Behavior:** Tests `containsKey(key)`; on a hit returns `get(key)`, null included, without calling `compute`. On a miss calls `compute` once, puts its result, null included, and returns it.

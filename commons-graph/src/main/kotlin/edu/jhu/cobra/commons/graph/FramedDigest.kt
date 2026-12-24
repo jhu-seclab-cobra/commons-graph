@@ -7,6 +7,8 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
+// Design: docs/design-framed-digest.md#frameddigesthexparts-sequencebytearray-bytecount-int-string
+
 private const val SHA_256_BYTES = 32
 private const val DECIMAL_FRAME_SEPARATOR = ':'.code
 private const val MAX_CODE_UNITS = Int.MAX_VALUE / Char.SIZE_BYTES

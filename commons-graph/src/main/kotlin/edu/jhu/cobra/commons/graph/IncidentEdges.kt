@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-adjacency-reads.md#igraph-egetincidentedgesof-direction-groups
+
 /**
  * Returns the Edges of [of] in [direction]: every Edge when [groups] is null, and the Edges of any tag group in
  * [groups] otherwise. The result is what the matching query of this graph returns (`getOutgoingEdges(of)`,

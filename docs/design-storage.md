@@ -170,7 +170,7 @@ Each base declares `protected abstract fun <R> readGuarded(action: () -> R): R` 
 
 ## Exception / Error Types
 
-Storage and merge exceptions extend `GraphException`, an abstract `Exception` with an optional cause. A [structural error](design-graph.md#exception--error-types) extends `IllegalStateException`. Third-party backend exceptions are mapped to these domain types at the module boundary.
+Storage and merge exceptions extend `GraphException`, an abstract `Exception` with an optional cause. A [structural error](design-graph.md#exception--error-types) extends `IllegalStateException`. Third-party backend exceptions are mapped to these domain types at the module boundary. Code: `Exceptions.kt`
 
 | Exception | When raised |
 |-----------|------------|

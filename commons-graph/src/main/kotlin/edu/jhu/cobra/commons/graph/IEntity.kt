@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-entity.md#ientity
+
 /**
  * Storage-generated opaque identifier for internal entities (nodes, edges).
  * External code should not parse or interpret these IDs.

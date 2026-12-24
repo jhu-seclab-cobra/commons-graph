@@ -4,6 +4,8 @@ Algorithms: [Property merge operations](spec-property-merge-operations.md). The 
 
 ## Design Overview
 
+Code: `MemberMerge.kt`, `EqualResultMerge.kt`
+
 - **Classes**: `MemberMergeOptions`, a data class of four flags; the rest are top-level functions of the package `edu.jhu.cobra.commons.graph`: `mergeMembers` and `memberMergeLaw` in `MemberMerge.kt`, `mergeEqualResults` in `EqualResultMerge.kt`
 - **Relationships**: `mergeMembers` calls the internal `mergeMemberSets`, which `PosetTrait.mergeLabels` also calls; `memberMergeLaw` wraps `mergeMembers` as a `PropertyMergeLaw`; `NodeOwners.LAW` and `AbcEdge.LABELS_LAW` are built by `memberMergeLaw`; `mergeEqualResults` reads `WriterChange` and throws `MergeConflictException`
 - **Abstract**: none
@@ -23,6 +25,8 @@ A property whose writers merge by the members of a set, or by agreeing on a resu
 `mergeMemberSets` is internal: the member rule on plain sets, with a flag for removals. It is the common part of `mergeMembers` and `PosetTrait.mergeLabels`.
 
 ### MemberMergeOptions
+
+Code: `MemberMergeOptions.kt`
 
 Each flag is a named choice, and each caller states all four at one place.
 

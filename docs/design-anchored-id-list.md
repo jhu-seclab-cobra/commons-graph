@@ -14,6 +14,8 @@ The file lives beside `NodeOwners.kt` and `IdentityText.kt`. Steps and bounds: [
 
 ### `AnchoredIdListCodec`
 
+Code: `AnchoredIdListCodec.kt`
+
 - **Visibility:** Public object.
 - **Responsibility:** Encode a nonempty ordered list of `NodeID`s with one trailing anchor `NodeID` into a `ListVal` of `StrVal`, and decode such a value back.
 - **State:** None; safe for concurrent use.

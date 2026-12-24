@@ -2,6 +2,8 @@ package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.value.IValue
 
+// Design: docs/design-graph.md#igraph
+
 /**
  * Core directed graph interface.
  *

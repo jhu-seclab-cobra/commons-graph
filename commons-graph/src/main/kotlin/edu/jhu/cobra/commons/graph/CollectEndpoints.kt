@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-adjacency-reads.md#collectendpointsedges-endpoint-resolve-onepernode-accept
+
 /**
  * Returns the Nodes at the far ends of [edges], as one list: each Edge that [accept] takes gives the node ID that
  * [endpoint] reads from it, and [resolve] gives the Node of that ID. An ID that [resolve] maps to null is dropped.

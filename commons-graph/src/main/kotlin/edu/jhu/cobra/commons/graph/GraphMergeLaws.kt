@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+// Design: docs/design-graph.md#graphmergelaws
+
 /**
  * The merge laws a graph declares for the prospective changes of several writers. Every member is pure: it
  * reads no storage, registers nothing and hooks no graph write; a caller that merges writers' changes asks

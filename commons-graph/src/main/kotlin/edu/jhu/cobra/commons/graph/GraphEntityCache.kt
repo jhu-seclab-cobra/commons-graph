@@ -5,6 +5,8 @@ import edu.jhu.cobra.commons.graph.storage.RevertNotice
 import edu.jhu.cobra.commons.value.StrVal
 import java.lang.ref.SoftReference
 
+// Design: docs/design-graph.md#design-overview
+
 /**
  * Entity cache and ID index for [AbcMultipleGraph].
  *

@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.StorageDelegate
 
+// Design: docs/design-row-ownership.md#abcmultiplegraph-holdsrownode-abcnode-requireclaim-boolean-rolematches-int---boolean---true--boolean
+
 // Read the expected ID only after the row exists and its stored ID has been read.
 @PublishedApi
 internal inline fun IStorage.hasNodeAt(row: Int, id: () -> NodeID): Boolean =
