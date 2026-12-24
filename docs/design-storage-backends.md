@@ -33,8 +33,9 @@ Code: `nio/MapDbGraphIOImpl.kt`
 ## Neo4j graph schema
 
 Every entity carries its storage ID in `__sid__`, every edge its tag in `__tag__`; nodes have the one label `_N` and edges
-the one relationship type `_E`. Neo4j persists the ID as a `Long`. Storage metadata lives on one node with the label `_M`
-and the marker property `__meta_id__`, so it persists across a reopen without appearing among the node IDs.
+the one relationship type `_E`. One index on `__sid__` for the node label and one for the relationship type serve the
+lookups. Neo4j persists the ID as a `Long`. Storage metadata lives on one node with the label `_M` and the marker property
+`__meta_id__`, so it persists across a reopen without appearing among the node IDs.
 
 A user property is stored as the byte array of its serialized value. The names `__sid__`, `__tag__` and `__meta_id__` belong
 to the schema: reading or writing a property under one of them raises `InvalidPropNameException`, and the key set of an

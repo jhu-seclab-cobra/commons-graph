@@ -5,15 +5,10 @@ import java.nio.file.Path
 // Design: docs/design-storage.md#backend-base-classes
 
 /**
- * Non-concurrent [IStorage] using Neo4j 5.x embedded mode with zero in-memory ID mappings.
+ * [IStorage] on embedded Neo4j 5.x, without thread safety: the graph is held on disk, so the JVM heap does not
+ * bound its size, at the cost of a transaction per operation. For concurrent access, use [Neo4jConcurStorageImpl].
  *
- * This trades per-operation latency for unlimited capacity — the only limit
- * is disk space, not JVM heap.
- *
- * All storage behavior lives in [AbcNeo4jStorage]; this class passes actions through unguarded.
- * For concurrent access, use [Neo4jConcurStorageImpl] instead.
- *
- * @param graphPath The file path where the Neo4j database will be stored.
+ * @param graphPath The directory of the Neo4j database.
  */
 public class Neo4jStorageImpl(
     graphPath: Path,

@@ -19,17 +19,12 @@ import org.neo4j.graphdb.Transaction
 private val operationLogger = KotlinLogging.logger {}
 
 /**
- * Shared [IStorage] engine using Neo4j 5.x embedded mode with zero in-memory ID mappings.
+ * [IStorage] base class on embedded Neo4j 5.x that keeps no ID mapping in memory: each operation is a Neo4j
+ * transaction and a lookup uses a database index.
  *
- * All entity lookups go through Neo4j transactions and indexed properties.
- * Nodes use a schema index on [SID]; edges use a range index on [SID] via
- * the single relationship type [EDGE_TYPE]. The edge tag is stored as a
- * native string property [TAG] on each relationship.
+ * A subclass supplies the concurrency guards [readGuarded] and [writeGuarded].
  *
- * Subclasses supply the concurrency guards: [Neo4jStorageImpl] passes actions through
- * unguarded; [Neo4jConcurStorageImpl] wraps them in a read-write lock.
- *
- * @param graphPath The file path where the Neo4j database will be stored.
+ * @param graphPath The directory of the Neo4j database.
  */
 @Suppress("TooManyFunctions")
 public abstract class AbcNeo4jStorage protected constructor(

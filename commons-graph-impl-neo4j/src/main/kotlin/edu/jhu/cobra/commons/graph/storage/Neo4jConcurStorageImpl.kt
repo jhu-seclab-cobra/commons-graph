@@ -9,14 +9,10 @@ import kotlin.concurrent.write
 // Design: docs/design-storage.md#backend-base-classes
 
 /**
- * Thread-safe [IStorage] using Neo4j 5.x embedded mode with zero in-memory ID mappings.
+ * Thread-safe [IStorage] on embedded Neo4j 5.x: a read-write lock guards each operation and the ID counters. Use
+ * [Neo4jStorageImpl] without concurrent access.
  *
- * All storage behavior lives in [AbcNeo4jStorage]; this class wraps actions in a
- * [ReentrantReadWriteLock] for thread safety on the mutable ID counters.
- *
- * For normal use cases without concurrent access, use [Neo4jStorageImpl] instead.
- *
- * @param graphPath The file path where the Neo4j database will be stored.
+ * @param graphPath The directory of the Neo4j database.
  */
 public class Neo4jConcurStorageImpl(
     graphPath: Path,
