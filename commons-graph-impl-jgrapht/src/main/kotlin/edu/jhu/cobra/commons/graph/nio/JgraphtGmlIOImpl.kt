@@ -21,9 +21,11 @@ import org.jgrapht.nio.gml.GmlExporter
 import org.jgrapht.nio.gml.GmlImporter
 import org.jgrapht.util.SupplierUtil
 import java.nio.BufferUnderflowException
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
+import kotlin.io.path.inputStream
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.notExists
 
@@ -40,9 +42,19 @@ public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {
     // Serializer frame tags: a value without one is skipped as foreign text; a tagged value that fails to decode is corrupt.
     private val SERIALIZED_TYPE_TAGS = Type.entries.map(Type::str).toSet()
 
-    // The content type a platform reports for `.gml` differs between hosts, so it decides nothing here;
-    // `import` rejects a file whose records it cannot read.
-    override fun isValidFile(file: Path): Boolean = file.isRegularFile() && file.fileSize() > 0
+    // The first bytes GmlExporter writes.
+    private val EXPORT_HEADER = "Creator \"JGraphT GML Exporter\"".toByteArray()
+
+    // Platforms report no type, a text type or `application/gml+xml` for `.gml`. A file reported as another
+    // type is accepted only when it starts as an export does.
+    override fun isValidFile(file: Path): Boolean {
+        if (!file.isRegularFile() || file.fileSize() == 0L) return false
+        val contentType: String? = Files.probeContentType(file)
+        return contentType == null || "text" in contentType || startsAsExport(file)
+    }
+
+    private fun startsAsExport(file: Path): Boolean =
+        file.inputStream().use { it.readNBytes(EXPORT_HEADER.size) }.contentEquals(EXPORT_HEADER)
 
     @Suppress("LongMethod")
     override fun export(

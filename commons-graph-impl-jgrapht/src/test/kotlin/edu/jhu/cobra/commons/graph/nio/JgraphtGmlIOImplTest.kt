@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph.nio
 
 import edu.jhu.cobra.commons.graph.storage.JgraphtStorageImpl
+import edu.jhu.cobra.commons.value.StrVal
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -20,6 +21,8 @@ import kotlin.test.assertTrue
  * - `isValidFile returns false for empty file`
  * - `isValidFile returns false for directory`
  * - `isValidFile returns true for exported gml file` -- on every host, whatever content type it reports
+ * - `isValidFile checks the start of a file reported as another type` -- an archive is refused, an export under the
+ *   same name is accepted
  * - `export throws when destination file is non-empty`
  * - `export accepts existing empty file`
  * - `export creates file at destination path`
@@ -28,6 +31,7 @@ import kotlin.test.assertTrue
  * - `import throws when edge lacks structural attributes` -- foreign edge record is not skipped silently
  * - `import throws when file carries no serialized attributes` -- plain GML is rejected, not imported empty
  * - `import throws on corrupt serialized attribute value` -- known type tag with broken payload
+ * - `import skips a value without a type tag` -- the node keeps its other properties
  */
 internal class JgraphtGmlIOImplTest {
     private lateinit var srcStorage: JgraphtStorageImpl
@@ -73,6 +77,21 @@ internal class JgraphtGmlIOImplTest {
         srcStorage.addNode()
         JgraphtGmlIOImpl.export(tempFile, srcStorage)
         assertTrue(JgraphtGmlIOImpl.isValidFile(tempFile))
+    }
+
+    @Test
+    fun `isValidFile checks the start of a file reported as another type`() {
+        val archive = Files.createTempFile("gml-test", ".zip")
+        try {
+            Files.write(archive, byteArrayOf('P'.code.toByte(), 'K'.code.toByte(), 3, 4))
+            assertFalse(JgraphtGmlIOImpl.isValidFile(archive))
+            Files.write(archive, ByteArray(0))
+            srcStorage.addNode()
+            JgraphtGmlIOImpl.export(archive, srcStorage)
+            assertTrue(JgraphtGmlIOImpl.isValidFile(archive))
+        } finally {
+            archive.deleteIfExists()
+        }
     }
 
     // -- export --
@@ -185,5 +204,21 @@ internal class JgraphtGmlIOImplTest {
         assertFailsWith<IllegalArgumentException> {
             JgraphtGmlIOImpl.import(tempFile, dstStorage)
         }
+    }
+
+    @Test
+    fun `import skips a value without a type tag`() {
+        Files.writeString(
+            tempFile,
+            """
+            graph [
+              node [ id 1 nid "Str:1:0" property0061 "bogus" property0062 "Str:1:v" ]
+            ]
+            """.trimIndent(),
+        )
+
+        val dstStorage = JgraphtStorageImpl()
+        JgraphtGmlIOImpl.import(tempFile, dstStorage)
+        assertEquals(mapOf("b" to StrVal("v")), dstStorage.getNodeProperties(dstStorage.nodeIDs.single()))
     }
 }
