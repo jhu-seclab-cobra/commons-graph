@@ -8,6 +8,8 @@
  * - `discard_afterHeldReleaseKeepsTheOpenSuffix` -- releasing a held prefix leaves the open child removable.
  * - `discard_afterHeldRetirementKeepsTheOpenSuffix` -- replacing a held projection leaves the open suffix intact.
  * - `discard_afterSiblingRetirementKeepsTheOpenSuffix` -- pruning a committed sibling preserves subtree membership.
+ * - `retry after a decode failure visits only the unfinished segment` -- decoded segments are not visited again.
+ * - `retry counts a partly decoded segment once and reaches the later ones` -- its discard then drops every name.
  * - `discard_undecodableReferenceClosesTheBuffer` -- a failing flush reaches the caller, the buffer and its parent
  *   close, the storage reverts, the retirement index holds nothing of them and new writes succeed.
  * - `discard_undecodableReferenceClosesACommittedChild` -- the parent drops a child whose flush fails and commits.
@@ -179,6 +181,31 @@ internal class WriteBufferDiscardTest {
     }
 
     @Test
+    fun `retry counts a partly decoded segment once and reaches the later ones`() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        val (first, second, third) = List(3) { view.addNode(emptyMap()) }
+        val enumeration = PartialEnumeration()
+        val parent = view.openBuffer(enumeration)
+        val work = parent.stack.work
+        val children = listOf(listOf(first), listOf(second, MISSING), listOf(third)).map { names ->
+            view.openBuffer().also {
+                names.forEach { name -> view.addNode(naming(name)) }
+                it.commit()
+            }
+        }
+        val before = work.flushSegmentVisits
+        assertDecodeFailure { view.flushPendingReferences() }
+        val failed = work.flushSegmentVisits
+        enumeration.missing = null
+        view.flushPendingReferences()
+        assertEquals(listOf(2L, 2L), listOf(failed - before, work.flushSegmentVisits - failed))
+        assertEquals(setOf(first, second, MISSING, third), view.retainedNames(emptyList()))
+        children[1].discard()
+        assertEquals(setOf(first, third), view.retainedNames(emptyList()))
+        parent.discard()
+    }
+
+    @Test
     fun discard_undecodableReferenceClosesTheBuffer() {
         val base = createGraphStorage()
         val view = InterpretationStorage(base, ::graphWriteMerge)
@@ -286,12 +313,14 @@ internal class WriteBufferDiscardTest {
         index.flush()
     }
 
-    // Refuses a value that names [MISSING], as a codec does for an entity its registry does not hold.
+    // Refuses a value that names [missing], as a codec does for an entity its registry does not hold.
     private class PartialEnumeration(
         private val resolved: ReferenceEnumerationFixture = ReferenceEnumerationFixture(),
     ) : ReferenceEnumeration by resolved {
+        var missing: Int? = MISSING
+
         override fun inContent(name: String, value: PropertyValue): Collection<Int> =
-            resolved.inContent(name, value).onEach { check(it != MISSING) { DECODE_FAILURE } }
+            resolved.inContent(name, value).onEach { check(it != missing) { DECODE_FAILURE } }
     }
 
     private class Prefix(siblings: Int) {
