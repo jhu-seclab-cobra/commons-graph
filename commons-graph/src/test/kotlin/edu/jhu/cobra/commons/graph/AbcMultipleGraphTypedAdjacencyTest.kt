@@ -8,11 +8,17 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.TestEdge
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
+import edu.jhu.cobra.commons.graph.storage.InterpretationStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
+import edu.jhu.cobra.commons.graph.storage.StorageAccess
+import edu.jhu.cobra.commons.graph.storage.StorageSchema
+import edu.jhu.cobra.commons.graph.storage.graphWriteMerge
+import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /*
  * Black-box tests for typed adjacency: two graphs share one storage and each owns a tag
@@ -44,6 +50,43 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
         override fun newEdgeObj() = TestEdge()
 
         override fun isEdgeVisible(edge: TestEdge): Boolean = edge.eTag in ownTags
+    }
+
+    @Test
+    fun `group limits count visible edges across layers and buffers before a later write`() {
+        val layers = LayeredStorageImpl(StorageSchema(emptyList()), tagGroup = { "group" })
+        val base = StorageAccess(layers)
+        val view = InterpretationStorage(base, ::graphWriteMerge)
+        val graph = TaggedGraph(view, "own", setOf("a", "b", "c", "d", "e"))
+        graph.addNode("s")
+        graph.addNode("t")
+        graph.addEdge("s", "t", "hidden")
+        val removed = graph.addEdge("s", "t", "a")
+        val promoted = graph.addEdge("s", "t", "b")
+        graph.addEdge("s", "t", "c")
+        base.freeze()
+        view.atomic {
+            view.deleteEdge(removed.storageId)
+            view.setEdgeProperties(promoted.storageId, mapOf("p" to StrVal("changed")))
+        }
+        graph.addEdge("s", "t", "d")
+        val pending = view.openBuffer()
+        view.atomic { graph.delEdge("s", "t", "c") }
+        graph.addEdge("s", "t", "e")
+        val expected = graph.getIncomingEdges("t", "group").toList()
+        assertEquals(listOf("b", "d", "e"), expected.map { it.eTag })
+        for (limit in 0..4) {
+            assertEquals(expected.take(limit), graph.getIncomingEdges("t", "group", limit).toList())
+            assertEquals(expected.take(limit), graph.getOutgoingEdges("s", "group", limit).toList())
+        }
+        val selected = graph.getIncomingEdges("t", "group", limit = 1) { it.eTag != "b" }
+        assertEquals("d", selected.single().eTag)
+        val fixed = graph.getIncomingEdges("t", "group", limit = 3)
+        pending.discard()
+        assertEquals(expected, fixed.toList())
+        assertEquals(listOf("b", "c"), graph.getIncomingEdges("t", "group", limit = 2).map { it.eTag }.toList())
+        assertEquals(emptyList(), graph.getIncomingEdges("missing", "group", limit = 1).toList())
+        assertFailsWith<IllegalArgumentException> { graph.getIncomingEdges("t", "group", limit = -1) }
     }
 
     private lateinit var graphA: TaggedGraph

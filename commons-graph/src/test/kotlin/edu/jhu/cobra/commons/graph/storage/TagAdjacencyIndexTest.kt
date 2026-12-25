@@ -11,6 +11,22 @@ import kotlin.test.assertNull
 
 internal class TagAdjacencyIndexTest {
     @Test
+    fun `a bounded read inspects only the requested prefix`() {
+        for (size in listOf(0, 1, 2, 4, 8, 64)) {
+            val inspected = ArrayList<Int>()
+            val index = TagAdjacencyIndex(onRead = inspected::add)
+            repeat(size) { index.add(it, IStorage.EdgeStructure(it + 1, 0, "x")) }
+            val prefix = ArrayList<Int>()
+            index.visitGroup(0, "x", EdgeDirection.INCOMING) {
+                prefix.add(it)
+                prefix.size < 2
+            }
+            assertEquals((0 until minOf(2, size)).toList(), inspected)
+            assertEquals(inspected, prefix)
+        }
+    }
+
+    @Test
     fun `selected buckets ignore unrelated groups and preserve complete tags`() {
         for (size in listOf(1, 4, 16, 64)) {
             var classifications = 0

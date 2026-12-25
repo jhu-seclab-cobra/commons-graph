@@ -68,6 +68,26 @@ internal class RelationReads(
             foldRelations(stored, points.relationEffects.relations(direction.key(id, group))) {}
         }
 
+    fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean {
+        if (!nodes.contains(id)) throw EntityNotExistException(id)
+        val effects = points.relationEffects.relations(direction.key(id, group))
+        fun visible(edge: Int): Boolean =
+            effects.isEmpty() || points.segment(edge = true, id = edge, name = null)?.edges?.presence(edge) != false
+
+        val stored = nodeIds.baseOf(id)
+        if (stored != null && !base.visitGroup(stored, group, direction) {
+                val logical = edgeIds.logicalOf(it)
+                !visible(logical) || visit(logical)
+            }
+        ) return false
+        for (block in effects) {
+            for (edge in block.records) {
+                if (edge in block.segment.edges.added && visible(edge) && !visit(edge)) return false
+            }
+        }
+        return true
+    }
+
     // Re-read the physical first row every time; only a deleted first row needs the O(M) matching snapshot.
     fun find(src: Int, dst: Int, tag: String? = null): Int? = base.criticalSection {
         if (!nodes.contains(src) || !nodes.contains(dst)) return@criticalSection null
@@ -111,6 +131,20 @@ internal fun IStorage.storedEdgesBetween(
     val target = nodeIds.baseOf(dst)
     return if (source == null || target == null) LinkedHashSet() else edgeIds.logicalCopy(getEdges(source, target, tag))
 }
+
+// The caller holds the Graph guard. A decorator with its own selection rules keeps its complete read.
+internal fun IStorage.visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
+    when (this) {
+        is NativeStorageImpl -> visitGroup(id, group, direction, visit)
+        is NativeConcurStorageImpl -> visitGroup(id, group, direction, visit)
+        is LayeredStorageImpl -> visitGroup(id, group, direction, visit)
+        is StorageAccess -> visitGroup(id, group, direction, visit)
+        is InterpretationStorage -> visitGroup(id, group, direction, visit)
+        else -> when (direction) {
+            EdgeDirection.INCOMING -> getIncomingEdges(id, group).all(visit)
+            EdgeDirection.OUTGOING -> getOutgoingEdges(id, group).all(visit)
+        }
+    }
 
 internal enum class EdgeDirection {
     INCOMING,

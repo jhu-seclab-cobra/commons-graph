@@ -461,6 +461,16 @@ public class LayeredStorageImpl(
     // ADJACENCY QUERIES
     // ============================================================================
 
+    internal fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
+        read {
+            if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
+            val frozen = layers.frozen
+            val complete = frozen?.visitGroup(id, group, direction) { it in active.deletedEdgeIds || visit(it) }
+            complete != false && active.tagAdjacency.visitGroup(id, group, direction) {
+                frozen?.containsEdge(it) == true || visit(it)
+            }
+        }
+
     override fun getIncomingEdges(id: Int): Set<Int> =
         read {
             copyAdjacency(id, active.inEdges[id], layers.frozen?.incomingEdges(id)?.let(layers::withoutTombstones))

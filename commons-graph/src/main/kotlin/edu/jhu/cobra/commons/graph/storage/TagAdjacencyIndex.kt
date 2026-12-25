@@ -32,6 +32,12 @@ internal class TagAdjacencyIndex(
         outgoing.remove(structure.src, group, id)
     }
 
+    fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
+        when (direction) {
+            EdgeDirection.INCOMING -> incoming.visit(id, group, visit)
+            EdgeDirection.OUTGOING -> outgoing.visit(id, group, visit)
+        }
+
     fun incoming(node: Int, group: String): Set<Int> = incoming.snapshot(node, group)
 
     fun outgoing(node: Int, group: String): Set<Int> = outgoing.snapshot(node, group)
@@ -125,13 +131,23 @@ internal class TagAdjacencyIndex(
         }
 
         private fun copySlot(slot: Int, target: MutableSet<Int>) {
+            visitSlot(slot) { target.add(it); true }
+        }
+
+        fun visit(node: Int, group: String, visit: (Int) -> Boolean): Boolean {
+            val slot = slot(node, group)
+            return groups[slot] == null || visitSlot(slot, visit)
+        }
+
+        private inline fun visitSlot(slot: Int, visit: (Int) -> Boolean): Boolean {
             onRead(firstIds[slot])
-            target.add(firstIds[slot])
-            val more = moreIds[slot] ?: return
+            if (!visit(firstIds[slot])) return false
+            val more = moreIds[slot] ?: return true
             for (index in 1..more[0]) {
                 onRead(more[index])
-                target.add(more[index])
+                if (!visit(more[index])) return false
             }
+            return true
         }
 
         private fun closeCluster(deleted: Int) {

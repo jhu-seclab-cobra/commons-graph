@@ -236,6 +236,12 @@ public class NativeConcurStorageImpl(
             outEdges[id]?.snapshot() ?: emptySet()
         }
 
+    internal fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
+        lock.readLock().withLock {
+            if (!containsNode(id)) throw EntityNotExistException(id.toString())
+            tagAdjacency.visitGroup(id, group, direction, visit)
+        }
+
     override fun getIncomingEdges(id: Int, group: String): Set<Int> = lock.readLock().withLock {
         if (!containsNode(id)) throw EntityNotExistException(id.toString())
         tagAdjacency.incoming(id, group)

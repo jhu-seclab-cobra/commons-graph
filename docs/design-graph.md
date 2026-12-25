@@ -92,17 +92,15 @@ AbcMultipleGraph
 +-- cache: GraphEntityCache<N, E>           <- NodeID↔Int index + entity wrappers (private, created on first use)
 ```
 
-**Shared Storage:**
-
-Multiple graph instances may share a single `IStorage`. See `model.md` for shared-storage semantics and ownership invariants.
+**Shared Storage.** Multiple graph instances may share a single `IStorage`. See `model.md` for shared-storage semantics and ownership invariants.
 
 **Typed claims.** With the same context as `claimNode`, `AbcMultipleGraph.claimTyped(from, type, typeProperty)` returns the Node for the supplied identity. It registers a first claim and sets the supplied [TypeProperty](design-edge-type-property.md#typeproperty) in one Storage critical section. A repeat reads the property under the same lock. An equal type succeeds without a write. A different type raises `GraphStructureException` and leaves the original type intact. The missing-row rule of `claimNode` applies.
 
 Node/edge CRUD and structural queries run inside `storage.criticalSection` (`design-storage.md`), so each is atomic against other callers sharing a thread-safe storage. Sequence-returning structural queries materialize their result inside the critical section. Pure merge-law declarations read no storage and require no storage lock.
 
-**Revert Coherence:**
+**Bounded group reads.** Public `AbcMultipleGraph.getIncomingEdges(of: NodeID, group: String, limit: Int, matches: (E) -> Boolean = { true }): Sequence<E>` and `getOutgoingEdges` with the same parameters return the first `limit` visible Edges satisfying the read-only predicate of the Storage Tag group. An unregistered Node or zero limit gives an empty sequence. A negative limit raises `IllegalArgumentException`. Both finish selection inside the critical section. They use the [directional index](design-storage-access.md#istorage) and the same endpoint and visibility checks as full reads. Callers that translate a group name must supply the Storage group.
 
-The cache is created on the first graph operation, when `storage` is initialized. When `storage` is an `IRevertibleStorage`, the graph subscribes a `RevertListener` at creation.
+**Revert coherence.** The cache is created on the first graph operation, when `storage` is initialized. When `storage` is an `IRevertibleStorage`, the graph subscribes a `RevertListener` at creation.
 
 The listener reconciles the cache: it evicts the removed node IDs from the `NodeID`↔`Int` index and the removed edge IDs from the wrapper cache, and for each restored node ID it applies the test `rebuild()` applies to a row (the owner set holds the graph's ID and the row has a node ID property), registering or evicting the node accordingly.
 
@@ -191,6 +189,8 @@ val graph = ExampleGraph()
 graph.addNode("a")
 graph.addNode("b")
 check(graph.addEdge("a", "b", "calls").dstNid == "b")
+check(graph.getIncomingEdges("b", "calls", limit = 1).single().srcNid == "a")
+check(graph.getOutgoingEdges("a", "calls", limit = 1).single().dstNid == "b")
 graph.storage.atomic { graph.delEdge("a", "b", "calls") }
 ```
 

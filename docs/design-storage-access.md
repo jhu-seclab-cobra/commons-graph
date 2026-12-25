@@ -51,6 +51,8 @@ A property promotion records its existing structure in the active buckets; tombs
 | `getEdges` | Copy matching pair rows in adjacency order | Source, destination and optional complete tag | `Set<Int>`; empty if endpoints or match absent | None |
 | `findEdge` | Read the first matching pair or complete-triple row | Source, destination and optional complete tag | `Int?`; null if endpoints or match absent | None |
 
+The internal `visitGroup` operation visits one directional bucket under the Graph guard until the consumer returns false. It borrows no IDs beyond the call. Native implementations use the bucket directly. Layered reads translate frozen IDs, skip deletions and skip promoted duplicates in the Active layer. The interpretation view translates stored IDs and then visits buffered additions in write order, testing final presence through the point index. Other implementations use their complete directional selection.
+
 ### TagAdjacencyIndex and EdgePairIndex
 
 **Responsibility:** Retain structural membership in core Storage implementations. Membership follows immutable complete tags and endpoint IDs; each physical create/delete updates it under the same guard as adjacency. An edge property write cannot change a Tag group.

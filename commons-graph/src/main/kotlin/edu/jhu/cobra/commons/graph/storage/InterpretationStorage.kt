@@ -577,6 +577,9 @@ public class InterpretationStorage(
         foldExactRelations(edgeIds.logicalCopy(stored), selected, Segment::pointOrder) {}
     }
 
+    internal fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
+        relations.visitGroup(id, group, direction, visit)
+
     override fun getIncomingEdges(id: Int): Set<Int> = relations.incoming(id)
 
     override fun getIncomingEdges(id: Int, group: String): Set<Int> = relations.incoming(id, group)

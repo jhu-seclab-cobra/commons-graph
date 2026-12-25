@@ -1,11 +1,13 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.storage.EdgeDirection
 import edu.jhu.cobra.commons.graph.storage.IRevertibleStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.PropertyKey
 import edu.jhu.cobra.commons.graph.storage.RevertNotice
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 import edu.jhu.cobra.commons.graph.storage.textPropertyKey
+import edu.jhu.cobra.commons.graph.storage.visitGroup
 import edu.jhu.cobra.commons.value.strVal
 import java.util.Collections
 
@@ -283,6 +285,49 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
         val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
         storage.getIncomingEdges(entry.storageId, group).mapNotNull(::edgeByStorageId).asSequence()
     }
+
+    /**
+     * Returns at most [limit] visible matching incoming edges of [of] in Storage [group] order, fixed at this call.
+     * [matches] must leave the graph unchanged.
+     * @throws IllegalArgumentException if [limit] is negative.
+     */
+    public fun getIncomingEdges(
+        of: NodeID,
+        group: String,
+        limit: Int,
+        matches: (E) -> Boolean = { true },
+    ): Sequence<E> = getGroupEdges(of, group, limit, EdgeDirection.INCOMING, matches)
+
+    /**
+     * Returns at most [limit] visible matching outgoing edges of [of] in Storage [group] order, fixed at this call.
+     * [matches] must leave the graph unchanged.
+     * @throws IllegalArgumentException if [limit] is negative.
+     */
+    public fun getOutgoingEdges(
+        of: NodeID,
+        group: String,
+        limit: Int,
+        matches: (E) -> Boolean = { true },
+    ): Sequence<E> = getGroupEdges(of, group, limit, EdgeDirection.OUTGOING, matches)
+
+    private fun getGroupEdges(
+        of: NodeID,
+        group: String,
+        limit: Int,
+        direction: EdgeDirection,
+        matches: (E) -> Boolean,
+    ): Sequence<E> =
+        storage.criticalSection {
+            require(limit >= 0) { "Negative edge limit: $limit" }
+            if (limit == 0) return@criticalSection emptySequence()
+            val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
+            val result = ArrayList<E>()
+            storage.visitGroup(entry.storageId, group, direction) {
+                edgeByStorageId(it)?.takeIf(matches)?.let(result::add)
+                result.size < limit
+            }
+            result.asSequence()
+        }
 
     override fun getOutgoingEdges(of: NodeID, groups: Set<String>): Sequence<E> = storage.criticalSection {
         val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()

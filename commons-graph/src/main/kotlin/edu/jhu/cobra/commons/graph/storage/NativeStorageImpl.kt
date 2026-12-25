@@ -235,6 +235,11 @@ public class NativeStorageImpl(
         return index.existing(member) ?: addEdge(source, target, index.projection.edgeTag, properties)
     }
 
+    internal fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean {
+        if (!containsNode(id)) throw EntityNotExistException(id.toString())
+        return tagAdjacency.visitGroup(id, group, direction, visit)
+    }
+
     override fun getIncomingEdges(id: Int, group: String): Set<Int> = run {
         if (!containsNode(id)) throw EntityNotExistException(id.toString())
         tagAdjacency.incoming(id, group)

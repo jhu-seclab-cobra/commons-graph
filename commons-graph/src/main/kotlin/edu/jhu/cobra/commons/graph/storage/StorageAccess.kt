@@ -286,6 +286,9 @@ public class StorageAccess(
 
     override fun getMeta(name: String): IValue? = guard.read { storage.getMeta(name)?.deepCopy() }
 
+    internal fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
+        guard.read { storage.visitGroup(id, group, direction, visit) }
+
     override fun getIncomingEdges(id: Int): Set<Int> = guard.read { storage.getIncomingEdges(id) }
 
     override fun getOutgoingEdges(id: Int): Set<Int> = guard.read { storage.getOutgoingEdges(id) }

@@ -107,6 +107,13 @@ internal class FrozenLayer private constructor(
     }
 
     /** Returns the node's incoming edges as global IDs, or null when the node is not frozen. */
+    fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean {
+        val local = nodeGlobalToLocal[id] ?: return true
+        val translate = { edge: Int -> visit(edgeLocalToGlobal.getValue(edge)) }
+        return tagAdjacency?.visitGroup(local, group, direction, translate)
+            ?: storage.visitGroup(local, group, direction, translate)
+    }
+
     fun incomingEdges(globalId: Int): Set<Int>? =
         nodeGlobalToLocal[globalId]?.let { localId ->
             MappedEdgeSet(storage.getIncomingEdges(localId), edgeLocalToGlobal, edgeGlobalToLocal)
