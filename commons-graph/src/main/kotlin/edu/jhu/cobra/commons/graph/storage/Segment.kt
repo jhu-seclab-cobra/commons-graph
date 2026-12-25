@@ -47,8 +47,8 @@ internal data class RelationMembership(
 
 internal data class RelationBlock(val segment: Segment, val records: LinkedHashSet<Int>)
 
-// A run of consecutive writes by one buffer. Segments of all open and committed buffers form one chronological list,
-// so a parent's write after a committed child's write stays after it.
+// A run of consecutive writes by one buffer. The open family's list keeps each parent's later writes
+// after its committed children's writes. Held families keep their own segments in the registry.
 internal class Segment(
     val owner: WriteBuffer,
     val view: SegmentView = SegmentView.OPEN,

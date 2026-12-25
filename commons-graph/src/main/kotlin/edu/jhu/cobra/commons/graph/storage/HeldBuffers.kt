@@ -94,7 +94,7 @@ internal class HeldWrites(
     }
 }
 
-/** The held buffers of a view in hold order; a projection of the added nodes of each prefixes the segment list. */
+/** Keeps held writes and their projections in hold order. Plain reads visit projections before open writes. */
 internal class HeldBuffers(
     private val stack: BufferStack,
     private val base: ContentStorage,

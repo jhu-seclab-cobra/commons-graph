@@ -36,8 +36,10 @@ Code: `storage/WriteBuffer.kt`, `storage/BufferStack.kt`
 ## Segments
 
 A `Segment` is a run of consecutive writes by one buffer: the added, changed and deleted nodes and edges, the structures
-of added edges and the metadata writes. All buffers' segments form one chronological list, so a parent's write after a
-committed child's write stays after it. A change of an entity the same segment adds folds into the added properties, so
+of added edges and the metadata writes. `BufferStack.segments` lists the open buffers' writes and those of their
+committed children in chronological order. A parent's write after a committed child's write stays after it.
+Plain reads use the [held projections](#held-buffers) in hold order before this list.
+A change of an entity the same segment adds folds into the added properties, so
 one segment never both adds and changes an entity. `Allocations` replays segments and keeps the added entities still alive,
 with their final images; a segment's removals take effect after its additions and changes have been visited.
 
@@ -68,8 +70,8 @@ Only the outermost open buffer holds. `HeldBuffers` then takes its segments out 
 one projection segment with its alive added nodes. For supplied reads it keeps a copy of each segment with the added nodes
 and edges, their later changes and deletions, and the changes to stored edges; a change to a stored node and a deletion of
 a stored entity stay hidden. The point index and the relation reads select records from these copies in place of the held
-segments. The registry supplies projections in hold order before the separate chronological list of open writes.
-A hold clears that list after moving the originals. Drop and refresh use the registry key directly, with no projection
+segments. The registry keeps the originals and projections together under each held buffer in hold order.
+A hold clears the list of open writes after moving the originals. Drop and refresh use the registry key directly, with no projection
 position search or array shift. A held buffer is not discarded while another write refers to an entity it adds. After a
 retirement only the held buffers whose segments changed are rebuilt, in hold order.
 
