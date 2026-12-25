@@ -45,29 +45,61 @@ internal class BeforeImages {
     val edges = LinkedHashMap<Int, MutableMap<String, PropertyValue?>>()
     val meta = LinkedHashMap<String, IValue?>()
 
-    /** Pins each key of [segment] that [moved] changes or whose node [moved] adds; an earlier pin of a key stays. */
-    fun pin(
-        segment: Segment,
-        moved: Segment,
-        stored: StoredValues,
-    ) {
-        nodes.record(segment.nodes.changed.restrictTo(moved.nodes.changed), null, stored::node)
-        nodes.record(segment.nodes.changed.filterKeys(moved.nodes.added::containsKey), null, stored::node)
-        edges.record(segment.edges.changed.restrictTo(moved.edges.changed), null, stored::edge)
-        segment.meta.keys.filter(moved.meta::containsKey).forEach { if (it !in meta) meta[it] = stored.meta(it) }
+    private fun pin(key: EntityKey, name: String, read: Lazy<(String) -> PropertyValue?>) {
+        val row = (if (key.edge) edges else nodes).getOrPut(key.id, ::LinkedHashMap)
+        if (name !in row) row[name] = read.value(name)
     }
 
     companion object {
-        /** Calls [pin] for every segment of the open buffer; call it before [moved] takes effect. */
-        fun pinMoved(
-            stack: BufferStack,
-            moved: Segment,
-        ) {
+        // Only the moved keys can replace a value seen by an open writer. A moved addition replaces its whole row.
+        fun pinMoved(stack: BufferStack, moved: Segment) {
             val open = stack.top?.root as? HoldableBuffer ?: return
             val stored = stack.visibleValues
-            for (segment in stack.segments) {
+            fun pins(segment: Segment): BeforeImages? {
                 stack.work.pinMovedVisits++
-                if (segment.owner.root === open) open.pins.getOrPut(segment, ::BeforeImages).pin(segment, moved, stored)
+                if (segment.owner.root !== open) return null
+                return open.pins.getOrPut(segment, ::BeforeImages)
+            }
+            pinAdditions(moved, stack, ::pins)
+            pinChanges(moved.nodes, stack.points, ::pins, stored::node, edge = false)
+            pinChanges(moved.edges, stack.points, ::pins, stored::edge, edge = true)
+            for (name in moved.meta.keys) {
+                for (segment in stack.points.metadata.getSegments(name)) {
+                    val images = pins(segment) ?: continue
+                    if (name !in images.meta) images.meta[name] = stored.meta(name)
+                }
+            }
+        }
+
+        private fun pinAdditions(moved: Segment, stack: BufferStack, pins: (Segment) -> BeforeImages?) {
+            for (id in moved.nodes.added.keys) {
+                val rows = stack.points.entity(edge = false, id = id)?.rows?.values ?: continue
+                val read by lazy(LazyThreadSafetyMode.NONE) { stack.visibleValues.node(id) }
+                for (segment in rows) {
+                    val images = pins(segment) ?: continue
+                    val names = segment.nodes.changed[id]?.keys.orEmpty()
+                    val row = images.nodes.getOrPut(id, ::LinkedHashMap)
+                    for (name in names) if (name !in row) row[name] = read(name)
+                }
+            }
+        }
+
+        private fun pinChanges(
+            moved: EntityWrites,
+            points: EntityPointIndex,
+            pins: (Segment) -> BeforeImages?,
+            stored: (Int) -> ((String) -> PropertyValue?),
+            edge: Boolean,
+        ) {
+            for ((id, changes) in moved.changed) {
+                val history = points.entity(edge, id)?.properties ?: continue
+                val key = EntityKey(edge, id)
+                val read = lazy(LazyThreadSafetyMode.NONE) { stored(id) }
+                for (name in changes.keys) {
+                    for (segment in history[name]?.values.orEmpty()) {
+                        pins(segment)?.pin(key, name, read)
+                    }
+                }
             }
         }
 
@@ -77,9 +109,11 @@ internal class BeforeImages {
             val own = collectSuffix(input, pending)
             pending.nodes.resolve()
             pending.edges.resolve()
-            for (index in 0 until input.projected) {
-                if (!pending.nodes.waiting) break
-                pending.nodes.projected(input.segments[index])
+            if (pending.nodes.waiting) {
+                for (projection in input.projections) {
+                    pending.nodes.projected(projection)
+                    if (!pending.nodes.waiting) break
+                }
             }
             return Selection(own, pending.images)
         }
@@ -91,7 +125,7 @@ internal class BeforeImages {
             pending: Pending,
         ): List<Segment> {
             val own = ArrayList<Segment>()
-            for (index in input.projected until input.segments.size) {
+            for (index in input.segments.indices) {
                 val segment = input.segments[index]
                 if (segment !in input.family) continue
                 own += segment
@@ -109,10 +143,10 @@ internal class BeforeImages {
     }
 }
 
-/** The inputs of a hold selection; the first [projected] of [segments] are the held buffers' projections. */
+/** Hold reads the open family in write order and any needed [projections] in hold order. */
 internal class SelectionInput(
     val segments: List<Segment>,
-    val projected: Int,
+    val projections: Sequence<Segment>,
     val family: Set<Segment>,
     val pins: Map<Segment, BeforeImages>,
     val stored: StoredValues,
@@ -129,14 +163,6 @@ private class Pending(
 
 /** The segments a hold takes, oldest first, and the images of the keys they wrote. */
 internal class Selection(val own: List<Segment>, val images: BeforeImages)
-
-// Fills each key of [written] that has no image yet with the value [pinned] holds, else the value [stored] reads;
-// [stored] resolves an entity once.
-private fun MutableMap<Int, MutableMap<String, PropertyValue?>>.record(
-    written: Map<Int, Map<String, PropertyValue?>>,
-    pinned: Map<Int, Map<String, PropertyValue?>>?,
-    stored: (Int) -> ((String) -> PropertyValue?)?,
-) = Unresolved(this, stored).apply { collect(written, pinned) }.resolve()
 
 // The keys that have no image and no pin, per entity, collected across the records of one hold so that [resolve]
 // reads each entity once; a collected key holds a null image until then. [stored] has no reader for a node that only
@@ -191,11 +217,3 @@ private inline fun <T> Map<String, T?>?.valueOr(
     name: String,
     stored: (String) -> T?,
 ): T? = if (this != null && name in this) this[name] else stored(name)
-
-private fun Map<Int, Map<String, PropertyValue?>>.restrictTo(
-    moved: Map<Int, Map<String, PropertyValue?>>,
-): Map<Int, Map<String, PropertyValue?>> =
-    entries.mapNotNull { (id, change) ->
-        val keys = moved[id]?.keys ?: return@mapNotNull null
-        change.filterKeys(keys::contains).takeIf { it.isNotEmpty() }?.let { id to it }
-    }.toMap()

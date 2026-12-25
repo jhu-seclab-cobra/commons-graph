@@ -57,7 +57,7 @@ public class InterpretationStorage(
             edges = segments.sumOf { it.edges.added.size },
             edits = segments.sumOf { it.nodes.changed.size + it.edges.changed.size },
             held = stack.held?.entries?.size ?: 0,
-            segments = stack.segments.size,
+            segments = stack.segments.size + (stack.held?.entries?.size ?: 0),
         )
     }
 

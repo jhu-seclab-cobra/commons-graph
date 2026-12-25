@@ -42,6 +42,8 @@ internal class MetadataEffects {
 
     fun lookupSegment(name: String): Segment? = histories[name]?.lastEntry()?.value
 
+    fun getSegments(name: String): Collection<Segment> = histories[name]?.values.orEmpty()
+
     fun getSegments(): List<Segment> =
         histories.values.flatMapTo(HashSet()) { it.values }.sortedBy { it.pointOrder }
 }

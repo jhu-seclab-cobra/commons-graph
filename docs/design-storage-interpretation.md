@@ -68,8 +68,9 @@ Only the outermost open buffer holds. `HeldBuffers` then takes its segments out 
 one projection segment with its alive added nodes. For supplied reads it keeps a copy of each segment with the added nodes
 and edges, their later changes and deletions, and the changes to stored edges; a change to a stored node and a deletion of
 a stored entity stay hidden. The point index and the relation reads select records from these copies in place of the held
-segments. The projections stay a prefix of the segment list, since only the outermost buffer holds and a buffer opened
-later writes after them. A held buffer is not discarded while another write refers to an entity it adds. After a
+segments. The registry supplies projections in hold order before the separate chronological list of open writes.
+A hold clears that list after moving the originals. Drop and refresh use the registry key directly, with no projection
+position search or array shift. A held buffer is not discarded while another write refers to an entity it adds. After a
 retirement only the held buffers whose segments changed are rebuilt, in hold order.
 
 Code: `storage/HeldBuffers.kt`
@@ -81,7 +82,9 @@ the buffer's first write of it; publication merges against these values. A buffe
 writes: a hold collects the keys in one pass over the segments of the buffer and its committed children. A publication or
 retirement that replaces a value an open holdable buffer wrote pins the replaced value on that buffer's segments, and the
 hold takes that value first, else the stored one. For a node only an earlier held buffer added, it reads the projections,
-oldest first and each at most once.
+oldest first and each at most once. Pinning selects the open writers from the point histories of the moved property
+and metadata keys, or from the row history for an added node. Work follows the moved keys, selected histories
+and pinned values. Unrelated projections and unrelated open writes add no visits.
 
 Code: `storage/BeforeImages.kt`
 

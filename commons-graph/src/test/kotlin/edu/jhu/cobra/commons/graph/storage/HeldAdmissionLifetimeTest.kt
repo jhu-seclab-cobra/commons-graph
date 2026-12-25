@@ -433,7 +433,7 @@ internal class HeldAdmissionLifetimeTest {
         repeat(2) {
             view.retire(listOf(a), listOf(x))
             assertSame(p, probe.stack.top)
-            assertSame(a, probe.stack.segments.first().owner)
+            assertSame(a, probe.stack.projections.first().owner)
             assertEquals(true, view.containsNode(x))
         }
         p.commit()

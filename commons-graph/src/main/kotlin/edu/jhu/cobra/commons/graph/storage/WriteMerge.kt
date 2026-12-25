@@ -57,7 +57,7 @@ internal class PublicationPlanner(
         checkReferences(image)
         ExactAdmission(stack, base, nodeIds, edgeIds).admit(original)
         val plan = normalize(roots, image)
-        val open = stack.segments.subList(registry.entries.size, stack.segments.size)
+        val open = stack.segments
         check(
             registry.entries.values.none { it.buffer !in roots && required.invalidates(it.own, plan.segment) } &&
                 !required.invalidates(open, plan.segment),

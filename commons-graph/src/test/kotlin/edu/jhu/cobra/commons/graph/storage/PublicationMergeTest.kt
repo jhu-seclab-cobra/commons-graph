@@ -640,7 +640,9 @@ internal class PublicationMergeTest {
         val segments = CountingSegments(listOf(projection, first, last))
         val stored = StoredValues(base, LogicalIds(), LogicalIds())
 
-        val selected = BeforeImages.select(SelectionInput(segments, 1, setOf(first, last), emptyMap(), stored))
+        val selected = BeforeImages.select(
+            SelectionInput(segments.subList(1, 3), segments.subList(0, 1).asSequence(), setOf(first, last), emptyMap(), stored),
+        )
 
         assertEquals<List<Any?>>(
             listOf(listOf(first, last), listOf(1, 1, 1), 0, StrVal("vA")),
@@ -875,8 +877,8 @@ private fun ContentStorage.freezeWith(
     val selected =
         BeforeImages.select(
             SelectionInput(
-                segments,
-                projections.size,
+                segments.subList(projections.size, segments.size),
+                segments.subList(0, projections.size).asSequence(),
                 own.toSet(),
                 pins(own),
                 StoredValues(source, LogicalIds(), LogicalIds()),

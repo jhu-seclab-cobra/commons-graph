@@ -18,6 +18,32 @@ import kotlin.test.assertTrue
 
 internal class HeldRegistryWorkTest {
     @Test
+    fun `refresh pins only matching open writers and drop keeps projection order`() {
+        for (width in listOf(1, 4, 16, 64)) {
+            val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+            val codec = ReferenceEnumerationFixture()
+            val held = heldBuffers(view, codec, width)
+            val target = held[width / 2]
+            val id = target.segments.single().nodes.added.keys.single()
+            val open = view.openBuffer(codec)
+            repeat(width) {
+                val child = view.openBuffer()
+                view.addNode(emptyMap())
+                child.commit()
+            }
+            view.atomic { view.setNodeProperties(id, mapOf("p" to StrVal("new"))) }
+            val before = view.workSnapshot()
+            view.retire(listOf(target), listOf(id))
+            assertEquals(2L, view.workSnapshot().pinMovedVisits - before.pinMovedVisits)
+            assertEquals(StrVal("new"), view.getNodeProperty(id, "p"))
+            open.discard()
+            target.discard()
+            assertEquals(held - target, open.stack.projections.map { it.owner }.toList())
+            assertEquals(0, open.stack.segments.size)
+        }
+    }
+
+    @Test
     fun `discard checks indexed dependencies including a late reference and its withdrawal`() {
         for (count in listOf(0, 1, 2, 4, 8, 64)) {
             val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)

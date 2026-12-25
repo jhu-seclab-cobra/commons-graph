@@ -103,7 +103,6 @@ internal class HeldBuffers(
 ) {
     /** The writes of each held buffer, by that buffer, in hold order. */
     val entries = LinkedHashMap<WriteBuffer, HeldWrites>()
-    private val projections = HashSet<Segment>()
 
     /** Whether [buffer] is a held outermost buffer of this registry. */
     fun isHeld(buffer: WriteBuffer): Boolean = buffer in entries
@@ -116,16 +115,14 @@ internal class HeldBuffers(
         writes.view.forEach { stack.points.relationEffects.replaceSupplied(it.relationIdentity, it) }
         writes.own.forEach(stack.points::removeSegment)
         writes.view.forEach { stack.points.addSuppliedSegment(it, it.suppliedOrder) }
-        stack.segments.removeAll(writes.own.toHashSet())
-        stack.segments += writes.projection
+        stack.segments.clear()
         stack.points.addSegment(writes.projection)
-        projections += writes.projection
         entries[writes.buffer] = writes
         stack.held = this
     }
 
     /** Every segment in write order: the segments of each held buffer, then those written since. */
-    fun allSegments(): List<Segment> = entries.values.flatMap { it.own } + segmentsSinceHold()
+    fun allSegments(): List<Segment> = entries.values.flatMap { it.own } + stack.segments
 
     /**
      * Releases [buffer] and drops its writes and those of its committed children. The check of the retained writes
@@ -155,7 +152,7 @@ internal class HeldBuffers(
             return segment.references(writes.addedNodes, writes.addedEdges)
         }
         return entries.values.any { it !== writes && it.own.any(::references) } ||
-            segmentsSinceHold().any(::references)
+            stack.segments.any(::references)
     }
 
     /** Removes [buffer] and its projection from the registry. */
@@ -165,8 +162,6 @@ internal class HeldBuffers(
         writes.own.forEach { stack.retirementIndex?.remove(it) }
         stack.points.removeSegment(writes.projection)
         writes.view.forEach(stack.points::removeSegment)
-        stack.segments.remove(writes.projection)
-        projections -= writes.projection
         if (entries.isEmpty()) stack.held = null
     }
 
@@ -191,13 +186,8 @@ internal class HeldBuffers(
                 stack.points.removeSegment(previous)
             }
             rebuilt.view.forEach { stack.points.addSuppliedSegment(it, it.suppliedOrder) }
-            stack.segments[stack.segments.indexOf(old.projection)] = rebuilt.projection
             stack.points.addSegment(rebuilt.projection, order)
-            projections -= old.projection
-            projections += rebuilt.projection
             entries[rebuilt.buffer] = rebuilt
         }
     }
-
-    private fun segmentsSinceHold(): List<Segment> = stack.segments.filter { it !in projections }
 }

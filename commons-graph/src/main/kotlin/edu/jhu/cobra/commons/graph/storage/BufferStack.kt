@@ -14,6 +14,8 @@ internal class BufferStack(
 ) {
     val work = StorageCounters()
     val segments = ArrayList<Segment>()
+    val projections: Sequence<Segment>
+        get() = held?.entries?.values?.asSequence()?.map { it.projection } ?: emptySequence()
     val points = EntityPointIndex()
     var retirementIndex: RetirementIndex? = null
 
@@ -50,7 +52,7 @@ internal class BufferStack(
                 BeforeImages.select(
                     SelectionInput(
                         segments,
-                        held?.entries?.size ?: 0,
+                        projections,
                         subtreeSegments(buffer),
                         buffer.pins,
                         StoredValues(base, nodeIds, edgeIds),
@@ -135,31 +137,17 @@ internal class BufferStack(
         return collected
     }
 
-    // Publishes the outermost buffer and its committed children. With no held buffer every segment is theirs. With
-    // held buffers the segments after the held projections are theirs: the family is admitted whole before anything
-    // changes, and so are pending references decoded when a node leaves its registry. A refusal of either leaves the
-    // buffer open with every write private.
+    // Held projections stay in the registry. Every open segment belongs to this outermost family.
     private fun publish(buffer: WriteBuffer) {
-        val registry = held
-        val prefix = registry?.entries?.size ?: 0
-        ExactAdmission(this, base, nodeIds, edgeIds).admit(segments.subList(prefix, segments.size))
-        if (segments.subList(prefix, segments.size).any { it.nodes.deleted.isNotEmpty() }) retirementIndex?.flush()
-        if (registry == null) {
-            buffer.state = WriteBuffer.State.COMMITTED
-            top = buffer.parent
-            segments.forEach { publish(it) }
-            segments.forEach { retirementIndex?.remove(it) }
-            segments.forEach(points::removeSegment)
-            segments.clear()
-            return
-        }
-        FamilyAdmission(registry, base, nodeIds, edgeIds).admit(segments.subList(prefix, segments.size))
+        ExactAdmission(this, base, nodeIds, edgeIds).admit(segments)
+        if (segments.any { it.nodes.deleted.isNotEmpty() }) retirementIndex?.flush()
+        held?.let { FamilyAdmission(it, base, nodeIds, edgeIds).admit(segments) }
         buffer.state = WriteBuffer.State.COMMITTED
         top = buffer.parent
-        for (index in prefix until segments.size) publish(segments[index])
-        segments.subList(prefix, segments.size).forEach { retirementIndex?.remove(it) }
-        segments.subList(prefix, segments.size).forEach(points::removeSegment)
-        segments.subList(prefix, segments.size).clear()
+        segments.forEach { publish(it) }
+        segments.forEach { retirementIndex?.remove(it) }
+        segments.forEach(points::removeSegment)
+        segments.clear()
     }
 
     // Applies the normalized writes of a publication group, then ends the held buffers that carried them.
