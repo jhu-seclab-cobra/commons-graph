@@ -58,10 +58,27 @@ internal class StoredEntities(
 internal class RequiredContent(
     private val storage: StoredEntities,
 ) {
+    /** Checks an ordinary commit against the held families in hold order. */
+    fun invalidatesAny(held: Collection<HeldWrites>, removing: Segment): Boolean {
+        val removes = removing.nodes.deleted.isNotEmpty() || removing.edges.deleted.isNotEmpty() ||
+            removing.meta.containsValue(null)
+        if (!removes && removing.nodes.changed.isEmpty() && removing.edges.changed.isEmpty()) return false
+        val families = held.iterator()
+        while (families.hasNext()) {
+            val records = unequalRecords(removing).iterator()
+            // Look ahead before visiting a family. Its selectors resume at the first unequal change.
+            if (!removes && !records.hasNext()) return false
+            removing.owner.stack.work.admissionFamilies++
+            if (invalidates(families.next().own, removing, records.asSequence())) return true
+        }
+        return false
+    }
+
     /** Whether an effect of [removing] invalidates a dependency or content the outside family [held] requires. */
     fun invalidates(
         held: List<Segment>,
         removing: Segment,
+        records: Sequence<ContentRecord?> = unequalRecords(removing),
     ): Boolean {
         val relied = ArrayList<Set<Int>>()
         val codecs = LinkedHashSet<ReferenceEnumeration>()
@@ -75,7 +92,7 @@ internal class RequiredContent(
         val family = lazy(LazyThreadSafetyMode.NONE) {
             RetainedAllocations(relied + listOf(held.flatMapTo(HashSet(), ::storedEdgeEnds)))
         }
-        return codecs.isNotEmpty() && unequalRecords(removing).any { record ->
+        return codecs.isNotEmpty() && records.filterNotNull().any { record ->
             codecs.any { it.isRequiredContent(record, family.value) }
         }
     }
@@ -84,16 +101,17 @@ internal class RequiredContent(
     private fun storedEdgeEnds(segment: Segment): List<Int> =
         (segment.edges.changed.keys.asSequence() + segment.edges.deleted).flatMap { storage.edgeEnds(it) }.toList()
 
-    // The stored records an effect of [effects] removes or sets to a different value, in the segment's listing order.
-    private fun unequalRecords(effects: Segment): Sequence<ContentRecord> =
-        effects.nodes.changed.asSequence().filter { (id, change) -> storage.nodeDiffers(id, change) }.mapNotNull {
+    // Use map so hasNext checks for a change without loading a whole record. Only selectors need the record.
+    // Deleting an entity the segment itself added has no stored record.
+    private fun unequalRecords(effects: Segment): Sequence<ContentRecord?> =
+        effects.nodes.changed.asSequence().filter { (id, change) -> storage.nodeDiffers(id, change) }.map {
             storage.nodeRecord(it.key)
         } +
-            effects.nodes.deleted.asSequence().mapNotNull(storage::nodeRecord) +
-            effects.edges.changed.asSequence().filter { (id, change) -> storage.edgeDiffers(id, change) }.mapNotNull {
+            effects.nodes.deleted.asSequence().map(storage::nodeRecord) +
+            effects.edges.changed.asSequence().filter { (id, change) -> storage.edgeDiffers(id, change) }.map {
                 storage.edgeRecord(it.key)
             } +
-            effects.edges.deleted.asSequence().mapNotNull(storage::edgeRecord)
+            effects.edges.deleted.asSequence().map(storage::edgeRecord)
 }
 
 /** The checks of an outermost ordinary commit while buffers are held, run before the commit changes anything. */
@@ -137,21 +155,10 @@ internal class FamilyAdmission(
             }
         }
         named += payloadsOf(segment)
-        if (!canInvalidate(segment)) return
-        check(registry.entries.values.none {
-            segment.owner.stack.work.admissionFamilies++
-            required.invalidates(it.own, segment)
-        }) {
+        check(!required.invalidatesAny(registry.entries.values, segment)) {
             "A write removes or invalidates an entity, a metadata name or fixed content a held buffer's write needs"
         }
     }
-
-    // H10 concerns only removals and unequal changes to stored content. A new ID has no stored record.
-    private fun canInvalidate(segment: Segment): Boolean =
-        segment.nodes.deleted.isNotEmpty() || segment.edges.deleted.isNotEmpty() ||
-            segment.meta.containsValue(null) ||
-            segment.nodes.changed.any { (id, changes) -> storage.nodeDiffers(id, changes) } ||
-            segment.edges.changed.any { (id, changes) -> storage.edgeDiffers(id, changes) }
 
     // The node IDs the non-null values and the edge types of [segment] name, by its writing buffer's codec; none
     // when that buffer has none.
