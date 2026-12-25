@@ -26,6 +26,11 @@ When a codec cannot resolve a name, the flush raises and the exception reaches t
 
 An index whose buffers are all closed therefore holds no row, name, edge edit or dirty slot, also after a failed flush.
 
+For D dirty slots, a successful flush processes each slot once. Its expected time is O(D + B + P + Q), where B
+is the cost of decoding current inputs, P counts previous references removed and Q counts emitted references including
+duplicates. Captured lists take O(Q) space for the refreshed slots. A clean flush decodes nothing. The maintenance
+counter charges one unit per slot, one per removal and two per emitted reference (capture and count update).
+
 Code: `storage/RetirementIndex.kt`, `storage/RetirementRows.kt`
 
 ### RetirementImages

@@ -7,12 +7,49 @@
  */
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 internal class StorageWorkTest {
+    @Test
+    fun `flush work separates input length from replaced and emitted references`() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        val stored = view.addNode(emptyMap())
+        var input = 0
+        var emitted = 0
+        val codec = object : ReferenceEnumeration by ReferenceEnumerationFixture() {
+            override fun inContent(name: String, value: PropertyValue): Collection<Int> {
+                val text = (value.snapshot() as StrVal).core
+                input += text.length
+                return List(text.count { it == 'r' }) { stored }.also { emitted += it.size }
+            }
+        }
+        val buffer = view.openBuffer(codec)
+        val node = view.addNode(emptyMap())
+        view.flushPendingReferences()
+        var prior = 0
+        for (width in listOf(1, 4, 16, 64)) {
+            for (text in listOf("x".repeat(width), "r".repeat(width), "r".repeat(2))) {
+                view.atomic { view.setNodeProperties(node, mapOf("p" to StrVal(text))) }
+                val count = text.count { it == 'r' }
+                val before = view.workSnapshot().retirementIndexMaintenance
+                val size = input
+                val references = emitted
+                view.flushPendingReferences()
+                view.flushPendingReferences()
+                assertEquals(text.length, input - size)
+                assertEquals(count, emitted - references)
+                assertEquals(1L + prior + 2 * count, view.workSnapshot().retirementIndexMaintenance - before)
+                prior = count
+            }
+        }
+        buffer.discard()
+    }
+
     @Test
     fun `payload decode counts follow lazy consumption and eager codec results`() {
         val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
