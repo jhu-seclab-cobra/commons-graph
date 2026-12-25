@@ -100,6 +100,8 @@ Node/edge CRUD and structural queries run inside `storage.criticalSection` (`des
 
 **Bounded group reads.** Public `AbcMultipleGraph.getIncomingEdges(of: NodeID, group: String, limit: Int, matches: (E) -> Boolean = { true }): Sequence<E>` and `getOutgoingEdges` with the same parameters return the first `limit` visible Edges satisfying the read-only predicate of the Storage Tag group. An unregistered Node or zero limit gives an empty sequence. A negative limit raises `IllegalArgumentException`. Both finish selection inside the critical section. They use the [directional index](design-storage-access.md#istorage) and the same endpoint and visibility checks as full reads. Callers that translate a group name must supply the Storage group.
 
+Public `AbcMultipleGraph.findAncestor(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N?` and `findDescendant` with the same parameters return the first matching Node in [traversal order](spec-graph.md#bfs-traversal-descendants--ancestors), or null for an absent start or no match. Predicates run under the same guard and must leave the graph unchanged. For example, after adding the example Edge, `graph.findAncestor("b") { it.id == "a" }` returns Node `a`.
+
 **Revert coherence.** The cache is created on the first graph operation, when `storage` is initialized. When `storage` is an `IRevertibleStorage`, the graph subscribes a `RevertListener` at creation.
 
 The listener reconciles the cache: it evicts the removed node IDs from the `NodeID`↔`Int` index and the removed edge IDs from the wrapper cache, and for each restored node ID it applies the test `rebuild()` applies to a row (the owner set holds the graph's ID and the row has a node ID property), registering or evicting the node accordingly.
@@ -186,8 +188,7 @@ class ExampleGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>() {
     override fun isEdgeVisible(edge: ExampleEdge) = edge.eTag == "calls"
 }
 val graph = ExampleGraph()
-graph.addNode("a")
-graph.addNode("b")
+listOf("a", "b").forEach(graph::addNode)
 check(graph.addEdge("a", "b", "calls").dstNid == "b")
 check(graph.getIncomingEdges("b", "calls", limit = 1).single().srcNid == "a")
 check(graph.getOutgoingEdges("a", "calls", limit = 1).single().dstNid == "b")

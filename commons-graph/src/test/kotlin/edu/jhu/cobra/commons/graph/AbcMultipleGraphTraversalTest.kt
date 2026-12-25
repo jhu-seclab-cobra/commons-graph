@@ -47,6 +47,37 @@ internal class AbcMultipleGraphTraversalTest {
         graph = GraphFixtures.TestMultipleGraph(storage)
     }
 
+    @Test
+    fun `first match stops before expanding a long suffix in either direction`() {
+        for (length in listOf(1, 4, 16, 64)) {
+            val chain = GraphFixtures.TestMultipleGraph(NativeStorageImpl())
+            for (index in 0..length) chain.addNode("$index")
+            repeat(length) { chain.addEdge("${it + 1}", "$it", "next") }
+            var visits = 0
+            val count: (GraphFixtures.TestEdge) -> Boolean = { visits++; true }
+            assertEquals("1", chain.findAncestor("0", count) { true }?.id)
+            assertEquals(1, visits)
+            assertEquals("${length - 1}", chain.findDescendant("$length", count) { true }?.id)
+            assertEquals(2, visits)
+        }
+    }
+
+    @Test
+    fun `first match shares complete walk order across parallel edges diamonds and cycles`() {
+        listOf("s", "a", "b", "c").forEach(graph::addNode)
+        graph.addEdge("a", "s", "one")
+        graph.addEdge("a", "s", "two")
+        graph.addEdge("b", "s", "one")
+        graph.addEdge("c", "a", "one")
+        graph.addEdge("c", "b", "one")
+        graph.addEdge("s", "c", "one")
+        val visited = mutableListOf<String>()
+        assertEquals(null, graph.findAncestor("s") { visited.add(it.id); false })
+        assertEquals(listOf("a", "b", "c"), visited)
+        assertEquals("a", graph.findAncestor("s", { it.eTag == "two" }) { true }?.id)
+        assertEquals(null, graph.findAncestor("absent") { true })
+    }
+
     // region Structure queries
 
     @Test

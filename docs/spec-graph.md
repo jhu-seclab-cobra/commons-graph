@@ -56,8 +56,8 @@ Given a start node, a direction (outgoing for descendants, incoming for ancestor
    b. Read the graph's visible outgoing (or incoming) adjacency, which applies its per-edge visibility declaration after endpoint registration; the walk never includes a hidden shared-storage edge.
    c. For each edge, check the edge condition predicate. Skip if false.
    d. Resolve the opposite endpoint. Skip if not registered in this graph.
-   e. Only on the first visit to the endpoint storage ID, mark it visited, enqueue the endpoint and yield it.
-4. Terminate when queue is empty.
+   e. On the first visit to the endpoint storage ID, mark it visited. For a first-match search, return it immediately if it matches. For a complete walk, append it to the result. Enqueue it to continue.
+4. When the queue is empty, return the full result or report no match.
 
 ### Invariants
 
@@ -70,7 +70,7 @@ Each node enqueued at most once (visited set guard). Terminates in at most `|V|`
 
 ### Complexity
 
-- Time: O(V + E) where V = reachable nodes, E = edges traversed. Space: O(V).
+- For V discovered Nodes and E incident Edges read, time is O(V + E) plus predicate and backend costs. Count the complete adjacency of each expanded Node, including the last one before a match. The queue, visited set and full result use O(V) space, plus one adjacency snapshot at a time.
 
 ---
 

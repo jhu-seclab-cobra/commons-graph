@@ -366,12 +366,28 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
     override fun getAncestors(
         of: NodeID,
         edgeCond: (E) -> Boolean,
-    ): Sequence<N> = storage.criticalSection { bfsTraversal(of, edgeCond, ::getIncomingEdges) { it.srcNid }.asSequence() }
+    ): Sequence<N> = storage.criticalSection {
+        val result = mutableListOf<N>()
+        bfsTraversal(of, edgeCond, ::getIncomingEdges, { it.srcNid }) { result.add(it); false }
+        result.asSequence()
+    }
 
     override fun getDescendants(
         of: NodeID,
         edgeCond: (E) -> Boolean,
-    ): Sequence<N> = storage.criticalSection { bfsTraversal(of, edgeCond, ::getOutgoingEdges) { it.dstNid }.asSequence() }
+    ): Sequence<N> = storage.criticalSection {
+        val result = mutableListOf<N>()
+        bfsTraversal(of, edgeCond, ::getOutgoingEdges, { it.dstNid }) { result.add(it); false }
+        result.asSequence()
+    }
+
+    /** First ancestor of [of] satisfying [matches] via [edgeCond], or null. Both predicates must be read-only. */
+    public fun findAncestor(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N? =
+        storage.criticalSection { bfsTraversal(of, edgeCond, ::getIncomingEdges, { it.srcNid }, matches) }
+
+    /** First descendant of [of] satisfying [matches] via [edgeCond], or null. Both predicates must be read-only. */
+    public fun findDescendant(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N? =
+        storage.criticalSection { bfsTraversal(of, edgeCond, ::getOutgoingEdges, { it.dstNid }, matches) }
 
     // Walks the overridable typed edge queries (spec-graph.md BFS Traversal).
     private fun bfsTraversal(
@@ -379,14 +395,14 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
         edgeCond: (E) -> Boolean,
         adjacentEdges: (NodeID) -> Sequence<E>,
         neighborId: (E) -> NodeID,
-    ): List<N> {
-        val startEntry = cache.entryOf(of) ?: return emptyList()
+        matches: (N) -> Boolean,
+    ): N? {
+        val startEntry = cache.entryOf(of) ?: return null
         // Mark at enqueue: a node reachable through several edges (diamond, parallel
         // edges, cycle back to the start) is included at most once, and never the start.
         // The set holds Int storage IDs, whose hashCode is the value itself.
         val visited = hashSetOf(startEntry.storageId)
         val queue = ArrayDeque<NodeID>().apply { add(of) }
-        val result = mutableListOf<N>()
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
             val unseen =
@@ -395,11 +411,12 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
                     .mapNotNull { cache.entryOf(neighborId(it)) }
                     .filter { visited.add(it.storageId) }
             for (next in unseen) {
-                result.add(cache.node(next))
+                val node = cache.node(next)
+                if (matches(node)) return node
                 queue.add(next.nodeId)
             }
         }
-        return result
+        return null
     }
 
     // endregion
