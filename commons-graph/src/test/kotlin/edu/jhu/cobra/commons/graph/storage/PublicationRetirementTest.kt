@@ -32,6 +32,20 @@ import kotlin.test.assertTrue
 
 internal class PublicationRetirementTest {
     @Test
+    fun `retiring siblings compacts each affected parent once in survivor order`() {
+        for (width in listOf(1, 4, 16, 64)) {
+            val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+            val parent = view.openBuffer(ReferenceEnumerationFixture())
+            val children = List(width) { view.openBuffer().also { it.commit() } }
+            val selected = children.filterIndexed { index, _ -> index % 2 == 0 }.reversed()
+            assertEquals(selected, view.retire(selected, emptyList()))
+            assertEquals(children - selected.toSet(), parent.committed)
+            assertEquals(width.toLong(), parent.stack.work.committedChildVisits)
+            parent.discard()
+        }
+    }
+
+    @Test
     fun `retirement refuses an explicit edge root without an enumeration`() {
         createGraphStorage().use { base ->
             val view = InterpretationStorage(base, ::graphWriteMerge)

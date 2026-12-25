@@ -50,7 +50,7 @@ Code: `storage/RetirementReferences.kt`, `storage/RetirementRoots.kt`
 
 ### Held registry
 
-Dropping a held buffer requires one owner lookup. Refresh requires one owner lookup per touched segment and rebuilds the selected entries in hold order. These counts exclude ordering, collection movement and pinning of before-images. Internal `StorageCounters.admissionFamilies` counts ordinary replay checks of held families. `admissionSegments` counts the original segments tested by required-content checks.
+Dropping a held buffer requires one owner lookup. Refresh requires one owner lookup per touched segment and rebuilds the selected entries in hold order. These counts exclude ordering, collection movement and pinning of before-images. Internal `StorageCounters.admissionFamilies` counts ordinary replay checks of held families. `admissionSegments` counts the original segments tested by required-content checks. `committedChildVisits` counts child slots examined during compaction.
 
 ## Function Specifications
 
@@ -81,7 +81,6 @@ The same retirement engine accepts an ordinary `Collection<Int>` when a caller s
 - **Binding after withdrawal.** With an unrelated held buffer, A registers a name. The parent writes a property naming it, commits a separator child, discards A and clears the property. B registers the spelling with a new ID. Retirement can drop B’s ID because the original slot captured A’s ID. Ordinary admission can then fail to resolve the spelling.
 - **Merge inputs after pruning.** Start with stored p = 0. Hold T writing 1. Under open P commit child A writing 2, publish T, write 3 in P, retire A, then hold P. P can publish 3 against 1. Holding P before retiring A instead preserves 0 and conflicts. Retiring a metadata-only writer can likewise remove a conflicting input when two held writers set an absent key to different values. Retirement preserves the surviving writes, without preserving the merge outcome of an omitted retirement.
 - **Held discard:** `HeldBuffers.discard` checks the writes of every other held buffer against the additions it removes, enumerating their payloads. `StorageWork` does not count these visits, so no test measures them against the number of held buffers.
-- **Committed-child removal:** a retirement that releases a buffer removes it from the committed children of its parent by a scan of that list (`WriteBuffer.committed`), and `StorageWork` counts no visit of that scan, so no test measures it against the number of committed children of the parent.
 
 ### Pending references at a forced flush
 

@@ -33,11 +33,21 @@ internal class Retirement(
         index.refresh(ordered)
         val emptied = ArrayList<WriteBuffer>()
         buffers.forEach { release(it, emptied) }
+        removeReleasedChildren(emptied)
         prune(ordered)
         stack.points.refresh(ordered)
         stack.held?.refresh(segments.touched, restored)
         notify(audit.notice(), restored)
         return emptied
+    }
+
+    private fun removeReleasedChildren(emptied: List<WriteBuffer>) {
+        for (parent in emptied.mapNotNullTo(HashSet()) { it.parent }) {
+            parent.committed.removeIf {
+                stack.work.committedChildVisits++
+                it.state == WriteBuffer.State.DISCARDED
+            }
+        }
     }
 
     private fun checkBufferStates(buffers: List<WriteBuffer>) {
@@ -163,19 +173,16 @@ internal class Retirement(
         buffer: WriteBuffer,
         emptied: MutableList<WriteBuffer>,
     ): Boolean {
-        val childrenEmpty = buffer.committed.toList().map { release(it, emptied) }.all { it }
-        val released = buffer.state == WriteBuffer.State.DISCARDED
-        val empty = !released && childrenEmpty && buffer.segments.all(Segment::isEmpty)
-        if (empty) {
-            if (buffer.state == WriteBuffer.State.HELD) {
-                checkNotNull(stack.held).drop(buffer as HoldableBuffer)
-            } else {
-                buffer.parent?.committed?.remove(buffer)
-            }
-            buffer.state = WriteBuffer.State.DISCARDED
-            emptied += buffer
+        if (buffer.state == WriteBuffer.State.DISCARDED) return true
+        var retained = 0
+        for (child in buffer.committed) if (!release(child, emptied)) retained++
+        if (retained > 0 || !buffer.segments.all(Segment::isEmpty)) return false
+        if (buffer.state == WriteBuffer.State.HELD) {
+            checkNotNull(stack.held).drop(buffer as HoldableBuffer)
         }
-        return released || empty
+        buffer.state = WriteBuffer.State.DISCARDED
+        emptied += buffer
+        return true
     }
 
     private fun prune(segments: List<Segment>) {

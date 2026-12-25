@@ -48,7 +48,9 @@ R11. in s keep only additions of marked nodes and kept edges and the writes to t
 R12. for each submitted buffer whose subtree keeps a node or edge, retain metadata in every segment of that
      subtree except writes naming a dropped node. Drop all other metadata in s.
      Refresh original-write memberships for the surviving writes.
-R13. release each buffer whose subtree keeps no write, children first. Prune empty segments from s.
+R13. release each buffer whose subtree keeps no write, children first. After marking the releases,
+     compact each affected parent's committed children once in place, preserving survivor order.
+     Prune empty segments from s.
 R14. refresh point entries and held projections. Compare the touched entities before and after with DiscardAudit.
      Announce one RevertNotice and return the released buffers.
 ```
@@ -68,7 +70,7 @@ Each nonempty selection retains at least one more live creation record. A marked
 
 Let W count superseded buffers, segments and writes, Q the explicit roots, V the visits to records across all rounds, outside checks, refresh and release, and U the references and endpoints emitted, including dirty captures. Let I count the total size of constructed images, including whole candidate records, payload snapshots, before and after projections and notices. Let X charge selector work, comparisons, codec processing, ordered navigation, sorting and collection movement beyond these visits.
 
-Time is O(W + Q + V + U + I + X) with expected constant hash access. Auxiliary space is O(W + Q + V + U + I + A), where A is peak additional workspace of selectors, codecs and collection operations. The subset, pending and selected records, released buffers and audit sets fit in the visited records and images. The queue and identity sets include repeated emissions and committed IDs. A selector that materializes outside allocations pays for their enumeration in V and its copy in A.
+Time is O(W + Q + V + U + I + X) with expected constant hash access. Auxiliary space is O(W + Q + V + U + I + A), where A is peak additional workspace of selectors, codecs and collection operations. The subset, pending and selected records, released buffers and audit sets fit in the visited records and images. The queue and identity sets include repeated emissions and committed IDs. A selector that materializes outside allocations pays for their enumeration in V and its copy in A. For C child slots across parents losing children, stable compaction costs O(C) time and uses one parent set of at most W entries.
 
 For E unkept additions of edges at R7a, T segments in s and M1 of those edges with a global edit count, the lookup costs expected O(E + M1 × T) time and O(E) space. Only a hit causes further image reads, reference traversal and selection rounds. With indexed roots, a query for an outside node name can scan T segments. After R7b, a chain of n edges whose selector admits one more edge per round can require n rounds testing Θ(n²) candidates in total. With Θ(n) segments and a scan per test, this costs Θ(n³) time.
 
