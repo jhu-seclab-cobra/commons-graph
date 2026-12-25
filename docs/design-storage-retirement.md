@@ -26,10 +26,16 @@ When a codec cannot resolve a name, the flush raises and the exception reaches t
 
 An index whose buffers are all closed therefore holds no row, name, edge edit or dirty slot, also after a failed flush.
 
-For D dirty slots, a successful flush processes each slot once. Its expected time is O(D + B + P + Q), where B
-is the cost of decoding current inputs, P counts previous references removed and Q counts emitted references including
-duplicates. Captured lists take O(Q) space for the refreshed slots. A clean flush decodes nothing. The maintenance
-counter charges one unit per slot, one per removal and two per emitted reference (capture and count update).
+A flush removes each segment from the pending set as soon as all its dirty slots have decoded. If decoding fails,
+the failing segment keeps its full dirty slot list and later segments remain pending in order. A retry replaces
+any counts already installed for the failing segment. It skips completed segments unless a new write marked them
+again. `StorageCounters.flushSegmentVisits` counts each attempted segment, including the one that fails.
+
+For D dirty slots a successful flush visits at most D segments and processes each slot once. Expected time is
+O(1 + D + B + P + Q + C), where B is the cost of decoding current inputs, P counts previous references removed,
+Q counts emitted references including duplicates and C is the total capacity of the dirty slot sets cleared.
+Captured lists take O(Q) space for the refreshed slots. A clean flush visits no segment. The maintenance counter
+charges one unit per slot, one per removal and two per emitted reference (capture and count update).
 
 Code: `storage/RetirementIndex.kt`, `storage/RetirementRows.kt`
 

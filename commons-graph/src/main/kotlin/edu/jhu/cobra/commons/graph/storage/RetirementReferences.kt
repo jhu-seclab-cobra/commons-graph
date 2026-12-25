@@ -29,7 +29,10 @@ internal class RetirementReferences(
     }
 
     fun flush() {
-        for (segment in dirty) {
+        val pending = dirty.iterator()
+        while (pending.hasNext()) {
+            val segment = pending.next()
+            work.flushSegmentVisits++
             val own = segments.getValue(segment)
             for (slot in own.dirty) {
                 own.references.remove(slot).orEmpty().forEach { changeName(own, it, -1) }
@@ -40,8 +43,8 @@ internal class RetirementReferences(
                 own.references[slot] = decoded
             }
             own.dirty.clear()
+            pending.remove()
         }
-        dirty.clear()
     }
 
     private fun changeName(own: OriginalSegment, id: Int, delta: Int) {

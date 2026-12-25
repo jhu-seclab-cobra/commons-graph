@@ -18,6 +18,7 @@ public class StorageWork internal constructor(work: StorageCounters) {
 
 // Only the serial writer updates the live counters.
 internal class StorageCounters {
+    var flushSegmentVisits = 0L
     var discardSegments = 0L
     var committedChildVisits = 0L
     var admissionFamilies = 0L

@@ -149,6 +149,36 @@ internal class WriteBufferDiscardTest {
     }
 
     @Test
+    fun `retry after a decode failure visits only the unfinished segment`() {
+        for (size in listOf(0, 1, 4, 16, 64)) {
+            val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+            val stored = view.addNode(emptyMap())
+            val parent = view.openBuffer(PartialEnumeration())
+            val work = parent.stack.work
+            repeat(size) {
+                val child = view.openBuffer()
+                view.addNode(naming(stored))
+                child.commit()
+            }
+            val last = view.openBuffer()
+            val node = view.addNode(naming(MISSING))
+            val before = work.flushSegmentVisits
+            assertDecodeFailure { view.flushPendingReferences() }
+            assertEquals(size + 1L, work.flushSegmentVisits - before)
+            view.atomic { view.setNodeProperties(node, mapOf(ReferenceEnumerationFixture.REFERENCE to null)) }
+            val failed = work.flushSegmentVisits
+            view.flushPendingReferences()
+            val retried = work.flushSegmentVisits
+            view.flushPendingReferences()
+            assertEquals(1L, retried - failed)
+            assertEquals(0L, work.flushSegmentVisits - retried)
+            assertEquals(if (size == 0) emptySet() else setOf(stored), view.retainedNames(emptyList()))
+            last.discard()
+            parent.discard()
+        }
+    }
+
+    @Test
     fun discard_undecodableReferenceClosesTheBuffer() {
         val base = createGraphStorage()
         val view = InterpretationStorage(base, ::graphWriteMerge)
