@@ -63,15 +63,16 @@ internal class RequiredContent(
         val removes = removing.nodes.deleted.isNotEmpty() || removing.edges.deleted.isNotEmpty() ||
             removing.meta.containsValue(null)
         if (!removes && removing.nodes.changed.isEmpty() && removing.edges.changed.isEmpty()) return false
-        val families = held.iterator()
-        while (families.hasNext()) {
-            val records = unequalRecords(removing).iterator()
-            // Look ahead before visiting a family. Its selectors resume at the first unequal change.
-            if (!removes && !records.hasNext()) return false
+        if (held.isEmpty()) return false
+        // Look ahead before visiting a family. The first family that asks a selector resumes at the record found;
+        // a family without a selector reads no record, so the look-ahead passes to the next one.
+        var found: Iterator<ContentRecord?>? = unequalRecords(removing).iterator()
+        if (!removes && found?.hasNext() != true) return false
+        val records = Sequence { (found ?: unequalRecords(removing).iterator()).also { found = null } }
+        return held.any {
             removing.owner.stack.work.admissionFamilies++
-            if (invalidates(families.next().own, removing, records.asSequence())) return true
+            invalidates(it.own, removing, records)
         }
-        return false
     }
 
     /** Whether an effect of [removing] invalidates a dependency or content the outside family [held] requires. */

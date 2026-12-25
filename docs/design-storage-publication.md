@@ -65,8 +65,9 @@ every changed or deleted entity and every endpoint of an added edge must be held
 invalidate a held buffer's needs. Every node a written value names must be stored or alive in the family at the end. It
 applies no normalization, edge coalescing or merge law. Only entity deletions, metadata removals and unequal stored
 changes can invalidate outside writes. Without removals, the ordinary check looks for the first unequal stored
-record before visiting any family. If it finds none, it skips the held registry. Otherwise the first family consumes
-that record and continues with the same iterator. Each later family starts at the beginning because its selector can
+record before visiting any family. If it finds none, it skips the held registry. Otherwise the first family that asks a
+selector consumes that record and continues with the same iterator; a family without writes or without a selector reads
+no record. Each later family that asks a selector starts at the beginning because its selector can
 require any record regardless of its ID or endpoints. With removals, each family checks dependencies before comparing
 stored content.
 

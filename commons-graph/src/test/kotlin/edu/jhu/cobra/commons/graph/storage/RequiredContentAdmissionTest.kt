@@ -18,8 +18,9 @@
  *   publishes, in both nesting modes, with the outside buffer still held
  * - `commit_comparisonAsksOnlyForUnequalEffectsOnStoredContent` -- an equal write asks the selector nothing; the
  *   refused deletion asks once, with the whole edge record and the nodes the outside value names
- * - `cost_countsReachedFixedContentComparisons` -- a refused commit of a changed fixed edge reads the stored value
- *   once, compares it once and asks the outside enumeration and the selector once each
+ * - `cost_countsReachedFixedContentComparisons` -- a refused commit of a changed fixed edge reads and compares each
+ *   written edge once, also beside held buffers without writes, and asks the outside enumeration and the selector
+ *   once each
  * - `commit_allowsLawfulNonFixedSemanticWrite`, `publish_allowsLawfulNonFixedSemanticWrite` -- an unequal change or a
  *   deletion of a stored semantic edge of a named node is admitted, and the stored value is the requested one
  */
@@ -377,9 +378,14 @@ internal class RequiredContentAdmissionTest {
         }
     }
 
-    // A commit refused over a changed fixed edge reads the stored value once and compares it once.
+    // A commit refused over a changed fixed edge reads and compares each written edge once, whatever the number of
+    // held buffers without writes.
     @Test
     fun cost_countsReachedFixedContentComparisons() {
+        for (edges in listOf(1, 4, 16)) for (empty in listOf(0, 1, 8)) verifyComparisons(edges, empty)
+    }
+
+    private fun verifyComparisons(edges: Int, empty: Int) {
         var propertyReads = 0
         var comparisons = 0
 
@@ -424,11 +430,16 @@ internal class RequiredContentAdmissionTest {
         val codec = ReferenceEnumerationFixture()
         val u = countingView.addNode(emptyMap())
         val v = countingView.addNode(emptyMap())
+        val equal = List(edges - 1) { countingView.addEdge(u, v, "equal$it", mapOf("p" to ListVal(StrVal("v0")))) }
         val edge = countingView.addEdge(u, v, FIXED, mapOf("p" to ListVal(StrVal("v0"))))
+        repeat(empty) { countingView.openBuffer(codec).hold() }
         val naming = countingView.openBuffer(codec)
         countingView.addNode(mapOf(REFERENCE to refs(u)))
         naming.hold()
         val writer = countingView.openBuffer()
+        countingView.atomic {
+            equal.forEach { countingView.setEdgeProperties(it, mapOf("p" to ListVal(StrVal("v0")))) }
+        }
         countingView.atomic { countingView.setEdgeProperties(edge, mapOf("p" to ListVal(StrVal("v1")))) }
         propertyReads = 0
         comparisons = 0
@@ -439,8 +450,9 @@ internal class RequiredContentAdmissionTest {
             .assertRefused("comparison", Refusal(listOf(naming, writer), open = writer)) { writer.commit() }
 
         assertEquals<List<Any?>>(
-            listOf(1, 1, 1, 1, 1),
+            listOf(edges, edges, 1, 1, 1),
             listOf(propertyReads, comparisons, codec.propertyCalls, codec.fixedCalls, codec.emitted),
+            "$edges written edges, $empty held buffers without writes",
         )
     }
 }
