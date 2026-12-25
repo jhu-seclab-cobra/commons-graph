@@ -313,6 +313,11 @@ fun connect(graph: IGraph<*, *>): String {
 
 ### `AbcMultipleGraph<N, E>` (implements `IGraph` and `GraphMergeLaws`)
 
+- **`getIncomingEdges(of: NodeID, group: String, limit: Int, matches: (E) -> Boolean = { true }): Sequence<E>`** — Returns up to `limit` visible incoming Edges accepted by the read-only predicate in Storage Tag group order. A negative limit raises `IllegalArgumentException`.
+- **`getOutgoingEdges(of: NodeID, group: String, limit: Int, matches: (E) -> Boolean = { true }): Sequence<E>`** — Returns up to `limit` visible outgoing Edges accepted by the read-only predicate in Storage Tag group order. A negative limit raises `IllegalArgumentException`.
+- **`findAncestor(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N?`** — Returns the first matching ancestor in breadth-first order along incoming Edges accepted by `edgeCond`, or `null` if none. Both predicates must be read-only.
+- **`findDescendant(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N?`** — Returns the first matching descendant in breadth-first order along outgoing Edges accepted by `edgeCond`, or `null` if none. Both predicates must be read-only.
+
 - `graph.storage.atomic { graph.claimTyped(from, type, typeProperty) }` claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
 - `edgeTagsOf(types, unset)` in the Graph package collects the enum names except the supplied default.
 - **`abstract val storage: IStorage`** -- Graph data storage backend.
