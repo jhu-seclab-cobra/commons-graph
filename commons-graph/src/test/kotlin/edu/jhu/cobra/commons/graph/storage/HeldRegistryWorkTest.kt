@@ -18,6 +18,28 @@ import kotlin.test.assertTrue
 
 internal class HeldRegistryWorkTest {
     @Test
+    fun `additions and equal writes inspect no outside families or segments`() {
+        for (width in listOf(1, 4, 16, 64)) {
+            val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+            val stored = view.addNode(mapOf("p" to StrVal("same")))
+            val codec = ReferenceEnumerationFixture()
+            heldBuffers(view, codec, width)
+            val root = view.openBuffer(codec)
+            repeat(width) {
+                val child = view.openBuffer()
+                view.addNode(emptyMap())
+                child.commit()
+            }
+            view.atomic { view.setNodeProperties(stored, mapOf("p" to StrVal("same"))) }
+            root.commit()
+            assertEquals(0L, root.stack.work.admissionFamilies)
+            assertEquals(0L, root.stack.work.admissionSegments)
+            assertEquals(0, codec.fixedCalls)
+            assertEquals(2 * width + 1, view.nodeIDs.size)
+        }
+    }
+
+    @Test
     fun `a drop tests only its own registry entry`() {
         for (count in listOf(1, 2, 4, 8)) {
             val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
@@ -71,6 +93,8 @@ internal class HeldRegistryWorkTest {
             assertEquals(0L, view.workSnapshot().payloadReferenceDecodes - before, "admission decodes with $count held buffers")
             assertEquals(StrVal("v1"), view.getNodeProperties(second)["p"])
             assertEquals(2 * count, codec.selections.size, "each unequal record asks each held family's codec once")
+            assertEquals(2L * count, buffer.stack.work.admissionFamilies)
+            assertEquals(2L * count, buffer.stack.work.admissionSegments)
         }
     }
 

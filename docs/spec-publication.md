@@ -115,6 +115,8 @@ H9.  each changed key, each coalesced property and each metadata name merges its
 H10. fail if an outside segment changes or deletes an entity in removals, has an edge at a removed node,
      names a removed node through its writing buffer's enumeration or writes a removed metadata name.
      Also refuse any deletion or unequal update of a stored record required by an outside family.
+     For ordinary replay, omit outside inspection if the segment removes no entity or metadata name
+     and changes no stored record to a different value. Presence and payload checks still apply.
 H11. segment = nodes, then node changes, then edges, then edge changes, edge deletions, node deletions, metadata
 H12. apply the segment; bind each added entity to its stored ID; drop the group's held records; set the group COMMITTED
 H13. announce one notice: the nodes and edges the group added, changed, deleted or merged, classified by the
@@ -135,7 +137,7 @@ Every step is a finite pass over the group's records, the entities they name, or
 
 ### Complexity
 
-Let S count group buffers, segments and writes, R emitted group references, M stored matches inspected for coalescing, V registry, outside-record, pinning and maintenance visits and Uo outside references inspected. Let I count the total size of images and copies, including whole records, before-images, property snapshots, merged content, projections and notices. Let X charge additional codec, merge, comparison, selector, storage and collection work, including sorting. For s ordinary replay segments and T original outside segments, admission tests at most s × T outside-segment predicates. Charge the actual visits in V.
+Let S count group buffers, segments and writes, R emitted group references, M stored matches inspected for coalescing, V registry, outside-record, pinning and maintenance visits and Uo outside references inspected. Let I count the total size of images and copies, including whole records, before-images, property snapshots, merged content, projections and notices. Let X charge additional codec, merge, comparison, selector, storage and collection work, including sorting. For s ordinary replay segments with a removal or unequal stored change and T original outside segments, admission tests at most s × T outside-segment predicates. Charge the actual visits in V.
 
 With expected constant hash access, time is O(S + R + M + V + Uo + I + X) plus configured admission time. Auxiliary space is O(S + R + M + V + Uo + I + A) plus configured admission space. A is peak additional workspace of codecs, selectors, merge laws and collection operations. These bounds include writer changes and contributors, triple groups, reference and removal sets, outside-family selections, the normalized segment and both audit images. Charge materialized keys and payloads by size in I.
 

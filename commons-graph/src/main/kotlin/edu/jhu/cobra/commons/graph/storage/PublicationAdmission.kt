@@ -66,6 +66,7 @@ internal class RequiredContent(
         val relied = ArrayList<Set<Int>>()
         val codecs = LinkedHashSet<ReferenceEnumeration>()
         for (segment in held) {
+            removing.owner.stack.work.admissionSegments++
             val named = segment.owner.stack.enableRetirement().namedBy(segment)
             if (segment.invalidatedBy(removing, named)) return true
             relied += named
@@ -136,10 +137,21 @@ internal class FamilyAdmission(
             }
         }
         named += payloadsOf(segment)
-        check(registry.entries.values.none { required.invalidates(it.own, segment) }) {
+        if (!canInvalidate(segment)) return
+        check(registry.entries.values.none {
+            segment.owner.stack.work.admissionFamilies++
+            required.invalidates(it.own, segment)
+        }) {
             "A write removes or invalidates an entity, a metadata name or fixed content a held buffer's write needs"
         }
     }
+
+    // H10 concerns only removals and unequal changes to stored content. A new ID has no stored record.
+    private fun canInvalidate(segment: Segment): Boolean =
+        segment.nodes.deleted.isNotEmpty() || segment.edges.deleted.isNotEmpty() ||
+            segment.meta.containsValue(null) ||
+            segment.nodes.changed.any { (id, changes) -> storage.nodeDiffers(id, changes) } ||
+            segment.edges.changed.any { (id, changes) -> storage.edgeDiffers(id, changes) }
 
     // The node IDs the non-null values and the edge types of [segment] name, by its writing buffer's codec; none
     // when that buffer has none.

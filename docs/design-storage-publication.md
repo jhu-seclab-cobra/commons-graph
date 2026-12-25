@@ -63,7 +63,9 @@ is required.
 `FamilyAdmission` checks an ordinary outermost commit before it changes anything. It replays the records chronologically:
 every changed or deleted entity and every endpoint of an added edge must be held at that point, and no effect may
 invalidate a held buffer's needs. Every node a written value names must be stored or alive in the family at the end. It
-applies no normalization, edge coalescing or merge law.
+applies no normalization, edge coalescing or merge law. Only entity deletions, metadata removals and unequal stored
+changes can invalidate outside writes. The ordinary check skips the held registry for all other effects. For an
+unequal stored change every family's selector can require the record regardless of its ID or endpoints.
 
 `ExactAdmission` runs only when the underlying storage has an adjacency projection. For each (source, kind, key) that the
 submitting segments touch, all surviving added edges must lead to one target, and every root that writes the key must
