@@ -16,13 +16,17 @@ internal class TagAdjacencyIndexTest {
             val inspected = ArrayList<Int>()
             val index = TagAdjacencyIndex(onRead = inspected::add)
             repeat(size) { index.add(it, IStorage.EdgeStructure(it + 1, 0, "x")) }
-            val prefix = ArrayList<Int>()
-            index.visitGroup(0, "x", EdgeDirection.INCOMING) {
-                prefix.add(it)
-                prefix.size < 2
+            for (limit in 1..2) {
+                inspected.clear()
+                val prefix = ArrayList<Int>()
+                val exhausted = index.visitGroup(0, "x", EdgeDirection.INCOMING) {
+                    prefix.add(it)
+                    prefix.size < limit
+                }
+                assertEquals(size < limit, exhausted)
+                assertEquals((0 until minOf(limit, size)).toList(), inspected)
+                assertEquals(inspected, prefix)
             }
-            assertEquals((0 until minOf(2, size)).toList(), inspected)
-            assertEquals(inspected, prefix)
         }
     }
 
