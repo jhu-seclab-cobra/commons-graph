@@ -20,6 +20,7 @@ import org.jgrapht.nio.ImportException
 import org.jgrapht.nio.gml.GmlExporter
 import org.jgrapht.nio.gml.GmlImporter
 import org.jgrapht.util.SupplierUtil
+import java.io.IOException
 import java.nio.BufferUnderflowException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -42,19 +43,28 @@ public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {
     // Serializer frame tags: a value without one is skipped as foreign text; a tagged value that fails to decode is corrupt.
     private val SERIALIZED_TYPE_TAGS = Type.entries.map(Type::str).toSet()
 
-    // The first bytes GmlExporter writes.
-    private val EXPORT_HEADER = "Creator \"JGraphT GML Exporter\"".toByteArray()
+    // The lines GmlExporter writes before the content of the graph, each ended by the line separator of its host.
+    private val EXPORT_OPENING = listOf("Creator \"JGraphT GML Exporter\"", "Version 1", "graph", "[")
+    private val MAX_OPENING_BYTES = EXPORT_OPENING.sumOf { it.length + "\r\n".length }
 
-    // Platforms report no type, a text type or `application/gml+xml` for `.gml`. A file reported as another
-    // type is accepted only when it starts as an export does.
-    override fun isValidFile(file: Path): Boolean {
-        if (!file.isRegularFile() || file.fileSize() == 0L) return false
-        val contentType: String? = Files.probeContentType(file)
-        return contentType == null || "text" in contentType || startsAsExport(file)
+    override fun isValidFile(file: Path): Boolean =
+        file.isRegularFile() && file.fileSize() > 0L && acceptsContent(file, Files.probeContentType(file))
+
+    // Platforms report no type, a type named `text` or `application/gml+xml` for `.gml`. A non-empty file reported as
+    // another type is accepted only when it opens as an export does.
+    internal fun acceptsContent(file: Path, contentType: String?): Boolean =
+        contentType == null || "text" in contentType || opensAsExport(file)
+
+    private fun opensAsExport(file: Path): Boolean {
+        val opening =
+            try {
+                file.inputStream().use { it.readNBytes(MAX_OPENING_BYTES) }
+            } catch (_: IOException) {
+                return false
+            }
+        // The part after the last separator is no complete line.
+        return String(opening).lines().dropLast(1).take(EXPORT_OPENING.size) == EXPORT_OPENING
     }
-
-    private fun startsAsExport(file: Path): Boolean =
-        file.inputStream().use { it.readNBytes(EXPORT_HEADER.size) }.contentEquals(EXPORT_HEADER)
 
     @Suppress("LongMethod")
     override fun export(
