@@ -18,6 +18,36 @@ import kotlin.test.assertTrue
 
 internal class HeldRegistryWorkTest {
     @Test
+    fun `discard checks indexed dependencies including a late reference and its withdrawal`() {
+        for (count in listOf(0, 1, 2, 4, 8, 64)) {
+            val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+            val codec = ReferenceEnumerationFixture()
+            val stored = view.addNode(emptyMap())
+            val target = view.openBuffer(codec)
+            val id = view.addNode(emptyMap())
+            view.addNode(mapOf("ref" to refs(id)))
+            target.hold()
+            heldBuffers(view, codec, count) { mapOf("ref" to refs(stored)) }
+            val last = view.openBuffer(codec)
+            val owner = view.addNode(mapOf("ref" to refs(id)))
+            val before = view.bufferedCounts().held
+            val work = target.stack.work
+            val decodes = work.payloadReferenceDecodes
+            assertFailsWith<IllegalStateException> { target.discard() }
+            assertEquals(before, view.bufferedCounts().held)
+            assertEquals(WriteBuffer.State.HELD, target.state)
+            assertTrue(view.containsNode(id))
+            view.atomic { view.setNodeProperties(owner, mapOf("ref" to null)) }
+            target.discard()
+            assertFalse(view.containsNode(id))
+            assertEquals(0L, work.discardSegments)
+            assertEquals(decodes, work.payloadReferenceDecodes)
+            assertEquals(1L, work.heldDropVisits)
+            last.discard()
+        }
+    }
+
+    @Test
     fun `additions and equal writes inspect no outside families or segments`() {
         for (width in listOf(1, 4, 16, 64)) {
             val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)

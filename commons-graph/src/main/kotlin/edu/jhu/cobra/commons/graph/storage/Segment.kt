@@ -147,10 +147,6 @@ internal class Segment(
         if (key.edge) structures[key.id]?.let { setOf(it.src, it.dst) }.orEmpty()
         else if (key.id in nodes.changed || key.id in nodes.deleted) setOf(key.id) else emptySet()
 
-    // Whether a value this segment writes names one of [nodes]: a property or metadata value, or an edge type, as read
-    // by the codecs of the buffer that wrote it.
-    fun payloadNames(nodes: Set<Int>): Boolean = payloadReferences().any(nodes::contains)
-
     // Whether a write of this segment depends on something [removing] removes: an entity it changes, deletes or
     // attaches an edge to, a node a value it writes names, or a metadata name it writes. [named] holds the nodes the
     // original-write index records for this segment, which the family inspection reuses for required-content selection.

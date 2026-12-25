@@ -59,8 +59,11 @@ internal class RetirementReferences(
         if (values.isEmpty()) own.structural.remove(key) else own.structural[key] = values
     }
 
-    fun hasOutsideReference(id: Int, excluded: Set<Segment>, edge: Boolean = false): Boolean {
-        if (!edge) return (names[id] ?: 0) > excluded.sumOf { segments[it]?.names?.get(id)?.toLong() ?: 0L }
+    fun hasOutsideReference(id: Int, excluded: Collection<Segment>, edge: Boolean = false): Boolean {
+        if (!edge) {
+            val count = names[id] ?: return false
+            return count > excluded.sumOf { segments[it]?.names?.get(id)?.toLong() ?: 0L }
+        }
         val count = edges[id] ?: return false
         return count > excluded.count { id in segments[it]?.edges.orEmpty() }
     }

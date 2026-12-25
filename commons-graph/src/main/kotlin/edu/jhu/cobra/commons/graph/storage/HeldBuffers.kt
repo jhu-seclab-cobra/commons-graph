@@ -134,9 +134,7 @@ internal class HeldBuffers(
     fun discard(buffer: WriteBuffer, isDecoded: Boolean) =
         base.criticalSection {
             val writes = checkNotNull(entries[buffer]) { "Buffer in state ${buffer.state} cannot be discarded now" }
-            val others = entries.values.filter { it !== writes }.flatMap { it.own } + segmentsSinceHold()
-            val (nodes, edges) = writes.addedNodes to writes.addedEdges
-            check(others.none { it.references(nodes, edges) || isDecoded && it.payloadNames(nodes) }) {
+            check(!hasRetainedReference(writes, isDecoded)) {
                 "A retained write refers to an entity the discarded buffer adds"
             }
             val audit = DiscardAudit(view, writes.own)
@@ -144,6 +142,21 @@ internal class HeldBuffers(
             buffer.state = WriteBuffer.State.DISCARDED
             notify.onRevert(audit.notice())
         }
+
+    private fun hasRetainedReference(writes: HeldWrites, isDecoded: Boolean): Boolean {
+        if (isDecoded) {
+            val index = checkNotNull(stack.retirementIndex).references
+            return writes.addedNodes.any { index.hasOutsideReference(it, writes.own) } ||
+                writes.addedEdges.any { index.hasOutsideReference(it, writes.own, edge = true) }
+        }
+        // A failed flush leaves payload membership incomplete. Only structural references can block cleanup.
+        fun references(segment: Segment): Boolean {
+            stack.work.discardSegments++
+            return segment.references(writes.addedNodes, writes.addedEdges)
+        }
+        return entries.values.any { it !== writes && it.own.any(::references) } ||
+            segmentsSinceHold().any(::references)
+    }
 
     /** Removes [buffer] and its projection from the registry. */
     fun drop(buffer: HoldableBuffer) {

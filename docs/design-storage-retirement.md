@@ -50,7 +50,7 @@ Code: `storage/RetirementReferences.kt`, `storage/RetirementRoots.kt`
 
 ### Held registry
 
-Dropping a held buffer requires one owner lookup. Refresh requires one owner lookup per touched segment and rebuilds the selected entries in hold order. These counts exclude ordering, collection movement and pinning of before-images. Internal `StorageCounters.admissionFamilies` counts ordinary replay checks of held families. `admissionSegments` counts the original segments tested by required-content checks. `committedChildVisits` counts child slots examined during compaction.
+Dropping a held buffer requires one owner lookup. Refresh requires one owner lookup per touched segment and rebuilds the selected entries in hold order. These counts exclude ordering, collection movement and pinning of before-images. Internal `StorageCounters.admissionFamilies` counts ordinary replay checks of held families. `admissionSegments` counts the original segments tested by required-content checks. `committedChildVisits` counts child slots examined during compaction. After a successful flush, discard probes global reference counts for its additions and subtracts its own original segments' contributions. For A additions, H with nonzero counts, and T original segments of the discarded buffer, this costs expected O(A + H × T) time and O(1) auxiliary space. Only a failed flush requires a structural scan of outside writes, counted by `discardSegments`.
 
 ## Function Specifications
 
@@ -80,7 +80,6 @@ The same retirement engine accepts an ordinary `Collection<Int>` when a caller s
 - **Hidden references during ordinary commit.** Keep an unrelated empty held buffer. Under an open parent, A adds x and an edge whose ref names x. B clears ref, redirects it to a stored node or overwrites it with equal bytes under a codec that names no node. Retire A without explicit roots. The final edge image can omit x while A's original slot still names it. Ordinary admission checks that slot and can reject the parent commit. The same mismatch can occur with an internally deleted x and a retained node naming it.
 - **Binding after withdrawal.** With an unrelated held buffer, A registers a name. The parent writes a property naming it, commits a separator child, discards A and clears the property. B registers the spelling with a new ID. Retirement can drop B’s ID because the original slot captured A’s ID. Ordinary admission can then fail to resolve the spelling.
 - **Merge inputs after pruning.** Start with stored p = 0. Hold T writing 1. Under open P commit child A writing 2, publish T, write 3 in P, retire A, then hold P. P can publish 3 against 1. Holding P before retiring A instead preserves 0 and conflicts. Retiring a metadata-only writer can likewise remove a conflicting input when two held writers set an absent key to different values. Retirement preserves the surviving writes, without preserving the merge outcome of an omitted retirement.
-- **Held discard:** `HeldBuffers.discard` checks the writes of every other held buffer against the additions it removes, enumerating their payloads. `StorageWork` does not count these visits, so no test measures them against the number of held buffers.
 
 ### Pending references at a forced flush
 
