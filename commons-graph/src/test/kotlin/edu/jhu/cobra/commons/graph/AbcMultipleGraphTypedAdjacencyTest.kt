@@ -10,6 +10,7 @@ import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.InterpretationStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
+import edu.jhu.cobra.commons.graph.storage.NativeConcurStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.graph.storage.StorageAccess
 import edu.jhu.cobra.commons.graph.storage.StorageSchema
@@ -19,6 +20,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 
 /*
  * Black-box tests for typed adjacency: two graphs share one storage and each owns a tag
@@ -87,6 +89,27 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
         assertEquals(listOf("b", "c"), graph.getIncomingEdges("t", "group", limit = 2).map { it.eTag }.toList())
         assertEquals(emptyList(), graph.getIncomingEdges("missing", "group", limit = 1).toList())
         assertFailsWith<IllegalArgumentException> { graph.getIncomingEdges("t", "group", limit = -1) }
+    }
+
+    @Test
+    fun `a rejecting predicate can populate the cache beyond the result limit`() {
+        for (size in listOf(1, 4, 16, 64)) {
+            val graph = GraphFixtures.TestMultipleGraph(NativeConcurStorageImpl())
+            graph.addNode("t")
+            repeat(size) {
+                graph.addNode("s$it")
+                graph.addEdge("s$it", "t", "x")
+            }
+            graph.doRebuild()
+            val inspected = ArrayList<TestEdge>()
+            val result = graph.getIncomingEdges("t", "x", limit = 1) {
+                inspected.add(it)
+                false
+            }
+            assertEquals(emptyList(), result.toList())
+            assertEquals(size, inspected.size)
+            for (edge in inspected) assertSame(edge, graph.getEdge(edge.srcNid, "t", "x"))
+        }
     }
 
     private lateinit var graphA: TaggedGraph
