@@ -21,7 +21,6 @@ import org.jgrapht.nio.gml.GmlExporter
 import org.jgrapht.nio.gml.GmlImporter
 import org.jgrapht.util.SupplierUtil
 import java.nio.BufferUnderflowException
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.fileSize
@@ -41,13 +40,9 @@ public object JgraphtGmlIOImpl : IStorageExporter, IStorageImporter {
     // Serializer frame tags: a value without one is skipped as foreign text; a tagged value that fails to decode is corrupt.
     private val SERIALIZED_TYPE_TAGS = Type.entries.map(Type::str).toSet()
 
-    override fun isValidFile(file: Path): Boolean {
-        if (file.notExists() || !file.isRegularFile()) return false
-        // probeContentType returns null when the platform cannot identify the type
-        // (macOS has no mapping for .gml); only a positively non-text type vetoes.
-        val contentType: String? = Files.probeContentType(file)
-        return file.fileSize() > 0 && (contentType == null || "text" in contentType)
-    }
+    // The content type a platform reports for `.gml` differs between hosts, so it decides nothing here;
+    // `import` rejects a file whose records it cannot read.
+    override fun isValidFile(file: Path): Boolean = file.isRegularFile() && file.fileSize() > 0
 
     @Suppress("LongMethod")
     override fun export(

@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  * - `isValidFile returns false for nonexistent file`
  * - `isValidFile returns false for empty file`
  * - `isValidFile returns false for directory`
- * - `isValidFile returns true for exported gml file` -- unknown content type does not veto
+ * - `isValidFile returns true for exported gml file` -- on every host, whatever content type it reports
  * - `export throws when destination file is non-empty`
  * - `export accepts existing empty file`
  * - `export creates file at destination path`
