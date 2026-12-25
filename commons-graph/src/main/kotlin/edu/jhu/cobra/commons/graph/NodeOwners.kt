@@ -14,21 +14,26 @@ import java.util.Collections
 /** The owner marks of one graph on storage node rows; a row with no mark belongs to no graph. */
 internal class NodeOwners(
     private val storage: IStorage,
-    private val graphId: String,
+    graphId: String,
 ) {
+    private val owner = StrVal(graphId)
+
     /** The owner set of a row only this graph has registered. */
-    fun initial(): SetVal = OwnerCodec.encodeNames(setOf(graphId))
+    fun initial(): SetVal = SetVal(owner)
 
     /** Whether the row [storageId] names this graph in its owner set. */
-    fun holds(storageId: Int): Boolean = ownersOf(storageId).contains(StrVal(graphId))
+    fun holds(storageId: Int): Boolean = owner in ownersOf(storageId)
 
     /** Adds this graph to the owner set of the row [storageId]; writes only when the graph is missing from it. */
     context(scope: GraphWrite<*>)
     fun mark(storageId: Int) {
         scope.checkWrite()
         val existing = ownersOf(storageId)
-        if (existing.contains(StrVal(graphId))) return
-        storage.setNodeProperties(storageId, mapOf(PROP_OWNERS to SetVal(existing.core + StrVal(graphId))))
+        if (owner in existing) return
+        val updated = SetVal(existing.size + 1)
+        updated.addAll(existing)
+        updated.add(owner)
+        storage.setNodeProperties(storageId, mapOf(PROP_OWNERS to updated))
     }
 
     private fun ownersOf(storageId: Int): SetVal = storage.getNodeProperty(storageId, PROP_OWNERS) as? SetVal ?: SetVal()

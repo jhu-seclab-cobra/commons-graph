@@ -128,6 +128,28 @@ internal class AbcMultipleGraphSharedStorageTest {
 
     // region ownership marks
 
+    @Test
+    fun `row sets are independent and reuse one immutable owner name per graph`() {
+        for (size in listOf(1, 4, 16, 64)) {
+            val owner = NodeOwners(storage, "owner")
+            val marks = List(size) { owner.initial() }
+            val names = java.util.IdentityHashMap<StrVal, Unit>()
+            for (mark in marks) names[mark.single() as StrVal] = Unit
+            assertEquals(1, names.size)
+            marks.first().clear()
+            assertEquals(size - 1, marks.count { StrVal("owner") in it })
+        }
+    }
+
+    @Test
+    fun `a claim leaves the stored value previously read from the row unchanged`() {
+        val row = graphA.addNode(NODE_ID_1)
+        val before = storage.getNodeProperty(row.storageId, AbcMultipleGraph.PROP_OWNERS) as SetVal
+        storage.atomic { graphB.claimNode(row) }
+        assertEquals(listOf(StrVal(graphA.graphId)), before.toList())
+        assertEquals(listOf(graphA.graphId, graphB.graphId), ownersOf(row.storageId).toList())
+    }
+
     private fun ownersOf(storageId: Int): Set<String> =
         (storage.getNodeProperty(storageId, AbcMultipleGraph.PROP_OWNERS) as SetVal)
             .core

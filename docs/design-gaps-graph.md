@@ -2,12 +2,10 @@
 
 # Open Gaps
 
-- **Owner marks hold one set per node row.** `NodeOwners` stores each node row's
-  owners as one `SetVal` holding one `StrVal` per graph; no row shares it with
-  another, `NodeOwners.mark` copies the set to add a graph, and
-  `NodeOwners.holds` allocates a `StrVal` per check. Edge rows carry no owner
-  set. Open question: whether storages that many graphs share need a compact
-  owner representation.
+- **Owner set size.** Each node row keeps a separate mutable `SetVal`.
+  Adding a graph to G existing owners still copies G members once so earlier
+  reads keep their values. Whether rows shared by many graphs need a more
+  compact representation remains open.
 - **Canonical identity in the standalone build.** The [Node identity rule](model.md#node)
   uses the [canonical Node ID](design-graph.md#design-overview). The
   [`Label` identity rule](design-label.md#label) uses the same text conversion.

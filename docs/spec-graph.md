@@ -142,5 +142,5 @@ Mark takes a constant number of storage calls. Rebuild iterates once over nodes 
 
 ### Complexity
 
-- Add writes one extra owner property in the row-creation call. Claim reads one owner property and writes it at most once, with O(G) owner-set copying for G existing owners plus the selected backend’s property-access cost.
+- Add writes one extra owner property in the row-creation call. Claim reads one owner property and writes it at most once. An absent owner requires a single ordered copy of G existing members into the new row value, costing O(G + 1) time and space plus backend property access. Testing membership reuses the graph’s immutable name.
 - Rebuild clears C allocated slots in the registries and wrapper cache, examines S Storage Nodes and registers R owned Nodes. Let T include ID enumeration, property reads, owner tests and text processing, and B their peak temporary space. Expected time is O(1 + C + S + R + T) with amortized hash insertion. Auxiliary space is O(1 + B) excluding the rebuilt registry, which uses O(R) entries and can retain O(C + R) slots.
