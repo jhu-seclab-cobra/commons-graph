@@ -10,6 +10,7 @@ import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeConcurStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
+import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.SetVal
 import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
@@ -127,6 +128,40 @@ internal class AbcMultipleGraphSharedStorageTest {
     // endregion
 
     // region ownership marks
+
+    @Test
+    fun `mark copies each existing member once for a new owner and none for a repeat`() {
+        val owner = NodeOwners(storage, "new")
+        for (size in listOf(1, 4, 16, 64)) {
+            // Each insertion into an ordered set hashes the member. Wrap text in a countable value
+            // so rehashing into an intermediate set is observable without instrumenting production code.
+            val members = List(size) { CountedName("owner$it") }
+            val names = SetVal(members.map { SetVal(it) })
+            val row = storage.addNode(mapOf(AbcMultipleGraph.PROP_OWNERS to names))
+            val before = members.sumOf { it.hashes }
+            storage.atomic { owner.mark(row) }
+            val after = members.sumOf { it.hashes }
+            storage.atomic { owner.mark(row) }
+            assertEquals(size, after - before)
+            assertEquals(0, members.sumOf { it.hashes } - after)
+        }
+    }
+
+    private class CountedName(name: String) : LinkedHashSet<IValue>() {
+        var hashes = 0
+            private set
+
+        init {
+            add(StrVal(name))
+        }
+
+        override fun equals(other: Any?): Boolean = super.equals(other)
+
+        override fun hashCode(): Int {
+            hashes++
+            return super.hashCode()
+        }
+    }
 
     @Test
     fun `row sets are independent and reuse one immutable owner name per graph`() {
