@@ -462,7 +462,7 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     internal fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
-        read {
+        criticalSection {
             if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
             val frozen = layers.frozen
             val complete = frozen?.visitGroup(id, group, direction) { it in active.deletedEdgeIds || visit(it) }

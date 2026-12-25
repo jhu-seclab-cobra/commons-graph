@@ -237,7 +237,7 @@ public class NativeConcurStorageImpl(
         }
 
     internal fun visitGroup(id: Int, group: String, direction: EdgeDirection, visit: (Int) -> Boolean): Boolean =
-        lock.readLock().withLock {
+        criticalSection {
             if (!containsNode(id)) throw EntityNotExistException(id.toString())
             tagAdjacency.visitGroup(id, group, direction, visit)
         }
