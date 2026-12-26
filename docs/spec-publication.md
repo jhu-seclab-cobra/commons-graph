@@ -44,7 +44,8 @@ R9.  fail when a segment outside s changes or deletes a dropped allocation, ends
      or writes a property, edge type or metadata value that its enumeration says names a dropped node
 R10. capture the touched entities before pruning with DiscardAudit
 R11. in s keep only additions of marked nodes and kept edges and the writes to them in original order.
-     Remove all entity deletions and all changes to entities allocated outside s, including parent and stored entities.
+     Remove all entity deletions and all changes to entities allocated outside s, including parent and stored entities,
+     except the owner set writes on a node that a kept edge has as an endpoint.
 R12. for each submitted buffer whose subtree keeps a node or edge, retain metadata in every segment of that
      subtree except writes naming a dropped node. Drop all other metadata in s.
      Refresh original-write memberships for the surviving writes.
