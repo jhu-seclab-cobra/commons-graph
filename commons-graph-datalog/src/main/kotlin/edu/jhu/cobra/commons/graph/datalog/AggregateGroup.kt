@@ -4,14 +4,21 @@ package edu.jhu.cobra.commons.graph.datalog
 internal data class GroupKey(val name: String, val terms: List<Term>) {
     companion object {
         fun from(atom: Atom, bound: Set<Term>): GroupKey {
-            val local = atom.terms.filterIsInstance<Variable>().filterNot { it in bound }.groupingBy { it }.eachCount()
-            return GroupKey(atom.name, atom.terms.map { term ->
-                when (local[term]) {
-                    null -> term
-                    1 -> Wildcard
-                    else -> Variable("#${atom.terms.indexOf(term)}")
+            val first = HashMap<Variable, Int>()
+            val terms = atom.terms.toMutableList()
+            for ((i, term) in atom.terms.withIndex()) {
+                if (term !is Variable || term in bound) continue
+                val previous = first.putIfAbsent(term, i)
+                if (previous == null) {
+                    terms[i] = Wildcard
+                } else {
+                    // These names cannot occur in program text. Each local slot has a single column type.
+                    val local = Variable("#${atom.name}_$previous")
+                    terms[previous] = local
+                    terms[i] = local
                 }
-            })
+            }
+            return GroupKey(atom.name, terms)
         }
     }
 }
@@ -25,7 +32,6 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
 
     fun add(item: Aggregate, binding: Binding, bound: MutableSet<Term>, line: Int): Step {
         val column = item.atom.terms.indexOf(item.operand)
-        if (column < 0 && item.operand is Variable) throw DatalogProgramException("Unbound aggregate operand", line)
         val reduction = Reduction(item, table.tuples.fields.getOrNull(column), counts.size, line)
         val first = reductions.isEmpty()
         reductions.add(reduction)

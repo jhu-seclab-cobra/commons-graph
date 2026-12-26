@@ -22,3 +22,25 @@ internal class TestComparison(comparison: Comparison, binding: Binding, bound: S
         }
     }
 }
+
+internal fun comparisonStep(item: Comparison, binding: Binding, bound: MutableSet<Term>): Step {
+    val target = item.assignment(bound) ?: return TestComparison(item, binding, bound)
+    val operand = if (target == item.left) item.right else item.left
+    val source = binding.requireSlot(operand, bound)
+    val slot = binding.slot(target)
+    bound.add(target)
+    return object : Step {
+        override fun first(values: Values): Boolean {
+            values.numbers[slot] = values.numbers[source]
+            values.texts[slot] = values.texts[source]
+            return true
+        }
+    }
+}
+
+internal fun Comparison.assignment(bound: Set<Term>): Variable? = when {
+    operator != "=" -> null
+    left is Variable && left !in bound -> left
+    right is Variable && right !in bound -> right
+    else -> null
+}

@@ -9,6 +9,8 @@ internal class Values(size: Int) {
         if (value is Long) numbers[slot] = value else texts[slot] = value as String
     }
 
+    fun getText(slot: Int): String = checkNotNull(texts[slot])
+
     fun compare(left: Int, right: Int): Int {
         val text = texts[left] ?: return numbers[left].compareTo(numbers[right])
         return text.compareTo(checkNotNull(texts[right]))

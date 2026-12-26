@@ -39,4 +39,17 @@ internal class StratumTest : DatalogTest() {
     fun `a rejected group does not report overflow of a later sum`() {
         assertEquals(emptyList(), rows(program("strata/filtered")))
     }
+
+    @Test
+    fun `a local text variable does not affect a subsequent numeric binding`() {
+        assertEquals(listOf(listOf(2L)), rows(program("strata/local")))
+    }
+
+    @Test
+    fun `a dense group outside the index range has empty count and sum`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        val data = Relation("data", columns, listOf(listOf(1L, 10L), listOf(1L, -3L)))
+        val actual = rows(program("strata/emptyGroups"), RelationSource.of(listOf(data)))
+        assertEquals(listOf(listOf(0L, 0L, 0L), listOf(1L, 2L, 7L), listOf(3L, 0L, 0L)), actual)
+    }
 }

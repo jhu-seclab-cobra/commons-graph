@@ -44,10 +44,12 @@ public class Relation internal constructor(
     public constructor(name: String, columns: List<Column>, rows: List<List<Any>>) :
         this(name, snapshot(name, columns, rows))
 
+    /** Compares the name, ordered schema and unordered row set by value. */
     override fun equals(other: Any?): Boolean =
         other is Relation && name == other.name && columns == other.columns &&
             rows.size == other.rows.size && (rows == other.rows || rows.toHashSet().containsAll(other.rows))
 
+    /** Combines schema and name with an order-independent sum of row hashes. */
     override fun hashCode(): Int = 31 * (31 * name.hashCode() + columns.hashCode()) + rows.sumOf { it.hashCode() }
 }
 

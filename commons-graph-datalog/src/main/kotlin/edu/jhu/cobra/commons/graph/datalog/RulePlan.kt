@@ -1,7 +1,7 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-// A recursive variant starts with its delta. Other atoms before that occurrence read only the previous
-// round, so a match with several new rows belongs to the variant at its first new occurrence.
+// Earlier recursive atoms read the previous round so a match belongs to its first new occurrence.
+// Moving a delta ahead of a non-atom could change the bindings visible to a filter or aggregate.
 internal class RulePlan(
     rule: Rule,
     tables: Map<String, Table>,
@@ -16,8 +16,8 @@ internal class RulePlan(
     init {
         val binding = Binding(rule.head.line)
         val bound = HashSet<Term>()
-        val plan = ArrayList<Step>()
-        val order = rule.body.indices.sortedBy { if (it == delta) -1 else it }
+        val first = delta?.takeIf { rule.body.all { it is Atom } }
+        val order = rule.body.indices.sortedBy { if (it == first) -1 else it }
         for (i in order) {
             val item = rule.body[i]
             val range = when {
@@ -26,10 +26,11 @@ internal class RulePlan(
                 i < delta -> Range.PREVIOUS
                 else -> Range.VISIBLE
             }
-            plan.add(compile(item, tables, binding, bound, range, rule.head.line))
+            val step = compile(item, tables, binding, bound, range, rule.head.line)
+            binding.steps.add(step)
         }
-        steps = plan.toTypedArray()
         head = IntArray(rule.head.terms.size) { binding.requireSlot(rule.head.terms[it], bound) }
+        steps = binding.steps.toTypedArray()
         values = binding.initialValues()
     }
 
@@ -45,11 +46,11 @@ internal class RulePlan(
         is Negation -> Absence(
             Scan(tables.getValue(item.atom.name), item.atom, binding, bound.toMutableSet(), Range.VISIBLE),
         )
-        is Comparison -> TestComparison(item, binding, bound)
+        is Comparison -> comparisonStep(item, binding, bound)
         is Aggregate -> {
             val key = GroupKey.from(item.atom, bound)
             val group = groups.getOrPut(key) {
-                AggregateGroup(item.atom, tables.getValue(item.atom.name), binding, bound)
+                AggregateGroup(item.atom.copy(terms = key.terms), tables.getValue(item.atom.name), binding, bound)
             }
             group.add(item, binding, bound, line)
         }

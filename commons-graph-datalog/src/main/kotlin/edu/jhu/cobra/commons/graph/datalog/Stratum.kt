@@ -15,7 +15,7 @@ internal class Stratum(
     init {
         for ((name, output) in derived) {
             for (rule in rules[name].orEmpty()) {
-                val variants = rule.body.indices.filter { isRecursive(rule, it) }
+                val variants = rule.body.indices.filter { (rule.body[it] as? Atom)?.name in derived }
                 if (variants.isEmpty()) {
                     if (rules.getValue(name).size == 1) output.planProjection(rule)
                     seeds.add(RulePlan(rule, tables, output, delta = null))
@@ -26,20 +26,6 @@ internal class Stratum(
                 }
             }
         }
-    }
-
-    private fun isRecursive(rule: Rule, index: Int): Boolean {
-        val literal = rule.body[index]
-        val strictDependency = when (literal) {
-            is Atom -> return literal.name in derived
-            is Negation -> literal.atom.name
-            is Aggregate -> literal.atom.name
-            is Comparison -> return false
-        }
-        if (strictDependency in derived) {
-            throw DatalogProgramException("Recursion through negation or aggregation", rule.head.line)
-        }
-        return false
     }
 
     fun evaluate() {
@@ -68,7 +54,20 @@ internal fun Program.getStrata(tables: Map<String, Table>, outputs: List<String>
         if (needed.add(name)) pending.addAll(dependencies[name].orEmpty())
     }
     return tarjanScc(dependencies).mapNotNull { members ->
-        val stratum = Stratum(members, byHead, tables)
-        stratum.takeIf { members.first() in needed }
+        for (name in members) {
+            for (rule in byHead[name].orEmpty()) rule.checkStratification(members)
+        }
+        if (members.first() in needed) Stratum(members, byHead, tables) else null
+    }
+}
+
+private fun Rule.checkStratification(members: Set<String>) {
+    for (literal in body) {
+        val input = when (literal) {
+            is Negation -> literal.atom
+            is Aggregate -> literal.atom
+            else -> continue
+        }
+        if (input.name in members) throw DatalogProgramException("Recursion through negation or aggregation", head.line)
     }
 }

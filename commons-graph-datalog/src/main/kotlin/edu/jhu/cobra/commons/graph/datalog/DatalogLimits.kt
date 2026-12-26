@@ -39,10 +39,11 @@ public class DatalogLimitExceededException(
 // The cooperative check must run at least once per 1,024 join or index steps.
 private const val CHECK_INTERVAL = 1_024
 
-internal class Budget(private val limits: DatalogLimits) {
-    private val start = System.nanoTime()
+internal class Budget(private val limits: DatalogLimits, private val clock: () -> Long = System::nanoTime) {
+    private val start = clock()
     private var remaining = CHECK_INTERVAL
-    private var derived = 0L
+    var derived = 0L
+        private set
 
     fun step() {
         if (--remaining == 0) {
@@ -63,5 +64,5 @@ internal class Budget(private val limits: DatalogLimits) {
 
     private fun fail(limit: String): Nothing = throw DatalogLimitExceededException(limit, derived, elapsedSeconds())
 
-    private fun elapsedSeconds(): Long = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start)
+    private fun elapsedSeconds(): Long = TimeUnit.NANOSECONDS.toSeconds(clock() - start)
 }

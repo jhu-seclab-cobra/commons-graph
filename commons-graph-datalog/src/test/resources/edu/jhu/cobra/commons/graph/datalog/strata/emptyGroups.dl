@@ -1,0 +1,5 @@
+.decl result(k: number, n: number, s: number)
+.decl keys(k: number)
+keys(0). keys(1). keys(3).
+result(K, N, S) :- keys(K), N = count : { data(K, _) }, S = sum X : { data(K, X) }.
+// Only key 1 has values. Keys 0 and 3 have zero count and sum.

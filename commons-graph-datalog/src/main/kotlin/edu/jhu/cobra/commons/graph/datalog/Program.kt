@@ -1,6 +1,8 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-internal sealed interface Term
+internal sealed interface Instruction
+internal sealed interface Term : Instruction
+internal class Expression(val code: List<Instruction>) : Term
 internal data class Variable(val name: String) : Term
 internal data class Constant(val value: Any) : Term
 internal data object Wildcard : Term

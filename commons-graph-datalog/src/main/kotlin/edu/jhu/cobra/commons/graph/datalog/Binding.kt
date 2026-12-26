@@ -4,15 +4,36 @@ package edu.jhu.cobra.commons.graph.datalog
 internal class Binding(private val line: Int) {
     private val slots = linkedMapOf<Term, Int>()
 
-    fun slot(term: Term): Int = slots.getOrPut(term) { slots.size }
+    private var size = 0
+    val steps = ArrayList<Step>()
+
+    fun slot(term: Term): Int = slots.getOrPut(term) { size++ }
 
     fun requireSlot(term: Term, bound: Set<Term>): Int {
+        if (term is Expression) return compile(term, bound)
         if (term !is Constant && term !in bound) throw DatalogProgramException("Unbound term $term", line)
         return slot(term)
     }
 
+    private fun compile(expression: Expression, bound: Set<Term>): Int {
+        val stack = ArrayDeque<Int>()
+        for (item in expression.code) {
+            when (item) {
+                is Term -> stack.addLast(requireSlot(item, bound))
+                is Operator -> {
+                    val inputs = IntArray(item.inputs.size)
+                    for (i in inputs.indices.reversed()) inputs[i] = stack.removeLast()
+                    val target = size++
+                    steps.add(Calculation(item, inputs, target, line))
+                    stack.addLast(target)
+                }
+            }
+        }
+        return stack.single()
+    }
+
     fun initialValues(): Values {
-        val values = Values(slots.size)
+        val values = Values(size)
         for ((term, slot) in slots) if (term is Constant) values.set(slot, term.value)
         return values
     }
@@ -44,9 +65,6 @@ internal class Scan(
     private var end = 0
 
     init {
-        if (atom.terms.size != table.columns.size) {
-            throw DatalogProgramException("Wrong arity for ${atom.name}", atom.line)
-        }
         val known = atom.terms.indices.filter { atom.terms[it] is Constant || atom.terms[it] in bound }
         index = if (known.isEmpty() || range == Range.DELTA) null else table.getIndex(known, atom)
         keys = IntArray(known.size) { binding.slot(atom.terms[known[it]]) }

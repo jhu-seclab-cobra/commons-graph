@@ -1,11 +1,11 @@
 package edu.jhu.cobra.commons.graph.datalog
 
 /**
- * Returns undeclared input names in order of first use, followed by unused input outputs in request order.
- * Reads no input data.
+ * Parses a Datalog program without consulting a source.
  *
  * @param program Datalog text.
  * @param outputRelations Nonempty list of distinct requested names.
+ * @return Undeclared names in first-use order, then output-only inputs in request order, each once.
  * @throws DatalogProgramException for malformed text.
  * @throws IllegalArgumentException for an empty or repeated request.
  */
@@ -17,7 +17,7 @@ public fun getInputRelationNames(program: String, outputRelations: List<String>)
  *
  * @param program Datalog text with declarations for derived Relations.
  * @param outputRelations Nonempty list of distinct names in result order.
- * @param inputRelations Source queried once for each input name.
+ * @param inputRelations Source queried once per name in [getInputRelationNames] order. Its exceptions propagate.
  * @param limits Bounds on derived rows and elapsed time.
  * @return One Relation per requested name.
  * @throws IllegalArgumentException for an empty or repeated request.
@@ -33,10 +33,12 @@ public fun evaluateDatalog(
     limits: DatalogLimits = DatalogLimits(),
 ): List<Relation> {
     val budget = Budget(limits)
-    return parse(program, outputRelations).plan(outputRelations, inputRelations, budget).evaluate()
+    val parsed = parse(program, outputRelations)
+    val tables = parsed.check(outputRelations, inputRelations, budget)
+    return parsed.plan(outputRelations, tables, budget).evaluate()
 }
 
-internal fun Program.plan(outputs: List<String>, source: RelationSource, budget: Budget): Evaluation {
+internal fun Program.check(outputs: List<String>, source: RelationSource, budget: Budget): Map<String, Table> {
     val tables = HashMap<String, Table>()
     for ((name, line) in getInputs(outputs)) {
         val relation = source.lookupRelation(name)
@@ -45,8 +47,12 @@ internal fun Program.plan(outputs: List<String>, source: RelationSource, budget:
         tables[name] = Table(relation.columns, relation.tuples, budget)
     }
     for ((name, columns) in declarations) tables[name] = DerivedTable(columns, budget)
-    return Evaluation(getStrata(tables, outputs), outputs.map { it to tables.getValue(it) }, budget)
+    for (rule in rules) RuleCheck(tables, rule.head.line).check(rule)
+    return tables
 }
+
+internal fun Program.plan(outputs: List<String>, tables: Map<String, Table>, budget: Budget): Evaluation =
+    Evaluation(getStrata(tables, outputs), outputs.map { it to tables.getValue(it) }, budget)
 
 internal class Evaluation(
     private val strata: List<Stratum>,

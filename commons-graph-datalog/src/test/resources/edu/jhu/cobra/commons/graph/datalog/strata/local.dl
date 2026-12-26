@@ -1,0 +1,6 @@
+.decl result(v: number)
+.decl words(w: symbol)
+.decl numbers(n: number)
+words("one"). numbers(2).
+result(X) :- N = count : { words(X) }, numbers(X), X > N.
+// The local text variable does not affect the outer numeric X. result(2).
