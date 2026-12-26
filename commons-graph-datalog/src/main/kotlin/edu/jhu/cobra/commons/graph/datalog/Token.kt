@@ -42,9 +42,9 @@ internal class Tokenizer(private val text: String) {
         while (offset < text.length) {
             when {
                 text.startsWith("//", offset) -> {
-                    while (offset < text.length && text[offset] != '\n') offset++
+                    while (offset < text.length && text[offset] != '\n' && text[offset] != '\r') offset++
                 }
-                text[offset].isWhitespace() -> if (text[offset++] == '\n') line++
+                text[offset].isWhitespace() -> readCharacter()
                 else -> return
             }
         }
@@ -54,12 +54,17 @@ internal class Tokenizer(private val text: String) {
         val opening = line
         val result = StringBuilder()
         while (offset < text.length) {
-            val char = text[offset++]
+            val char = readCharacter()
             if (char == '"') return Token(TokenKind.TEXT, result.toString(), opening)
-            if (char == '\n') line++
             result.append(if (char == '\\') readEscape() else char)
         }
         throw DatalogProgramException("Unclosed string", opening)
+    }
+
+    private fun readCharacter(): Char {
+        val char = text[offset++]
+        if (char == '\r' || char == '\n' && text.getOrNull(offset - 2) != '\r') line++
+        return char
     }
 
     private fun readEscape(): Char = when (val char = text.getOrNull(offset++)) {

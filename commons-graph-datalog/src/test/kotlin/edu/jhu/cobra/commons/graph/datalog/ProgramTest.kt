@@ -102,4 +102,18 @@ internal class ProgramTest : DatalogTest() {
             assertEquals(2, error.line)
         }
     }
+
+    @Test
+    fun `lineEndings`() {
+        for (end in listOf("\r", "\n", "\r\n")) {
+            val text = ".decl result() //c${end}result()."
+            assertEquals(listOf(emptyList()), rows(text))
+            val error = assertFailsWith<DatalogProgramException> { rows("$text${end}:- result().") }
+            assertEquals(3, error.line)
+            val value = "//${end}one${end}two"
+            val literal = ".decl result(s:symbol) result(\"$value\\n\\r\")."
+            assertEquals(listOf(listOf("$value\n\r")), rows(literal))
+            assertEquals(4, assertFailsWith<DatalogProgramException> { rows("$literal${end}?") }.line)
+        }
+    }
 }
