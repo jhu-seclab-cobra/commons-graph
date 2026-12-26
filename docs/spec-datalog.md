@@ -80,12 +80,13 @@ Find the rows satisfying a binding and compute all aggregates sharing the same a
 
 1. Share an index by table and bound column positions. Reject any numeric key outside its column range before
    building the index. For a fixed numeric rectangle no larger than the row count, use mixed-radix addressing.
-   Otherwise hash the bound columns and check full key equality. Link candidates in row order within each bucket
-   so that index selection cannot change which failing row is visited first. A dense bucket stores its first
-   two row numbers together. For longer groups continue along the chain from the second row. Extend the index
-   as rows become visible, rebuilding on geometric growth. Omit only rows excluded by every registered lookup.
-2. For aggregates, use the dense address or resolve the complete key to a matching row or a miss. Remember hash
-   lookups on the completed table. With no bound columns use one group for the entire input.
+   A dense address stores the first two row numbers together. Otherwise use a trie over the 32-bit hash of
+   the bound columns. Store the full key once per distinct key present and compare keys on hash collisions.
+   Append newly visible rows to their key's chain in row order so index selection preserves error order.
+   Allocate successor links in fixed-size pages for growing tables. Omit only rows excluded by every registered lookup.
+2. Look up the complete key. An absent key returns immediately without visiting a row or inserting an entry.
+   For aggregates on completed inputs use the dense address or the first matching row as the group number.
+   With no bound columns use one group for the entire input.
 3. On first use of a group, allocate its page in a sparse directory. Scan the candidates once, applying local
    equalities before updating the count and all reductions. Save zero for a group with no accepted rows.
 4. At each aggregate literal, read its result and bind or compare its target. Empty count and sum are zero.
@@ -107,9 +108,10 @@ Each index extension consumes a finite prefix. Each chain ends after at most the
 
 ### Complexity
 
-For fixed arity, indexing n rows takes O(n) time and space per column set, including geometric rebuilds. A range
-miss takes O(1). A probe costs O(1 + c) for c candidates. Under collisions c can reach n. For k shared aggregates
-the first scan costs O(1 + c k). Completed hash inputs retain O(h) key entries for h distinct requested keys,
-including misses. Repeated requests need no further row scan. A directory of p requested pages uses O(p) entries
+For fixed arity, each index over n rows uses O(n) space regardless of the number of lookups. Extending it
+by d rows reads only those rows and takes expected O(d) time. Each trie path has at most eight four-bit steps.
+A range miss takes O(1). Charge each insertion or lookup O(1 + h) for h other keys with the same hash,
+at most n. A probe then visits only the c matching candidates. For k shared aggregates the first scan costs
+O(1 + c k). Repeated requests need no further row scan. A directory of p requested pages uses O(p) entries
 and O(256 p (k + 1)) result cells. Map lookup takes expected O(1) time and at most linear time in the number of
 entries on collision. A cached reduction takes O(1) time after lookup. All indexes and pages belong to one call.

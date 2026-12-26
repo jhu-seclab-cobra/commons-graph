@@ -88,7 +88,7 @@ internal class Scan(
         }
         checkColumns = Array(checks.size) { table.tuples.fields[checks[it]] }
         checkSlots = IntArray(checks.size) { binding.slot(atom.terms[checks[it]]) }
-        isExact = index?.isExact == true && checks.size == known.size
+        isExact = index?.isDense == true && checks.size == known.size
         writeColumns = Array(writes.size) { table.tuples.fields[writes[it]] }
         writeSlots = IntArray(writes.size) { binding.slot(atom.terms[writes[it]]) }
     }
@@ -155,7 +155,7 @@ internal class Scan(
         return false
     }
 
-    // The index fixes the bound columns exactly only for a dense key. Repeated variables still need checking.
+    // Only dense groups support the two-row shortcut. Repeated variables still need checking.
     private fun match(row: Int, values: Values): Boolean {
         for (i in writeColumns.indices) {
             val slot = writeSlots[i]

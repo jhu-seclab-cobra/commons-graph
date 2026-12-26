@@ -111,7 +111,7 @@ internal class StratumTest : DatalogTest() {
     }
 
     @Test
-    fun `missingCollisionIsCached`() {
+    fun `missingCollisionReadsNoRows`() {
         val columns = listOf(Column("k", ColumnType.SYMBOL), Column("v", ColumnType.NUMBER))
         val data = Relation("data", columns, List(4_096) { listOf("BB", it.toLong()) })
         fun requests(size: Int): Relation = Relation("requests", columns, List(size) { listOf("Aa", it.toLong()) })
@@ -216,6 +216,7 @@ internal class StratumTest : DatalogTest() {
     @Test
     fun `recursiveIndexGrows`() {
         assertEquals((0L..32L).map { listOf(it) }, rows(program("strata/growing")))
+        assertEquals(listOf(0L, 1L, 16L, 32L).map { listOf(it) }, rows(program("strata/nextRound")))
     }
 
     @Test

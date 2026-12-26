@@ -1,17 +1,18 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-// Row numbers are one-based so the zeroes of a new array mark the ends of chains.
+// Row numbers are one-based in link arrays so zero marks the end of a chain.
 internal class RowIndex(private val table: Table, private val columns: IntArray) {
     private val fields = Array(columns.size) { table.tuples.fields[columns[it]] }
     private val dense = if (table is DerivedTable) null else DenseKey.from(fields, table.visible)
+    private val chains = if (dense == null) HashChains(fields, table.budget) else null
     private var constants: List<Constant?>? = null
     private var heads = IntArray(0)
-    private var tails: IntArray? = null
     private var links = IntArray(0)
-    private var indexed = 0
-    private val matches = HashMap<List<Any>, Int>()
+    var rowVisits = 0
+        private set
 
-    val isExact: Boolean get() = dense != null
+    val keyCount: Int get() = chains?.keyCount ?: 0
+    val isDense: Boolean get() = dense != null
     val groupCapacity: Int get() = dense?.size ?: table.visible
 
     // Plans register before evaluation. A shared index may omit only rows excluded by every probe.
@@ -23,105 +24,57 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         }
     }
 
-    private fun address(values: Values, slots: IntArray): Int {
-        if (dense == null && fields.indices.any { !fields[it].covers(values.numbers[slots[it]]) }) return -1
-        val exact = dense?.lookup(values, slots) ?: 0
-        if (exact < 0) return -1
-        if (indexed < table.visible) extend()
-        return if (dense == null) bucket(values, slots) else exact
-    }
-
     fun first(values: Values, slots: IntArray): Int {
-        val address = address(values, slots)
-        if (address < 0) return -1
-        if (dense != null) return firstInGroup(address)
-        val first = heads[address] - 1
-        if (first < 0) return first
-        val key = List(slots.size) { values.texts[slots[it]] ?: values.numbers[slots[it]] }
-        return matches.getOrPut(key) { findMatch(first, values, slots) }
+        val group = findGroup(values, slots)
+        return if (group < 0) -1 else firstInGroup(group)
     }
 
-    // A completed table has a stable first row per key. A hash bucket alone can name several keys.
-    fun findGroup(values: Values, slots: IntArray): Int =
-        if (dense != null) address(values, slots) else first(values, slots)
-
-    private fun findMatch(first: Int, values: Values, slots: IntArray): Int {
-        var row = first
-        while (row >= 0) {
-            table.budget.step()
-            if (fields.indices.all { fields[it].matches(row, values, slots[it]) }) return row
-            row = next(row)
+    // Completed tables have stable group numbers. Range misses need no index construction.
+    fun findGroup(values: Values, slots: IntArray): Int {
+        if (dense != null) {
+            val group = dense.lookup(values, slots)
+            if (group >= 0 && heads.isEmpty()) buildDense(dense)
+            return group
         }
-        return -1
+        if (fields.indices.any { !fields[it].covers(values.numbers[slots[it]]) }) return -1
+        val index = checkNotNull(chains)
+        if (rowVisits < table.visible) extend(index)
+        return index.first(values, slots)
     }
 
-    // A dense bucket stores its first two rows together to avoid a dependent read for short groups.
+    // Store the first two dense rows together to avoid a dependent read for short groups.
     fun firstInGroup(group: Int): Int = if (dense == null) group else heads[group * 2] - 1
 
     fun secondInGroup(group: Int): Int = heads[group * 2 + 1] - 1
 
-    fun next(row: Int): Int = links[row] - 1
+    fun next(row: Int): Int = chains?.next(row) ?: (links[row] - 1)
 
-    private fun bucket(values: Values, slots: IntArray): Int {
-        var hash = 0
-        for (slot in slots) {
-            val part = values.texts[slot]?.hashCode() ?: values.numbers[slot].hashCode()
-            hash = 31 * hash + part
-        }
-        return (hash xor (hash ushr 16)) and heads.lastIndex
-    }
-
-    private fun bucket(row: Int): Int {
-        var hash = 0
-        for (field in fields) hash = 31 * hash + field.hashAt(row)
-        return (hash xor (hash ushr 16)) and heads.lastIndex
-    }
-
-    // Each input key is indexed once. Geometric expansion bounds reindexing for a growing table.
-    private fun extend() {
-        // A new row can turn a cached miss into a hit.
-        matches.clear()
-        if (table.visible > links.size) {
-            val capacity = maxOf(table.visible, minOf(links.size * 2, MAX_DERIVED_TUPLES.toInt()), 16)
-            heads = IntArray((dense?.size ?: Integer.highestOneBit(capacity - 1)) * 2)
-            if (table is DerivedTable) tails = IntArray(heads.size)
-            links = IntArray(capacity)
-            indexed = 0
-        }
-        val filter = checkNotNull(constants).indexOfFirst { it?.value is Long }
-        val required = if (filter < 0) null else constants?.get(filter)?.value as Long
-        val last = tails
-        if (last == null) {
-            buildInput(filter, required)
-            indexed = table.visible
-            return
-        }
-        while (indexed < table.visible) {
+    private fun extend(index: HashChains) {
+        while (rowVisits < table.visible) {
             table.budget.step()
-            val row = indexed++
-            if (required != null && fields[filter].getNumber(row) != required) continue
-            val address = bucket(row)
-            val tail = last[address]
-            if (tail == 0) heads[address] = row + 1 else links[tail - 1] = row + 1
-            last[address] = row + 1
+            index.append(rowVisits++)
         }
     }
 
-    // Only a fixed input can prepend in reverse. Growing tables append across rounds.
-    private fun buildInput(filter: Int, required: Long?) {
+    // A fixed input can prepend in reverse and skip rows excluded by a shared numeric constant.
+    private fun buildDense(key: DenseKey) {
+        val filter = checkNotNull(constants).indexOfFirst { it?.value is Long }
         val field = if (filter < 0) null else fields[filter]
-        val expected = required ?: 0L
+        val expected = if (filter < 0) 0L else checkNotNull(constants?.get(filter)).value as Long
         val budget = table.budget
-        val heads = this.heads
-        val links = this.links
+        val heads = IntArray(key.size * 2)
+        val links = IntArray(table.visible)
         for (row in table.visible - 1 downTo 0) {
             budget.step()
             if (field != null && field.getNumber(row) != expected) continue
-            val address = if (dense == null) bucket(row) else dense.address(row) * 2
-            if (dense != null) heads[address + 1] = heads[address]
+            val address = key.address(row) * 2
+            heads[address + 1] = heads[address]
             links[row] = heads[address]
             heads[address] = row + 1
         }
+        this.heads = heads
+        this.links = links
+        rowVisits = table.visible
     }
 }
 
