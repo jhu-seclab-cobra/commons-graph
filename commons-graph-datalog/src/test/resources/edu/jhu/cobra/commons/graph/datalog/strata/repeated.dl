@@ -1,0 +1,5 @@
+.decl data(k: number, v: number)
+.decl result(n: number, m: number, s: number)
+data(3, 3). data(3, 2).
+result(N, M, S) :- N = count : { data(_, _) }, M = count : { data(X, X) }, S = sum Y : { data(Y, Y) }.
+// result(2, 1, 3).

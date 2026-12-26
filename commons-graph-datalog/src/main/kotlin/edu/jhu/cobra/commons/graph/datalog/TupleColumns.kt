@@ -61,6 +61,13 @@ internal class Vector(type: ColumnType, capacity: Int) {
         else checkNotNull(texts)[row] == values.texts[slot]
     }
 
+    fun compare(first: Int, second: Int): Int {
+        val data = numbers
+        if (data != null) return data[first].compareTo(data[second])
+        val strings = checkNotNull(texts)
+        return checkNotNull(strings[first]).compareTo(checkNotNull(strings[second]))
+    }
+
     fun matches(first: Int, second: Int): Boolean {
         val data = numbers
         if (data != null) return data[first] == data[second]

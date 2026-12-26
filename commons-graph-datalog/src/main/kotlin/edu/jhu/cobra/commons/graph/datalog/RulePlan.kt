@@ -8,6 +8,7 @@ internal class RulePlan(
     private val output: DerivedTable,
     delta: Int?,
 ) {
+    private val groups = HashMap<GroupKey, AggregateGroup>()
     private val steps: Array<Step>
     private val values: Values
     private val head: IntArray
@@ -45,7 +46,13 @@ internal class RulePlan(
             Scan(tables.getValue(item.atom.name), item.atom, binding, bound.toMutableSet(), Range.VISIBLE),
         )
         is Comparison -> TestComparison(item, binding, bound)
-        is Aggregate -> Reduction(item, tables.getValue(item.atom.name), binding, bound, line)
+        is Aggregate -> {
+            val key = GroupKey.from(item.atom, bound)
+            val group = groups.getOrPut(key) {
+                AggregateGroup(item.atom, tables.getValue(item.atom.name), binding, bound)
+            }
+            group.add(item, binding, bound, line)
+        }
     }
 
     fun apply() {

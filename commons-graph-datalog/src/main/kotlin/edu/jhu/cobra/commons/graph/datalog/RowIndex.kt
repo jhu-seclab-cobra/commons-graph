@@ -7,7 +7,7 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
     private var constants: List<Constant?>? = null
     private var heads = IntArray(0)
     private var links = IntArray(0)
-    private var counts: IntArray? = null
+    private val groups = ArrayList<AggregateGroup>()
     private var indexed = 0
 
     val isExact: Boolean get() = dense != null
@@ -21,15 +21,14 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         }
     }
 
-    fun prepareCount() {
-        if (dense != null) counts = IntArray(0)
+    fun register(group: AggregateGroup): Int {
+        groups.add(group)
+        return checkNotNull(dense).size
     }
 
-    fun count(values: Values, slots: IntArray): Int? {
-        if (counts == null || dense == null) return null
+    fun address(values: Values, slots: IntArray): Int {
         if (indexed < table.visible) extend()
-        val address = dense.lookup(values, slots)
-        return if (address < 0) 0 else checkNotNull(counts)[address]
+        return checkNotNull(dense).lookup(values, slots)
     }
 
     fun first(values: Values, slots: IntArray): Int {
@@ -61,7 +60,6 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
             val capacity = maxOf(table.visible, links.size * 2, 16)
             heads = IntArray(dense?.size ?: (Integer.highestOneBit(capacity - 1) shl 1))
             links = IntArray(capacity)
-            if (counts != null) counts = IntArray(heads.size)
             indexed = 0
         }
         val filter = checkNotNull(constants).indexOfFirst { it?.value is Long }
@@ -73,8 +71,7 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
             val address = dense?.address(row) ?: bucket(row)
             links[row] = heads[address]
             heads[address] = row + 1
-            val sizes = counts
-            if (sizes != null) sizes[address]++
+            for (i in groups.indices) groups[i].accept(address, row)
         }
     }
 }

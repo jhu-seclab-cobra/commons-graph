@@ -1,0 +1,4 @@
+.decl result(x: number)
+.decl unused(x: number)
+unused(1) :- !unused(2).
+// Negative recursion at line 3.

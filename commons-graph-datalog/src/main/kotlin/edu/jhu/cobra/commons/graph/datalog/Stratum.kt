@@ -56,10 +56,19 @@ internal class Stratum(
     }
 }
 
-internal fun Program.getStrata(tables: Map<String, Table>): List<Stratum> {
+internal fun Program.getStrata(tables: Map<String, Table>, outputs: List<String>): List<Stratum> {
     val byHead = rules.groupBy { it.head.name }
     val dependencies = declarations.keys.associateWith { name ->
         byHead[name].orEmpty().flatMap { it.dependencies }.map { it.name }.filter { it in declarations }
     }
-    return tarjanScc(dependencies).map { Stratum(it, byHead, tables) }
+    val pending = ArrayDeque(outputs)
+    val needed = HashSet<String>()
+    while (pending.isNotEmpty()) {
+        val name = pending.removeLast()
+        if (needed.add(name)) pending.addAll(dependencies[name].orEmpty())
+    }
+    return tarjanScc(dependencies).mapNotNull { members ->
+        val stratum = Stratum(members, byHead, tables)
+        stratum.takeIf { members.first() in needed }
+    }
 }

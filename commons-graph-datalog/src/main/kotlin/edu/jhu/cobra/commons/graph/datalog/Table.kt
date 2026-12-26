@@ -22,12 +22,26 @@ internal open class Table(
     }
 
     fun toRelation(name: String): Relation {
+        if (isOrdered()) return Relation(name, RelationData(columns, tuples))
         val sorted = ArrayList(tuples.asRows())
         sorted.sortWith { first, second ->
             budget.step()
             compareRows(first, second)
         }
         return Relation(name, RelationData(columns, tuples, Collections.unmodifiableList(sorted)))
+    }
+
+    // Preserve an ordered projection as a view of the primitive columns, without materializing row objects.
+    private fun isOrdered(): Boolean {
+        for (row in 1..<tuples.size) {
+            budget.step()
+            for (field in tuples.fields) {
+                val order = field.compare(row - 1, row)
+                if (order > 0) return false
+                if (order < 0) break
+            }
+        }
+        return true
     }
 }
 

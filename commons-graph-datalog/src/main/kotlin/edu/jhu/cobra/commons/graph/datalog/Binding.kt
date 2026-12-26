@@ -63,12 +63,13 @@ internal class Scan(
         writeSlots = IntArray(writes.size) { binding.slot(atom.terms[writes[it]]) }
     }
 
-    fun prepareCount() {
-        if (checkColumns.size == keys.size) index?.prepareCount()
-    }
+    var row: Int = 0
+        private set
 
-    fun count(values: Values): Int? =
-        if (checkColumns.size == keys.size) index?.count(values, keys) else null
+    fun register(group: AggregateGroup): Int =
+        if (isExact) checkNotNull(index).register(group) else 0
+
+    fun address(values: Values): Int = checkNotNull(index).address(values, keys)
 
     override fun first(values: Values): Boolean {
         end = if (range == Range.PREVIOUS) table.previous else table.visible
@@ -87,6 +88,7 @@ internal class Scan(
             table.budget.step()
             position = index?.next(current) ?: if (current + 1 < end) current + 1 else -1
             if (current >= end) continue
+            row = current
             if (match(current, values)) return true
         }
         return false

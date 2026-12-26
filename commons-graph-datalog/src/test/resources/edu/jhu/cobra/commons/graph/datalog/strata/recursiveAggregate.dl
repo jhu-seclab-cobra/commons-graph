@@ -1,0 +1,5 @@
+.decl result(x: number)
+.decl other(x: number)
+other(X) :- result(X).
+result(N) :- N = count : { other(_) }.
+// Aggregate through recursion at line 4.
