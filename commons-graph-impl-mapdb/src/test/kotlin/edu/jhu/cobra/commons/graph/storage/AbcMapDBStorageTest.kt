@@ -57,12 +57,6 @@ internal class AbcMapDBStorageTest {
     // -- adjacency --
 
     @Test
-    fun `reject identities from another storage`() {
-        checkClaimIdentity(storage)
-        MapDBConcurStorageImpl { memoryDB() }.use(::checkClaimIdentity)
-    }
-
-    @Test
     fun `getIncomingEdges returns correct edge set`() {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
@@ -261,4 +255,12 @@ internal class AbcMapDBStorageTest {
             "Adjacency should still show 1 edge — but if mutable set was returned, it was corrupted to 0",
         )
     }
+}
+
+internal class MapDBClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = own(MapDBStorageImpl { memoryDB() })
+}
+
+internal class MapDBConcurClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = own(MapDBConcurStorageImpl { memoryDB() })
 }

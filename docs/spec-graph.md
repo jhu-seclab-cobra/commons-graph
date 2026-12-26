@@ -117,7 +117,7 @@ Add a node:
 
 Claim a node:
 
-1. Reject a bound node when no storage in the delegate chain matches its binding under the [row ownership rule](spec-row-ownership.md). If the ID is registered, require the registered row and return the registered node. Otherwise check a bare identity against the stored ID before marking the row.
+1. Reject a bound node when its binding and the graph have different row owners under the [row ownership rule](spec-row-ownership.md). If the ID is registered, require the registered row and return the registered node. Otherwise check a bare identity against the stored ID before marking the row.
 2. Read the owners property of the row. Default to the empty set if absent; a row absent from storage raises `EntityNotExistException` and registers nothing.
 3. If this graph's ID is not in the set, add it and write back.
 4. Register the node in this graph's registry.
@@ -142,5 +142,5 @@ Mark takes a constant number of storage calls. Rebuild iterates once over nodes 
 
 ### Complexity
 
-- Add writes one extra owner property in the row-creation call. A bound claim checks at most the Storage delegate depth in constant space. A bare identity needs one ID read on a registry miss. A first claim reads one owner property and writes it at most once. An absent owner requires a single ordered copy of G existing members into the new row value, costing O(G + 1) time and space plus backend property access. Testing membership reuses the graph’s immutable name.
+- Add writes one extra owner property in the row-creation call. A bound claim walks both Storage delegate chains once in constant space. A bare identity needs one ID read on a registry miss. A first claim reads one owner property and writes it at most once. An absent owner requires a single ordered copy of G existing members into the new row value, costing O(G + 1) time and space plus backend property access. Testing membership reuses the graph’s immutable name.
 - Rebuild clears C allocated slots in the registries and wrapper cache, examines S Storage Nodes and registers R owned Nodes. Let T include ID enumeration, property reads, owner tests and text processing, and B their peak temporary space. Expected time is O(1 + C + S + R + T) with amortized hash insertion. Auxiliary space is O(1 + B) excluding the rebuilt registry, which uses O(R) entries and can retain O(C + R) slots.

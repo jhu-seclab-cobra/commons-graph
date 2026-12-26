@@ -49,12 +49,6 @@ internal class AbcJgraphtStorageTest {
     // -- adjacency --
 
     @Test
-    fun `reject identities from another storage`() {
-        checkClaimIdentity(storage)
-        checkClaimIdentity(JgraphtConcurStorageImpl())
-    }
-
-    @Test
     fun `getIncomingEdges returns correct edge set`() {
         val n1 = storage.addNode()
         val n2 = storage.addNode()
@@ -217,4 +211,12 @@ internal class AbcJgraphtStorageTest {
         assertEquals(complexValue, props["complex"])
         assertTrue(props["null"] is NullVal)
     }
+}
+
+internal class JgraphtClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = JgraphtStorageImpl()
+}
+
+internal class JgraphtConcurClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = JgraphtConcurStorageImpl()
 }

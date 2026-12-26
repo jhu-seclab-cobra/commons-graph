@@ -120,7 +120,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
         }
 
     private fun registeredNode(from: NodeIdentity, id: NodeID, row: Int): N? {
-        require(from !is AbcNode || storage.includesStorageOf(from)) { "Node $id belongs to another storage" }
+        require(from !is AbcNode || from.doUseStorage(storage)) { "Node $id belongs to another storage" }
         val entry = cache.entryOfCanonical(id) ?: return null
         require(entry.storageId == row) { "Node $id is not registered at row $row" }
         return cache.node(entry)

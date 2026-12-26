@@ -1,16 +1,21 @@
 package edu.jhu.cobra.commons.graph.storage
 
-import kotlin.test.Test
+internal class ClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = NativeStorageImpl()
+}
 
-internal class ClaimIdentityTest {
-    @Test
-    fun `reject identities from another storage`() {
-        checkClaimIdentity(NativeStorageImpl())
-        checkClaimIdentity(NativeConcurStorageImpl())
-        LayeredStorageImpl().use(::checkClaimIdentity)
-        createGraphStorage().use(::checkClaimIdentity)
-        createGraphStorage().use { base ->
-            checkClaimIdentity(InterpretationStorage(base, ::graphWriteMerge))
-        }
-    }
+internal class NativeConcurClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = NativeConcurStorageImpl()
+}
+
+internal class LayeredClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = own(LayeredStorageImpl())
+}
+
+internal class StorageAccessClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = own(createGraphStorage())
+}
+
+internal class InterpretationClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = InterpretationStorage(own(createGraphStorage()), ::graphWriteMerge)
 }

@@ -42,7 +42,7 @@ fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
 - **`val nodeId: NodeID`** -- User-provided node identifier (same as `id`).
 - **`val storageId: Int`** -- Pass the Node as a `NodeIdentity` to `claimNode` or `readNode`. Use `graph.resolveNodeId(storageId)` to find a registered `NodeID` or get `null`.
 - **`abstract val type: AbcNode.Type`** -- Node type. Subclasses implement `AbcNode.Type` as an enum.
-- **`fun doUseStorage(target: IStorage): Boolean`** -- Check for the same storage or a decorator sharing its interpretation or, outside interpretation, its registered access.
+- **`fun doUseStorage(target: IStorage): Boolean`** -- Compare both row owners through row-preserving decorators. Distinct interpretation views use separate rows.
 
 ### `AbcEdge` (abstract class, extends `AbcEntity`)
 

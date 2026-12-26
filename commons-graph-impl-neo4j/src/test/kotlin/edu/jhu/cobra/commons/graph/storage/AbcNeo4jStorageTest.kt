@@ -44,12 +44,6 @@ internal class AbcNeo4jStorageTest {
     // -- metadata --
 
     @Test
-    fun `reject identities from another storage`() {
-        checkClaimIdentity(storage)
-        Neo4jConcurStorageImpl(tempDir.resolve("concurrent")).use(::checkClaimIdentity)
-    }
-
-    @Test
     fun `setMeta stores and getMeta retrieves value`() {
         storage.setMeta("version", "1.0".strVal)
         assertEquals("1.0", (storage.getMeta("version") as StrVal).core)
@@ -109,4 +103,18 @@ internal class AbcNeo4jStorageTest {
             storage.atomic { storage.setNodeProperties(id, mapOf("__meta_id__" to "value".strVal)) }
         }
     }
+}
+
+internal class Neo4jClaimIdentityTest : ClaimIdentity() {
+    @get:org.junit.Rule
+    val directory = org.junit.rules.TemporaryFolder()
+
+    override fun createStorage() = own(Neo4jStorageImpl(directory.newFolder().toPath()))
+}
+
+internal class Neo4jConcurClaimIdentityTest : ClaimIdentity() {
+    @get:org.junit.Rule
+    val directory = org.junit.rules.TemporaryFolder()
+
+    override fun createStorage() = own(Neo4jConcurStorageImpl(directory.newFolder().toPath()))
 }
