@@ -1,7 +1,9 @@
 package edu.jhu.cobra.commons.graph.datalog
 
+import com.sun.management.HotSpotDiagnosticMXBean
 import edu.jhu.cobra.commons.graph.datalog.ColumnType.NUMBER
 import edu.jhu.cobra.commons.graph.datalog.ColumnType.SYMBOL
+import java.lang.management.ManagementFactory
 
 internal enum class Operator(
     val inputs: List<ColumnType>,
@@ -74,13 +76,16 @@ internal class Calculation(
 
     private fun concatenate(left: String, right: String): String {
         val length = left.length.toLong() + right.length
-        if (length > MAX_TEXT_BYTES / 2) {
-            // Only Latin-1 can fit into a compact string above this length.
-            if (length > MAX_TEXT_BYTES || left.any { it > '\u00ff' } || right.any { it > '\u00ff' }) {
-                throw DatalogProgramException("Concatenated text is too long", line)
-            }
+        if (length > MAX_TEXT_BYTES || length > MAX_TEXT_BYTES / 2 && !canCompact(left, right)) {
+            throw DatalogProgramException("Concatenated text is too long", line)
         }
         return "$left$right"
+    }
+
+    private fun canCompact(left: String, right: String): Boolean {
+        val vm = ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean::class.java)
+        return vm.getVMOption("CompactStrings").value.toBoolean() &&
+            left.all { it <= '\u00ff' } && right.all { it <= '\u00ff' }
     }
 }
 

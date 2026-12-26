@@ -18,6 +18,22 @@ dependencies {
 }
 
 val main = sourceSets.getByName("main")
+
+// The two workers retain the same doubling sequence up to their respective backing array limits.
+if (project.hasProperty("includePerformanceTests")) {
+    val tests = sourceSets.getByName("test")
+    val utf16 = tasks.register<Test>("utf16CapacityTest") {
+        testClassesDirs = tests.output.classesDirs
+        classpath = tests.runtimeClasspath
+        include("**/TextCapacityPerformanceTest.class")
+        jvmArgs("-XX:-CompactStrings")
+    }
+    tasks.named<Test>("test") {
+        dependsOn(utf16)
+        jvmArgs("-XX:+CompactStrings")
+    }
+}
+
 val measure = sourceSets.create("measure") {
     compileClasspath += main.output
     runtimeClasspath += main.output
