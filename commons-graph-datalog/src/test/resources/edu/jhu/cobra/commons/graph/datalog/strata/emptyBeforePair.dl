@@ -1,0 +1,4 @@
+.decl result(x:number)
+result(X) :- a(X).
+result(0) :- e(), result(X), result(Y).
+// Empty e prevents pairing the delta rows with any other row. Only a contributes.

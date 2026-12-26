@@ -8,6 +8,14 @@ internal open class Table(
     val budget: Budget,
 ) {
     private val indexes = HashMap<List<Int>, RowIndex>()
+    var scanRows = 0L
+        private set
+
+    fun visitRow() {
+        budget.step()
+        scanRows++
+    }
+
     var visible = tuples.size
         protected set
     var previous = tuples.size

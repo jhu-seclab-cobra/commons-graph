@@ -17,6 +17,7 @@ internal class RulePlan(
 ) {
     private val groups = HashMap<GroupKey, AggregateGroup>()
     private val occurrences = ArrayList<Occurrence>()
+    private val sourceOrder: List<Step>
     private val steps: Array<Step>
     private val previousScan: IntArray
     private val values: Values
@@ -41,8 +42,8 @@ internal class RulePlan(
         }
         compileAtoms(run, members, tables, binding, bound)
         head = IntArray(rule.head.terms.size) { binding.requireSlot(rule.head.terms[it], bound) }
-        steps = binding.steps.toTypedArray()
-        occurrences.singleOrNull()?.let { steps[it.start] = it.delta }
+        sourceOrder = binding.steps
+        steps = sourceOrder.toTypedArray()
         // Only scans can offer another row. A delta rotation permutes scans within the same positions.
         var last = -1
         previousScan = IntArray(steps.size + 1) { depth ->
@@ -52,9 +53,10 @@ internal class RulePlan(
         }
         values = binding.initialValues()
         pinned = BooleanArray(values.numbers.size)
+        occurrences.singleOrNull()?.let(::select)
     }
 
-    // Keep recursive positions in source order. Moving them ahead of fixed inputs lets the latter use indexes.
+    // A leading delta sees the bindings at the start of this run. Ordinary scans see their source prefix.
     private fun compileAtoms(
         atoms: List<Atom>,
         members: Map<String, DerivedTable>,
@@ -64,21 +66,24 @@ internal class RulePlan(
     ) {
         if (atoms.isEmpty()) return
         val start = binding.steps.size
-        val recursive = atoms.filter { it.name in members }
-        val leaders = recursive.map { atom ->
+        val lastDelta = HashMap<Term, Int>()
+        val leaders = atoms.mapIndexed { position, atom ->
             output.budget.step()
-            Scan(members.getValue(atom.name), atom, binding, atom.localBindings(bound, output.budget), Range.DELTA)
+            val input = members[atom.name] ?: return@mapIndexed null
+            for (term in atom.terms) {
+                output.budget.step()
+                if (term is Variable) lastDelta[term] = position
+            }
+            Scan(input, atom, binding, atom.localBindings(bound, output.budget), Range.DELTA)
         }
-        for ((index, atom) in recursive.withIndex()) {
-            val input = members.getValue(atom.name)
-            val ordinary = Scan(input, atom, binding, bound, Range.VISIBLE)
-            occurrences.add(Occurrence(input, start, binding.steps.size, ordinary, leaders[index]))
+        for ((position, atom) in atoms.withIndex()) {
+            output.budget.step()
+            val ordinary = Scan(tables.getValue(atom.name), atom, binding, bound, Range.VISIBLE) { term ->
+                (lastDelta[term] ?: -1) > position
+            }
             binding.steps.add(ordinary)
-        }
-        for (atom in atoms) {
-            output.budget.step()
-            if (atom.name in members) continue
-            binding.steps.add(Scan(tables.getValue(atom.name), atom, binding, bound, Range.VISIBLE))
+            val delta = leaders[position] ?: continue
+            occurrences.add(Occurrence(members.getValue(atom.name), start, start + position, ordinary, delta))
         }
     }
 
@@ -110,22 +115,22 @@ internal class RulePlan(
         }
     }
 
-    // Rotate only within the positive atoms. Earlier scans must test slots written by the leading delta.
+    // Earlier recursive ranges follow source order even when their scans move behind the delta.
     private fun select(selected: Occurrence) {
         pinned.fill(false)
         selected.delta.pinWrites(pinned)
         for (occurrence in occurrences) {
             output.budget.step()
-            if (occurrence === selected) {
-                steps[selected.start] = selected.delta
-                continue
-            }
-            val earlier = occurrence.position < selected.position
-            val shifted = earlier && occurrence.start == selected.start
-            occurrence.ordinary.range = if (earlier) Range.PREVIOUS else Range.VISIBLE
-            occurrence.ordinary.pinned = if (shifted) pinned else null
-            steps[if (shifted) occurrence.position + 1 else occurrence.position] = occurrence.ordinary
+            occurrence.ordinary.range = if (occurrence.position < selected.position) Range.PREVIOUS else Range.VISIBLE
         }
+        for (position in sourceOrder.indices) {
+            output.budget.step()
+            val scan = sourceOrder[position] as? Scan ?: continue
+            val shifted = position in selected.start..<selected.position
+            scan.selectKey(if (shifted) pinned else null)
+            if (position != selected.position) steps[if (shifted) position + 1 else position] = scan
+        }
+        steps[selected.start] = selected.delta
     }
 
     fun apply() {

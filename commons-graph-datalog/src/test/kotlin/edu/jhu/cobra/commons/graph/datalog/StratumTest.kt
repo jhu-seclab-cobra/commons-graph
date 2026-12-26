@@ -176,6 +176,34 @@ internal class StratumTest : DatalogTest() {
     }
 
     @Test
+    fun `emptyBeforePair`() {
+        val size = 2_048
+        val input = Relation("a", listOf(Column("x", ColumnType.NUMBER)), List(size) { listOf(it.toLong()) })
+        val emptyTable = Relation("e", emptyList(), emptyList())
+        val (result, visits) = recursiveReads("emptyBeforePair", input, emptyTable)
+        assertEquals(input.rows, result)
+        // Each of two positions reads its delta and probes e. No pair of result rows is visited.
+        assertEquals(2L * size, visits)
+    }
+
+    @Test
+    fun `deltaKey`() {
+        val (result, visits) = recursiveReads("deltaKey")
+        assertEquals((0L..4_096L).map { listOf(it) }, result)
+        // Three delta reads and one visible match per round. No old row matches the new X.
+        assertEquals(4L * result.size, visits)
+    }
+
+    private fun recursiveReads(name: String, vararg inputs: Relation): Pair<List<Row>, Long> {
+        val outputs = listOf("result")
+        val budget = Budget(DatalogLimits())
+        val parsed = parse(program("strata/$name"), outputs)
+        val tables = parsed.check(outputs, RelationSource.of(inputs.toList()), budget)
+        val result = parsed.plan(outputs, tables, budget).evaluate().single()
+        return result.rows to tables.getValue("result").scanRows
+    }
+
+    @Test
     fun `localScopesGrowLinearly`() {
         fun allocation(size: Int, output: String): Long {
             val body = List(size) { "A$it = count : { data() }, !data()" }.joinToString()

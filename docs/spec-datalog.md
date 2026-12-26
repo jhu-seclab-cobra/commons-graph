@@ -26,8 +26,9 @@ dependencies outside the component fixed. A failed check ends the call without r
    Initially the old sets are empty.
 4. Freeze the union of old rows and delta rows as the visible rows. For each recursive rule in turn, select each
    recursive position with a nonempty delta. Read its delta, only old rows at earlier recursive positions and all
-   visible rows at later positions. Read completed tables in full. Within a contiguous sequence of positive atoms,
-   start with the selected delta. Keep comparisons, negations and aggregates at their original boundaries.
+   visible rows at later positions. Read completed tables in full. Move only the selected position to the start of
+   its contiguous sequence of positive atoms. Keep every other literal in relative order. A scan shifted behind
+   the delta uses a shared variable bound by the delta as a lookup key and checks all remaining constraints.
 5. Enumerate matches by depth-first backtracking. Check constants and repeated variables, bind new variables and
    reject a negated atom on its first match. Apply comparisons and aggregates at their steps. Evaluate the head
    for each complete match. Discard a duplicate, check the global tuple limit, then grow storage and append a new row.

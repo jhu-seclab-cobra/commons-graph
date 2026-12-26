@@ -58,14 +58,17 @@ internal interface Step {
     fun first(values: Values): Boolean
 }
 
+internal class Lookup(val index: RowIndex, val slots: IntArray)
+
 internal class Scan(
     private val table: Table,
     atom: Atom,
     binding: Binding,
     bound: MutableSet<Term>,
     var range: Range,
+    canLead: (Term) -> Boolean = { false },
 ) : Step {
-    var pinned: BooleanArray? = null
+    private var pinned: BooleanArray? = null
 
     fun pinWrites(slots: BooleanArray) {
         for (slot in writeSlots) {
@@ -78,8 +81,9 @@ internal class Scan(
     private val checkSlots: IntArray
     private val writeColumns: Array<Vector>
     private val writeSlots: IntArray
-    private val index: RowIndex?
-    private val keys: IntArray
+    private val ordinary: Lookup?
+    private val deltaKeys: List<Lookup>
+    private var lookup: Lookup?
     private val isExact: Boolean
     private var position = -1
     private var groupKey = -1
@@ -90,8 +94,10 @@ internal class Scan(
             table.budget.step()
             atom.terms[it] is Constant || atom.terms[it] in bound
         }
-        index = if (known.isEmpty() || range == Range.DELTA) null else table.getIndex(known, atom)
-        keys = IntArray(known.size) { binding.slot(atom.terms[known[it]]) }
+        ordinary = if (known.isEmpty() || range == Range.DELTA) null else {
+            Lookup(table.getIndex(known, atom), IntArray(known.size) { binding.slot(atom.terms[known[it]]) })
+        }
+        lookup = ordinary
         val writes = ArrayList<Int>()
         val checks = ArrayList<Int>()
         for ((column, term) in atom.terms.withIndex()) {
@@ -101,25 +107,39 @@ internal class Scan(
         }
         checkColumns = Array(checks.size) { table.tuples.fields[checks[it]] }
         checkSlots = IntArray(checks.size) { binding.slot(atom.terms[checks[it]]) }
-        isExact = index?.isDense == true && checks.size == known.size
+        isExact = ordinary?.index?.isDense == true && checks.size == known.size
         writeColumns = Array(writes.size) { table.tuples.fields[writes[it]] }
         writeSlots = IntArray(writes.size) { binding.slot(atom.terms[writes[it]]) }
+        // One alternative per written column keeps plan space linear across all possible rotations.
+        deltaKeys = writes.mapIndexedNotNull { i, column ->
+            table.budget.step()
+            if (!canLead(atom.terms[column])) return@mapIndexedNotNull null
+            Lookup(table.getIndex(listOf(column), atom), intArrayOf(writeSlots[i]))
+        }
+    }
+
+    fun selectKey(slots: BooleanArray?) {
+        pinned = slots
+        lookup = if (slots == null) ordinary else deltaKeys.firstOrNull {
+            table.budget.step()
+            slots[it.slots[0]]
+        } ?: ordinary
     }
 
     var row: Int = 0
         private set
 
-    val groupCapacity: Int get() = index?.groupCapacity ?: 1
+    val groupCapacity: Int get() = ordinary?.index?.groupCapacity ?: 1
 
     // Aggregate inputs are complete before this plan runs. Without a key the whole input is one group.
     fun selectGroup(values: Values): Int {
         table.budget.step()
         end = table.visible
         if (end == 0) return -1
-        val group = index?.findGroup(values, keys) ?: 0
+        val group = ordinary?.index?.findGroup(values, ordinary.slots) ?: 0
         if (group < 0) return -1
         groupKey = group
-        position = index?.firstInGroup(group) ?: 0
+        position = ordinary?.index?.firstInGroup(group) ?: 0
         return if (position < 0) -1 else group
     }
 
@@ -129,12 +149,12 @@ internal class Scan(
             while (next(values)) consume(row)
             return
         }
-        val chain = checkNotNull(index)
-        table.budget.step()
+        val chain = checkNotNull(ordinary).index
+        table.visitRow()
         consume(position)
         var current = chain.secondInGroup(groupKey)
         while (current >= 0) {
-            table.budget.step()
+            table.visitRow()
             val row = current
             current = chain.next(current)
             consume(row)
@@ -142,6 +162,7 @@ internal class Scan(
     }
 
     override fun first(values: Values): Boolean {
+        val key = lookup
         end = if (range == Range.PREVIOUS) table.previous else table.visible
         if (end == 0) {
             table.budget.step()
@@ -149,7 +170,7 @@ internal class Scan(
         }
         position = when {
             range == Range.DELTA -> table.previous
-            index != null -> index.first(values, keys)
+            key != null -> key.index.first(values, key.slots)
             else -> 0
         }
         if (position < 0) table.budget.step()
@@ -159,9 +180,12 @@ internal class Scan(
     fun next(values: Values): Boolean {
         while (position >= 0) {
             val current = position
-            table.budget.step()
-            position = index?.next(current) ?: if (current + 1 < end) current + 1 else -1
-            if (current >= end) continue
+            position = lookup?.index?.next(current) ?: if (current + 1 < end) current + 1 else -1
+            if (current >= end) {
+                table.budget.step()
+                continue
+            }
+            table.visitRow()
             row = current
             if (match(current, values)) return true
         }
@@ -175,7 +199,7 @@ internal class Scan(
             if (pinned?.get(slot) == true && !writeColumns[i].matches(row, values, slot)) return false
             writeColumns[i].bind(row, values, slot)
         }
-        if (isExact) return true
+        if (isExact && lookup === ordinary) return true
         for (i in checkColumns.indices) if (!checkColumns[i].matches(row, values, checkSlots[i])) return false
         return true
     }
