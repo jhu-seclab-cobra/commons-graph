@@ -55,7 +55,7 @@ fun connect(graph: IGraph<*, *>): String {
 
 - `graph.storage.atomic { graph.claimTyped(from, type, typeProperty) }` claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
 - `edgeTagsOf(types, unset)` in the Graph package collects the enum names except the supplied default.
-- **`AbcMultipleGraph(storage: IStorage, graphId: String, importedNodeOrder: List<Int>? = null)`** — Restore the owned rows at construction. `AbcSimpleGraph` takes the same arguments.
+- **`AbcMultipleGraph(storage: IStorage, graphId: String, importedNodeOrder: List<Int>? = null)`** — Each Graph object restores its own Node registry at construction. `AbcSimpleGraph` takes the same arguments.
 - **`protected abstract fun newNodeObj(): N`** -- Factory for an unbound node instance.
 - **`protected abstract fun newEdgeObj(): E`** -- Factory for an unbound edge instance.
 - **`protected open fun isEdgeVisible(edge: E): Boolean`** -- Declare enumerated edge visibility here; do not hide edges in whole-adjacency overrides.
@@ -152,6 +152,7 @@ fun connect(graph: IGraph<*, *>): String {
 - `delNode` cascades to all incident edges. No orphan edges remain.
 - `AbcSimpleGraph` enforces one visible edge per direction per node pair. The `tag` distinguishes the edge but the constraint is on `(src, dst)`.
 - The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
+- When two Graph objects share the same Storage and `graphId`, adding a Node through one leaves the other’s registry unchanged. To read the new Node, construct a new object with the same Storage and `graphId`.
 - Pass imported Storage IDs in `importedNodeOrder` to list owned Nodes in that order, followed by all remaining owned Nodes in Storage order.
 - `AbcMultipleGraph` member queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
 - Import `edu.jhu.cobra.commons.graph.storage.readExactOutgoing`. The [extension](../design-adjacency-reads.md#exactoutgoingread) selects Edge IDs at the call but reads destinations during iteration. Consume it inside the same critical section, as in `graph.storage.atomic { graph.readExactOutgoing(projection, source, kinds, key)?.toList() }`. An observer that captures each Edge itself takes only `edgeIds` from the result.
