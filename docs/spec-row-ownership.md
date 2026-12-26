@@ -10,7 +10,7 @@ Decide whether the storage row a node object names is a row of the graph's stora
 
 ### Steps
 
-1. Resolve the row owner of both the Graph's Storage and the Node's binding. Stop at a non-null interpretation. Otherwise follow each row-preserving `StorageDelegate.delegate` to its owner. At the end use the registered access for a content view or the Storage itself. Return false for different owner objects.
+1. Compare the Node's [Storage origin](glossary/glossary-storage.md#storage-origin) with that of the Graph's Storage by reference. Return false if the references differ.
 2. Stop with false when the storage of the graph has no row `node.storageId`.
 3. Stop with false when the text ID on that row is not `node.id`.
 4. Look up the node of ID `node.id` in the graph. When it exists, stop with false unless it is at the row. When it does not exist, stop with false when `requireClaim` holds.
@@ -24,8 +24,8 @@ Decide whether the storage row a node object names is a row of the graph's stora
 
 ### Termination
 
-The delegate chain is finite: each delegate is a storage built before its wrapper.
+Each of the five steps runs at most once.
 
 ### Complexity
 
-For delegate depths d and e, resolution takes O(1 + d + e) time and O(1) space. Then perform at most one row probe, ID read, Graph lookup and role test.
+One Storage origin comparison takes O(1) time and space. Then perform at most one row probe, ID read, Graph lookup and role test.

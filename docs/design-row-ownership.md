@@ -3,11 +3,11 @@
 ## Design Overview
 
 - **Functions:** `AbcMultipleGraph.holdsRow` (public inline extension) in `edu.jhu.cobra.commons.graph`, file `RowOwnership.kt`.
-- **Relationships:** Reads `AbcMultipleGraph.storage`, `AbcMultipleGraph.getNode`, `AbcNode.doUseStorage`, `StorageDelegate.delegate`, `IStorage.containsNode` and `IStorage.lookupNodeId`. It writes nothing and takes no critical section.
+- **Relationships:** Reads `AbcMultipleGraph.storage`, `AbcMultipleGraph.getNode`, `AbcNode.doUseStorage`, `AbcNode.origin`, `IStorage.origin`, `IStorage.containsNode` and `IStorage.lookupNodeId`. It writes nothing and takes no critical section.
 - **Exceptions:** None of its own; an exception of the role test propagates.
 - **Dependency roles:** The role test is a function of the caller that reads the row; the function holds no property name and no node type of an application.
 
-`StorageDelegate` (public interface) is a decorator that preserves its delegate's row identities. [The Node](design-entity.md#abcnode) resolves both bindings by the [row ownership rule](spec-row-ownership.md#steps). Replacing `registered` on such a decorator preserves the owner. Distinct interpretation views have separate logical rows even over the same Storage.
+`StorageDelegate` (public interface) forwards `delegate.origin` even when it replaces `registered`. Each physical Storage, each [Layered Storage](glossary/glossary-storage.md#layered-storage) and each `InterpretationStorage` has its own [Storage origin](design-storage.md#storageorigin).
 
 Code: `storage/StorageDelegate.kt`
 
@@ -20,10 +20,10 @@ A node object can name a row of a storage that the graph does not use, a row tha
 Code: `RowOwnership.kt`
 
 - **Visibility:** Public inline; `node` may belong to another graph.
-- **Behavior:** Returns true only when all of these hold, tested in this order with the first failure ending the test: `node` and `storage` have the same row owner; `storage` contains the row `node.storageId`; that row carries the ID `node.id`; the claim holds (this graph has a node of that ID and the node is at the row, or it has none and `requireClaim` is false); `roleMatches(row)` returns true.
+- **Behavior:** Returns true only when all of these hold, tested in this order with the first failure ending the test: `node.doUseStorage(storage)` returns true (`node.origin === storage.origin`); `storage` contains the row `node.storageId`; that row carries the ID `node.id`; the claim holds (this graph has a node of that ID and the node is at the row, or it has none and `requireClaim` is false); `roleMatches(row)` returns true.
 - **Parameters:** `requireClaim`, whether a node that this graph has not registered fails the claim; `roleMatches`, the role test of the caller, which accepts every row by default.
 - **Output:** One Boolean. `roleMatches` runs at most once, last, on a row that exists, carries the ID and holds the claim, and it reads the row of `storage`, so a property the node object overrides plays no part.
-- **Cost:** One pass along each delegate chain, one row probe, one ID read, one node lookup and at most one `roleMatches` call.
+- **Cost:** One origin comparison, followed by at most one row probe, one ID read, one node lookup and one `roleMatches` call.
 - **Errors:** None of its own.
 - **Verification:** `RowOwnershipTest` covers a delegate in the chain, a storage outside it, a deleted row, a row with another ID, a claimed node, a claim at another row, an unclaimed node with and without `requireClaim`, and the role test false and skipped.
 
