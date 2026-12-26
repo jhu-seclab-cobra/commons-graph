@@ -1,0 +1,5 @@
+.decl input(x: symbol)
+.decl result(x: symbol)
+input("abc"). input("a").
+result(substr(X, 0, N)) :- input(X), N = strlen(X) - 1, N > 0, strlen(X) = 3.
+// result("ab").

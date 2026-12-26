@@ -1,0 +1,3 @@
+.decl result(total: number)
+result(S) :- S = sum V : { data(1, V) }.
+// The sum exceeds Long.MAX_VALUE at line 2.

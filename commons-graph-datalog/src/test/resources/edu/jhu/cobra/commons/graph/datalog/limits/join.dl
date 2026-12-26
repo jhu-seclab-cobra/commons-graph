@@ -1,0 +1,3 @@
+.decl result(n: number)
+result(X) :- data(X), data(Y), X < 0.
+// No output before the interrupt.

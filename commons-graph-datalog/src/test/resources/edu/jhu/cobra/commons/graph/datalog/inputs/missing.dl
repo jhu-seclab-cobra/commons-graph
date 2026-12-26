@@ -1,0 +1,4 @@
+.decl result(n: number)
+result("wrong type").
+result(N) :- missing(N), missing(N).
+// Unknown relation missing at line 3 before type checking.

@@ -1,0 +1,123 @@
+package edu.jhu.cobra.commons.graph.datalog
+
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.measureTime
+
+internal class LimitTest : DatalogTest() {
+    private val outputs = listOf("result")
+
+    @Test
+    fun `limits are positive including their defaults`() {
+        assertEquals(DatalogLimits(maxDerivedTuples = 1_000_000, maxSeconds = 60), DatalogLimits())
+        for (limit in listOf(-1, 0)) {
+            assertFailsWith<IllegalArgumentException> { DatalogLimits(maxDerivedTuples = limit.toLong()) }
+            assertFailsWith<IllegalArgumentException> { DatalogLimits(maxSeconds = limit) }
+        }
+    }
+
+    @Test
+    fun `two distinct facts pass exactly at the bound and a failed call leaves no state`() {
+        val text = program("limits/facts")
+        val exact = DatalogLimits(maxDerivedTuples = 2)
+        val expected = listOf(listOf(1L), listOf(2L))
+        assertEquals(expected, evaluateDatalog(text, outputs, empty, exact).single().rows)
+        val failure = assertFailsWith<DatalogLimitExceededException> {
+            evaluateDatalog(text, outputs, empty, DatalogLimits(maxDerivedTuples = 1))
+        }
+        assertEquals("maxDerivedTuples", failure.limit)
+        assertEquals(1L, failure.derivedTuples)
+        assertEquals(expected, evaluateDatalog(text, outputs, empty, exact).single().rows)
+    }
+
+    @Test
+    fun `intermediate rows count but supplied rows do not`() {
+        val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L), listOf(2L)))
+        val source = RelationSource.of(listOf(data))
+        val limits = DatalogLimits(maxDerivedTuples = 1)
+        assertEquals(data, evaluateDatalog("", listOf("data"), source, limits).single())
+        val error = assertFailsWith<DatalogLimitExceededException> {
+            evaluateDatalog(program("limits/intermediate"), outputs, source, limits)
+        }
+        assertEquals(1L, error.derivedTuples)
+    }
+
+    @Test
+    fun `unbounded arithmetic recursion yields control within two seconds`() {
+        val text = program("limits/infinite")
+        val limits = DatalogLimits(maxDerivedTuples = Long.MAX_VALUE, maxSeconds = 1)
+        val elapsed = measureTime {
+            val error = assertFailsWith<DatalogLimitExceededException> { evaluateDatalog(text, outputs, empty, limits) }
+            assertEquals("maxSeconds", error.limit)
+            assertEquals(1L, error.elapsedSeconds)
+        }
+        assertTrue(elapsed.inWholeMilliseconds < 2_000, "Elapsed $elapsed")
+    }
+
+    @Test
+    fun `slow lookup prevents a second request`() {
+        val calls = mutableListOf<String>()
+        val source = RelationSource {
+            calls.add(it)
+            Thread.sleep(1_050)
+            Relation(it, emptyList(), emptyList())
+        }
+        val failure = assertFailsWith<DatalogLimitExceededException> {
+            evaluateDatalog("", listOf("first", "second"), source, DatalogLimits(maxSeconds = 1))
+        }
+        assertEquals("maxSeconds", failure.limit)
+        assertEquals(listOf("first"), calls)
+    }
+
+    @Test
+    fun `time expiring during output sorting fails before returning the supplied rows`() {
+        val data = Relation("result", listOf(Column("n", ColumnType.NUMBER)), listOf(listOf(2L), listOf(1L)))
+        val source = RelationSource.of(listOf(data))
+        // The entry and source checks see zero. The next observation is the check after this two-row sort.
+        var reads = 0
+        val budget = Budget(DatalogLimits(maxSeconds = 1)) { if (++reads <= 2) 0L else TimeUnit.SECONDS.toNanos(1) }
+        val parsed = parse("", outputs)
+        val tables = parsed.check(outputs, source, budget)
+        val plan = parsed.plan(outputs, tables, budget)
+        val error = assertFailsWith<DatalogLimitExceededException> { plan.evaluate() }
+        assertEquals("maxSeconds", error.limit)
+        assertEquals(0L, error.derivedTuples)
+    }
+
+    @Test
+    fun `an interrupt terminates recursive arithmetic on its calling thread`() {
+        interrupt(program("limits/infinite"), empty)
+    }
+
+    @Test
+    fun `an interrupt stops a single large join that produces no tuples`() {
+        val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), List(50_000) { listOf(it.toLong()) })
+        interrupt(program("limits/join"), RelationSource.of(listOf(data)))
+    }
+
+    private fun interrupt(text: String, source: RelationSource) {
+        val started = CountDownLatch(1)
+        val task = FutureTask {
+            started.countDown()
+            assertFailsWith<InterruptedException> {
+                evaluateDatalog(text, outputs, source, DatalogLimits(maxDerivedTuples = Long.MAX_VALUE))
+            }
+        }
+        val worker = thread(isDaemon = true) { task.run() }
+        try {
+            started.await()
+            Thread.sleep(30)
+            worker.interrupt()
+            assertEquals(InterruptedException::class, task.get(2, TimeUnit.SECONDS)::class)
+        } finally {
+            worker.interrupt()
+            worker.join(2_000)
+        }
+    }
+}
