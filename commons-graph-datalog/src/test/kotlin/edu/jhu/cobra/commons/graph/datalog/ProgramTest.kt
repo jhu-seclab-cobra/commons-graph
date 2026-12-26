@@ -108,6 +108,8 @@ internal class ProgramTest : DatalogTest() {
         for (end in listOf("\r", "\n", "\r\n")) {
             val text = ".decl result() //c${end}result()."
             assertEquals(listOf(emptyList()), rows(text))
+            val headless = ".decl result(x:number) //c${end}:- r(1)."
+            assertEquals(2, assertFailsWith<DatalogProgramException> { rows(headless) }.line)
             val error = assertFailsWith<DatalogProgramException> { rows("$text${end}:- result().") }
             assertEquals(3, error.line)
             val value = "//${end}one${end}two"
@@ -135,5 +137,48 @@ internal class ProgramTest : DatalogTest() {
     fun `duplicateColumnLine`() {
         val text = ".decl result(x:number,\nx:number)"
         assertEquals(2, assertFailsWith<DatalogProgramException> { rows(text) }.line)
+    }
+
+    @Test
+    fun `sourceSchemaChecksEveryUse`() {
+        val data = Relation("r", listOf(Column("x", ColumnType.NUMBER)), emptyList())
+        for (body in listOf("r(\"text\")", "r(X), r(X,Y)")) {
+            val text = ".decl result()\nresult() :- $body."
+            val error = assertFailsWith<DatalogProgramException> { rows(text, RelationSource.of(listOf(data))) }
+            assertEquals(2, error.line)
+        }
+    }
+
+    @Test
+    fun `mutualRecursion`() {
+        assertEquals(listOf(listOf(0L), listOf(1L)), rows(program("strata/mutual")))
+    }
+
+    @Test
+    fun `secondDeltaPosition`() {
+        assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), rows(program("strata/second")))
+    }
+
+    @Test
+    fun `positiveEqualityAndNegativeConstant`() {
+        val columns = listOf("x", "y", "z").map { Column(it, ColumnType.NUMBER) }
+        fun run(vararg input: List<Long>): List<Row> =
+            rows(program("inputs/equality"), RelationSource.of(listOf(Relation("r", columns, input.toList()))))
+        val unequal = listOf(1L, 2L, -1L)
+        assertEquals(emptyList(), run(unequal))
+        assertEquals(emptyList(), run(listOf(2L, 2L, 1L)))
+        assertEquals(listOf(listOf(7L)), run(unequal, listOf(2L, 2L, -1L)))
+    }
+
+    @Test
+    fun `comparisonsAndRightAssignment`() {
+        val values = listOf("a", "aa", "b", "c")
+        val data = Relation("r", listOf(Column("s", ColumnType.SYMBOL)), values.map { listOf(it) })
+        val source = RelationSource.of(listOf(data))
+        val expected = mapOf("!=" to listOf("a", "aa", "c"), "<=" to listOf("a", "aa", "b"), ">=" to listOf("b", "c"))
+        for ((operator, accepted) in expected) {
+            val text = ".decl result(s:symbol) result(Y) :- r(X), X $operator \"b\", X = Y."
+            assertEquals(accepted.map { listOf(it) }, rows(text, source), operator)
+        }
     }
 }

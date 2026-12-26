@@ -1,0 +1,5 @@
+.decl result(x:number)
+result(0).
+result(1) :- result(0).
+result(2) :- result(0), result(1).
+// Old 0 joins with new 1 to derive 2.

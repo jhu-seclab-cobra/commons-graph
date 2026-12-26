@@ -1,5 +1,8 @@
 package edu.jhu.cobra.commons.graph.datalog
 
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -117,5 +120,67 @@ internal class InputTest : DatalogTest() {
             }
             assertEquals(listOf("p"), evaluateDatalog("", names, source).map { it.name })
         }
+    }
+
+    @Test
+    fun `unusedInputIsStillResolvedOnce`() {
+        val calls = mutableListOf<String>()
+        val text = program("inputs/unused")
+        val source = RelationSource {
+            calls.add(it)
+            input(it)
+        }
+        assertEquals(listOf("onlyUnused"), getInputRelationNames(text, listOf("result")))
+        assertEquals(listOf(listOf(7L)), rows(text, source))
+        assertEquals(listOf("onlyUnused"), calls)
+    }
+
+    @Test
+    fun `nullStopsLookup`() {
+        val calls = mutableListOf<String>()
+        val error = assertFailsWith<DatalogProgramException> {
+            rows(program("inputs/order")) {
+                calls.add(it)
+                null
+            }
+        }
+        assertEquals("unknown relation x", error.message)
+        assertEquals(2, error.line)
+        assertEquals(listOf("x"), calls)
+    }
+
+    @Test
+    fun `declaredOutputShadowsSource`() {
+        val data = Relation("result", listOf(Column("n", ColumnType.NUMBER)), listOf(listOf(9L)))
+        val calls = mutableListOf<String>()
+        val source = RelationSource {
+            calls.add(it)
+            data
+        }
+        val declaration = ".decl result(n:number)"
+        assertEquals(emptyList(), rows(declaration, source))
+        assertEquals(listOf(listOf(1L)), rows("$declaration result(1).", source))
+        assertEquals(emptyList(), calls)
+        assertEquals(listOf(listOf(9L)), rows("", source))
+        assertEquals(listOf("result"), calls)
+    }
+
+    @Test
+    fun `concurrentQueriesShareOnlyInput`() {
+        val input = input("data")
+        val barrier = CyclicBarrier(2)
+        val source = RelationSource {
+            barrier.await(5, TimeUnit.SECONDS)
+            input
+        }
+        Executors.newFixedThreadPool(2).use { executor ->
+            val results = listOf(1L, 3L).map { key ->
+                executor.submit<List<Row>> {
+                    rows(".decl result(n:number) result(X) :- data(X), X=$key.", source)
+                }
+            }
+            assertEquals(listOf(listOf(listOf(1L)), listOf(listOf(3L))), results.map { it.get() })
+        }
+        assertEquals(listOf(listOf(3L), listOf(1L)), input.rows)
     }
 }

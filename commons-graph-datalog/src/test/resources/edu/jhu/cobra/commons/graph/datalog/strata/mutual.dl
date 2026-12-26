@@ -1,0 +1,8 @@
+.decl result(x:number)
+.decl q(x:number)
+.decl r(x:number)
+result(0).
+q(X) :- result(X).
+r(X) :- q(X).
+result(X+1) :- r(X), X<1.
+// All three tables finish with 0 and 1.
