@@ -93,7 +93,7 @@ internal class RulePlan(
         is Negation -> Absence(Scan(tables.getValue(item.atom.name), item.atom, binding, bound, Range.VISIBLE))
         is Comparison -> comparisonStep(item, binding, bound)
         is Aggregate -> {
-            val key = GroupKey.from(item.atom, bound)
+            val key = GroupKey.from(item.atom, bound, output.budget)
             val group = groups.getOrPut(key) {
                 AggregateGroup(item.atom.copy(terms = key.terms), tables.getValue(item.atom.name), binding, bound)
             }

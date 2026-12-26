@@ -20,8 +20,10 @@ dependencies outside the component fixed. A failed check ends the call without r
    components in dependency order. Reject an internal arc through negation or aggregation, even outside the outputs'
    dependencies. Mark the components reachable from the requested names.
 3. For each marked component compile one sequence of steps per rule. Record the positions of positive atoms in this
-   component. Share the steps and variable slots across those positions. Apply rules with no such position once,
-   including facts. These rows form the initial delta of each table. Initially the old sets are empty.
+   component. Share the steps and variable slots across those positions. For aggregate grouping, replace a
+   repeated local variable by a reference to the input name and its first column, and a single use by a wildcard.
+   Apply rules with no recursive position once, including facts. These rows form the initial delta of each table.
+   Initially the old sets are empty.
 4. Freeze the union of old rows and delta rows as the visible rows. For each recursive rule in turn, select each
    recursive position with a nonempty delta. Read its delta, only old rows at earlier recursive positions and all
    visible rows at later positions. Read completed tables in full. Within a contiguous sequence of positive atoms,
@@ -57,7 +59,8 @@ successful admissions. Time and interruption checks are cooperative and require 
 Let L count source units, schema entries and requested names, and let b count the terms, operations and literals of
 one rule. With expected constant-time map operations on bounded keys, parsing, binding, graph construction, Tarjan's
 search, reachability and compilation take O(L) time and space. A rule retains O(b) plan entries, including its
-recursive positions. A local scope costs space proportional to its atom. Each map access may inspect all keys on
+recursive positions. Each group key references existing names and stores at most one term per column. Planning
+space stays linear in the rule text even for unbounded identifier lengths. Each map access may inspect all keys on
 collision. Charge text hashing, comparison and construction additionally by the number of code units examined.
 
 Each round visits the component's tables and recursive positions once, plus the work of each selected application.

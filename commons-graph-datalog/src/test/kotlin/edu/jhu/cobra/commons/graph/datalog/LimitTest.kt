@@ -184,6 +184,28 @@ internal class LimitTest : DatalogTest() {
     }
 
     @Test
+    fun `linearAggregatePlan`() {
+        fun allocation(pairs: Int): Long {
+            val name = "r".repeat(4 * pairs)
+            val arguments = (1..pairs).joinToString { "X$it,X$it" }
+            val text = ".decl result(n:number) result(N) :- result(_), N=count:{$name($arguments)}."
+            val schema = List(2 * pairs) { Column("v$it", ColumnType.NUMBER) }
+            val input = Relation(name, schema, emptyList())
+            val parsed = parse(text, outputs)
+            val budget = Budget(DatalogLimits())
+            val tables = parsed.check(outputs, RelationSource { input }, budget)
+            return allocatedBytes {
+                assertEquals(emptyList(), parsed.plan(outputs, tables, budget).evaluate().single().rows)
+            }
+        }
+        allocation(32)
+        val small = allocation(256)
+        val large = allocation(1_024)
+        assertTrue(large <= 6 * small, "256 pairs allocated $small bytes, 1024 allocated $large")
+        allocation(65_536)
+    }
+
+    @Test
     fun `planningChecksDeadline`() {
         val body = List(1_025) { "data()" }.joinToString()
         val parsed = parse(".decl result() result() :- $body.", outputs)

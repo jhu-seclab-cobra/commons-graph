@@ -1,21 +1,23 @@
 package edu.jhu.cobra.commons.graph.datalog
 
+// The table distinguishes column types across scans. Both fields have fixed storage even for long names.
+private data class LocalVariable(val table: String, val column: Int) : Term
+
 // Variables local to a group constrain matches only if repeated. Use their first position for alpha equivalence.
 internal data class GroupKey(val name: String, val terms: List<Term>) {
     companion object {
-        fun from(atom: Atom, bound: Set<Term>): GroupKey {
+        fun from(atom: Atom, bound: Set<Term>, budget: Budget): GroupKey {
             val first = HashMap<Variable, Int>()
             val terms = atom.terms.toMutableList()
             for ((i, term) in atom.terms.withIndex()) {
+                budget.step()
                 if (term !is Variable || term in bound) continue
                 val previous = first.putIfAbsent(term, i)
                 if (previous == null) {
                     terms[i] = Wildcard
                 } else {
-                    // These names cannot occur in program text. Each local slot has a single column type.
-                    val local = Variable("#${atom.name}_$previous")
-                    terms[previous] = local
-                    terms[i] = local
+                    if (terms[previous] == Wildcard) terms[previous] = LocalVariable(atom.name, previous)
+                    terms[i] = terms[previous]
                 }
             }
             return GroupKey(atom.name, terms)

@@ -84,7 +84,7 @@ internal class Scan(
         val checks = ArrayList<Int>()
         for ((column, term) in atom.terms.withIndex()) {
             if (term == Wildcard) continue
-            if (term is Variable && bound.add(term)) writes.add(column) else checks.add(column)
+            if (term !is Constant && bound.add(term)) writes.add(column) else checks.add(column)
         }
         checkColumns = Array(checks.size) { table.tuples.fields[checks[it]] }
         checkSlots = IntArray(checks.size) { binding.slot(atom.terms[checks[it]]) }
