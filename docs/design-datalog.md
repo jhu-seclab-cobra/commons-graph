@@ -45,7 +45,7 @@ The clock starts at entry. The first failing check ends the call without a parti
 5. Evaluate requested outputs and their dependencies. A fact counts as a derived row. Count each distinct derived row once per Relation across all evaluated components. Supplied rows cost no tuples. Exactly the limit succeeds. The next distinct row fails.
 6. Return one Relation per requested name in request order, including supplied outputs. Sort distinct rows lexicographically in column order by numeric value or `String.compareTo`. Check time after sorting.
 
-Time and interruption checks run after source answers, between rule applications, at least every 1,024 planning or join steps and before return. Empty probes count as steps. The clock includes parsing, source calls and sorting. Checks are cooperative. A source that blocks can delay the failure until it returns. Arithmetic and text construction can create values indefinitely, so both bounds always apply.
+Time and interruption checks run after source answers, between rule applications, at least every 1,024 planning or join steps and before return. Each column visited during planning counts as a step, including each wildcard. Empty probes count as steps. The clock includes parsing, source calls and sorting. Checks are cooperative. A source that blocks can delay the failure until it returns. Arithmetic and text construction can create values indefinitely, so both bounds always apply.
 
 ### Accepted text
 

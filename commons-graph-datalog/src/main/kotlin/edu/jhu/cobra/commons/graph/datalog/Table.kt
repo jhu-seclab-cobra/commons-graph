@@ -57,10 +57,17 @@ internal class DerivedTable(columns: List<Column>, budget: Budget) :
     // For one nonrecursive rule, the head can determine every row in the positive join.
     // Filters and scalar aggregates produce at most one answer for that combination.
     fun planProjection(rule: Rule) {
-        val head = rule.head.terms.toSet()
+        val head = HashSet<Term>()
+        for (term in rule.head.terms) {
+            budget.step()
+            head.add(term)
+        }
         for (item in rule.body) {
             if (item !is Atom) continue
-            if (item.terms.any { it == Wildcard || it is Variable && it !in head }) return
+            for (term in item.terms) {
+                budget.step()
+                if (term == Wildcard || term is Variable && term !in head) return
+            }
         }
         seen = null
     }

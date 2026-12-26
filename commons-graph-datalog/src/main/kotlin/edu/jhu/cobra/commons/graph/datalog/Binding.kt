@@ -38,7 +38,10 @@ internal class Binding(private val line: Int, private val budget: Budget) {
 
     fun initialValues(): Values {
         val values = Values(size)
-        for ((term, slot) in slots) if (term is Constant) values.set(slot, term.value)
+        for ((term, slot) in slots) {
+            budget.step()
+            if (term is Constant) values.set(slot, term.value)
+        }
         return values
     }
 }
@@ -46,7 +49,10 @@ internal class Binding(private val line: Int, private val budget: Budget) {
 internal enum class Range { PREVIOUS, DELTA, VISIBLE }
 
 // Only names mentioned in this atom can constrain a local scan.
-internal fun Atom.localBindings(bound: Set<Term>): MutableSet<Term> = terms.filterTo(HashSet()) { it in bound }
+internal fun Atom.localBindings(bound: Set<Term>, budget: Budget): MutableSet<Term> = terms.filterTo(HashSet()) {
+    budget.step()
+    it in bound
+}
 
 internal interface Step {
     fun first(values: Values): Boolean
@@ -62,7 +68,10 @@ internal class Scan(
     var pinned: BooleanArray? = null
 
     fun pinWrites(slots: BooleanArray) {
-        for (slot in writeSlots) slots[slot] = true
+        for (slot in writeSlots) {
+            table.budget.step()
+            slots[slot] = true
+        }
     }
 
     private val checkColumns: Array<Vector>
@@ -77,12 +86,16 @@ internal class Scan(
     private var end = 0
 
     init {
-        val known = atom.terms.indices.filter { atom.terms[it] is Constant || atom.terms[it] in bound }
+        val known = atom.terms.indices.filter {
+            table.budget.step()
+            atom.terms[it] is Constant || atom.terms[it] in bound
+        }
         index = if (known.isEmpty() || range == Range.DELTA) null else table.getIndex(known, atom)
         keys = IntArray(known.size) { binding.slot(atom.terms[known[it]]) }
         val writes = ArrayList<Int>()
         val checks = ArrayList<Int>()
         for ((column, term) in atom.terms.withIndex()) {
+            table.budget.step()
             if (term == Wildcard) continue
             if (term !is Constant && bound.add(term)) writes.add(column) else checks.add(column)
         }

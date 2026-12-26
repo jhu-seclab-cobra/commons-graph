@@ -67,7 +67,7 @@ internal class RulePlan(
         val recursive = atoms.filter { it.name in members }
         val leaders = recursive.map { atom ->
             output.budget.step()
-            Scan(members.getValue(atom.name), atom, binding, atom.localBindings(bound), Range.DELTA)
+            Scan(members.getValue(atom.name), atom, binding, atom.localBindings(bound, output.budget), Range.DELTA)
         }
         for ((index, atom) in recursive.withIndex()) {
             val input = members.getValue(atom.name)

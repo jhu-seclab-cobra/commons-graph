@@ -208,13 +208,17 @@ internal class LimitTest : DatalogTest() {
     @Test
     fun `planningChecksDeadline`() {
         val body = List(1_025) { "data()" }.joinToString()
-        val parsed = parse(".decl result() result() :- $body.", outputs)
-        var expired = false
-        val budget = Budget(DatalogLimits(maxSeconds = 1)) { if (expired) 1_000_000_000L else 0L }
-        val tables = parsed.check(outputs, RelationSource { Relation(it, emptyList(), emptyList()) }, budget)
-        expired = true
-        val error = assertFailsWith<DatalogLimitExceededException> { parsed.plan(outputs, tables, budget) }
-        assertEquals("maxSeconds", error.limit)
+        val wildcards = List(16_384) { "_" }.joinToString()
+        val columns = List(16_384) { Column("v$it", ColumnType.NUMBER) }
+        for ((atoms, schema) in listOf(body to emptyList(), "data($wildcards)" to columns)) {
+            val parsed = parse(".decl result() result() :- $atoms.", outputs)
+            var expired = false
+            val budget = Budget(DatalogLimits(maxSeconds = 1)) { if (expired) 1_000_000_000L else 0L }
+            val tables = parsed.check(outputs, RelationSource { Relation(it, schema, emptyList()) }, budget)
+            expired = true
+            val error = assertFailsWith<DatalogLimitExceededException> { parsed.plan(outputs, tables, budget) }
+            assertEquals("maxSeconds", error.limit)
+        }
     }
 
     @Test
