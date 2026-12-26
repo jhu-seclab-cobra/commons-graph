@@ -25,6 +25,7 @@ internal class IStorageTest {
         private val nodeProps: Map<String, IValue>,
         private val edgeProps: Map<String, IValue>,
     ) : IStorage {
+        override val origin = StorageOrigin.create()
         override val nodeIDs: Set<Int> get() = error("unused")
         override val edgeIDs: Set<Int> get() = error("unused")
         override val metaNames: Set<String> get() = error("unused")

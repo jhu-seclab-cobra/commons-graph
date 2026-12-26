@@ -1,9 +1,8 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.RESERVED_NODE_PROPS
-import edu.jhu.cobra.commons.graph.storage.ContentStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
-import edu.jhu.cobra.commons.graph.storage.StorageDelegate
+import edu.jhu.cobra.commons.graph.storage.StorageOrigin
 import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-entity.md#abcnode
@@ -33,6 +32,10 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
     protected lateinit var storage: IStorage
         private set
 
+    /** The logical row origin captured by [bind]. */
+    final override lateinit var origin: StorageOrigin
+        private set
+
     /** The storage-internal Int ID, injected by the graph layer via [bind]. */
     override var storageId: Int = -1
         internal set
@@ -48,6 +51,7 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
         nodeId: NodeID,
     ) {
         this.storage = storage
+        this.origin = storage.origin
         this.storageId = storageId
         this.nodeId = nodeId
     }
@@ -57,30 +61,8 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
 
     abstract override val type: Type
 
-    /**
-     * Checks whether the storage or its decorated content view owns this node's row.
-     *
-     * @param target The storage to compare.
-     * @return True if storage matches, false otherwise.
-     */
-    public fun doUseStorage(target: IStorage): Boolean {
-        if (target === storage) return true
-        val bound = storage.resolveRowOwner()
-        val other = target.resolveRowOwner()
-        if (bound === other) return true
-        if (bound !is ContentStorage || other !is ContentStorage) return false
-        return (bound.interpretation ?: bound.registered) === (other.interpretation ?: other.registered)
-    }
-
-    private fun IStorage.resolveRowOwner(): IStorage {
-        var current = this
-        while (current is StorageDelegate) {
-            // Logical rows belong to the interpretation, even when its base is shared.
-            (current as? ContentStorage)?.interpretation?.let { return it }
-            current = current.delegate
-        }
-        return current
-    }
+    /** Returns whether [target] shares the logical rows of the storage bound to this node. */
+    public fun doUseStorage(target: IStorage): Boolean = origin === target.origin
 
     override fun get(name: String): IValue? {
         if (name in RESERVED_NODE_PROPS) return null

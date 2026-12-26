@@ -4,6 +4,13 @@ Layered Storage: the composition of an immutable Frozen layer and a mutable Acti
 
 ---
 
+## Logical rows
+
+### Storage origin
+- **Definition:** The identity shared by Storage instances in which each logical row number denotes the same row.
+- **Example:** A row read through `StorageAccess` and through its underlying `LayeredStorageImpl` → one Storage origin.
+- **Source:** `storage/StorageOrigin.kt` `StorageOrigin`; `storage/IStorage.kt` `IStorage`; `IGraph.kt` `NodeIdentity`
+
 ## Layered Storage
 
 ### Layered Storage

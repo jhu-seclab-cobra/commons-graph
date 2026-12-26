@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.storage.StorageOrigin
 import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-graph.md#igraph
@@ -22,12 +23,22 @@ public interface IGraph<N : AbcNode, E : AbcEdge> {
 
     public fun addNode(withID: NodeID): N
 
+    /**
+     * Registers the existing row of [from] and marks ownership without reading or setting its type.
+     *
+     * @throws IllegalArgumentException for a foreign origin, wrong registered row or wrong stored ID.
+     * @throws EntityNotExistException if the requested row is absent on first claim.
+     */
     context(scope: GraphWrite<*>)
     public fun claimNode(from: NodeIdentity): N
 
     public fun getNode(whoseID: NodeID): N?
 
-    /** Reads an existing row by identity without claiming it or changing graph membership. */
+    /**
+     * Reads the existing row of [from] without claiming it or changing graph membership.
+     *
+     * @throws IllegalArgumentException for a foreign origin, wrong registered row, missing row or wrong stored ID.
+     */
     public fun readNode(from: NodeIdentity): N
 
     /** The ID registered for this logical row in this graph, without reading node content. */
@@ -114,10 +125,16 @@ public interface IGraph<N : AbcNode, E : AbcEdge> {
     // endregion
 }
 
-/** The existing identity of a stored node, without property or storage mutation. */
+/** A stored node's identity. Copy all three fields from the same node to retain its logical row. */
 public interface NodeIdentity {
+    /** The application identifier stored at [storageId]. */
     public val id: NodeID
+
+    /** The logical row number within [origin]. */
     public val storageId: Int
+
+    /** The origin of the storage or interpretation view that supplied this row. */
+    public val origin: StorageOrigin
 }
 
 /** Fixed node content as data; setters and the backing storage belong to the owner. */

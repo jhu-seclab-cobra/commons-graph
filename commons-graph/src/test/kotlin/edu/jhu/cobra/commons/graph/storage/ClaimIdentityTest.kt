@@ -43,6 +43,7 @@ internal class InterpretationClaimIdentityTest : ClaimIdentity() {
         val missing = object : NodeIdentity {
             override val id = "missing"
             override val storageId = 0
+            override val origin = view.origin
         }
         checkMissingRow(view, missing)
     }

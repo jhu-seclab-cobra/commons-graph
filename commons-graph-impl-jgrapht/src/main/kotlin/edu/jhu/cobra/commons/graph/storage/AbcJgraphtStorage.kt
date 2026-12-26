@@ -19,6 +19,8 @@ private val operationLogger = KotlinLogging.logger {}
  */
 @Suppress("TooManyFunctions")
 public abstract class AbcJgraphtStorage protected constructor() : IStorage {
+    final override val origin: StorageOrigin = StorageOrigin.create()
+
     private var nodeCounter: Int = 0
     private var edgeCounter: Int = 0
 

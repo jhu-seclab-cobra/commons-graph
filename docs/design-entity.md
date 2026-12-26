@@ -88,7 +88,9 @@ Code: `AbcNode.kt`
 **State / Fields:**
 
 ```kotlin
-abstract class AbcNode : AbcEntity() {
+abstract class AbcNode : AbcEntity(), ReadableNode {
+    final override lateinit var origin: StorageOrigin
+        private set
     var storageId: Int                         // injected by bind()
     lateinit var nodeId: NodeID                // injected by bind()
     internal fun bind(storage: IStorage, storageId: Int, nodeId: NodeID)
@@ -100,8 +102,8 @@ abstract class AbcNode : AbcEntity() {
 - `storageId` -- the storage-internal `Int` ID, injected via `bind()`; used for all storage operations
 - `nodeId` -- the user-provided `NodeID`, injected via `bind()`
 - `id` -- returns `nodeId`
-- `bind()` -- post-construction injection of storage reference, storage ID, and node ID
-- `doUseStorage(target)` recognizes the bound storage and its decorators. It compares the [row owners](spec-row-ownership.md#steps) of both bindings, preserving the logical rows of each interpretation view.
+- `bind()` stores the Storage reference, its [Storage origin](design-storage.md#storageorigin), the logical row and the Node ID together. A copy of the identity retains the same `origin` reference.
+- `doUseStorage(target)` returns `origin === target.origin`. It reads no row and accepts decorators that preserve the logical rows of the bound Storage.
 - Property access filters the reserved graph-layer properties (`PROP_NODE_ID`, `PROP_OWNERS`) from all user-facing APIs
 
 ---

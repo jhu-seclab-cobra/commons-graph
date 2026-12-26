@@ -40,6 +40,8 @@ public interface GraphWriter {
 public class StorageAccess(
     private val storage: LayeredStorage,
 ) : LayeredContentStorage, ContentAccess {
+    override val origin: StorageOrigin = storage.origin
+
     private val guard = StorageAccessGuard(requireNotNull(storage.criticalSectionLock) { "Storage requires a guard" })
     private val typed = (storage as? LayeredStorageImpl)?.takeIf { it.hasRegisteredSchema }
 

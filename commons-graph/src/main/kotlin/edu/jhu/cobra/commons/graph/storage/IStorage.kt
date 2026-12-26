@@ -19,6 +19,9 @@ import java.util.concurrent.locks.Lock
  */
 @Suppress("TooManyFunctions")
 public interface IStorage : Flushable {
+    /** Stable identity of these logical rows. Row-preserving decorators forward the same reference. */
+    public val origin: StorageOrigin
+
     /** Binds a physical-layer schema; flat stores have no inherited family and need no binding. */
     public fun bindPropertyFamilies(families: EdgePropertyFamilies): Unit {}
 

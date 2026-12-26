@@ -10,6 +10,10 @@ storage; while a buffer is open every write lands in the innermost one. Plain re
 writes in order and see each held buffer's added nodes with their properties. Inside a buffer, only a node the innermost
 buffer added can be deleted, because a node deleted from the storage never comes back.
 
+Each `InterpretationStorage` creates one [Storage origin](design-storage.md#storageorigin) for its logical rows.
+The origin survives buffer publication. Two views of one base have distinct origins even when both expose the same
+row number and Node ID. A row-preserving decorator of a view forwards that view's origin.
+
 - The parts that only held buffers use (the held registry, the supplied reads and the publication merge laws) are built
   at the first holdable open or supplied read.
 - A layer read of one edge follows what publication would leave: an edge a buffer added or changed is in the active layer

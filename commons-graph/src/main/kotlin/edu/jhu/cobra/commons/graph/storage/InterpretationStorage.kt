@@ -39,6 +39,8 @@ public class InterpretationStorage(
     ExactAdjacencyStorage,
     SuppliedEdgeReads,
     ContentAccess by base.registered {
+    override val origin: StorageOrigin = StorageOrigin()
+
     private val nodeIds = LogicalIds()
     private val edgeIds = LogicalIds()
     private val listeners = CopyOnWriteArrayList<RevertListener>()

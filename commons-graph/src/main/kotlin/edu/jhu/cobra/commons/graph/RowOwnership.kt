@@ -13,7 +13,7 @@ internal inline fun IStorage.hasNodeAt(row: Int, id: () -> NodeID): Boolean =
  * Whether the row of [node] lies in this graph's storage and is held as the caller requires, and whether the row has
  * the role the caller tests. The checks run in this order and stop at the first that fails:
  *
- * 1. [node] and [storage] have the same row owner under [AbcNode.doUseStorage];
+ * 1. [node] and the graph share the same storage origin under [AbcNode.doUseStorage];
  * 2. the row [AbcNode.storageId] exists in [storage];
  * 3. that row carries the ID of [node];
  * 4. the claim holds: when this graph has a node of the ID of [node], that node is at the same row; when it has none,
@@ -22,9 +22,9 @@ internal inline fun IStorage.hasNodeAt(row: Int, id: () -> NodeID): Boolean =
  *
  * [roleMatches] runs once and last, so it reads a row that exists, carries the ID and holds the claim. It reads the
  * row of [storage]; a property the node's wrapper overrides plays no part. The function reads and writes nothing else.
- * Cost: one pass along each delegate chain, one row probe, one ID read, one node lookup and one [roleMatches] call.
+ * Cost: one origin comparison, one row probe, one ID read, one node lookup and one [roleMatches] call.
  *
- * @param node The node to test; it may belong to another graph on the same storage chain.
+ * @param node The node to test; it may belong to another graph sharing the same logical rows.
  * @param requireClaim Whether a node this graph has not registered fails the claim.
  * @param roleMatches The role test of the caller for the row of [node]; it accepts every row by default.
  */

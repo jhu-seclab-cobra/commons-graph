@@ -2,7 +2,7 @@
 
 ## Design Overview
 
-- **Classes**: `IStorage`, `IStorage.EdgeStructure`, `IRevertibleStorage`, `RevertListener`, `RevertNotice`, `StorageEntityIds`, `NativeStorageImpl`, `NativeConcurStorageImpl`, `LayeredStorageImpl`
+- **Classes**: `StorageOrigin`, `IStorage`, `IStorage.EdgeStructure`, `IRevertibleStorage`, `RevertListener`, `RevertNotice`, `StorageEntityIds`, `NativeStorageImpl`, `NativeConcurStorageImpl`, `LayeredStorageImpl`
 - **Relationships**: `NativeStorageImpl` implements `IStorage`; `NativeConcurStorageImpl` implements `IStorage`; `IRevertibleStorage` extends `IStorage`; `LayeredStorageImpl` implements `IRevertibleStorage` (composes an internal `ActiveLayer` + at most one `FrozenLayer` wrapping a frozen `IStorage`) and notifies registered `RevertListener`s
 - **Abstract**: `IStorage` (implemented by all storage types); `IRevertibleStorage` (implemented by `LayeredStorageImpl`); `RevertListener` (implemented by graph and poset caches); per-backend bases `AbcJgraphtStorage`, `AbcMapDBStorage`, `AbcNeo4jStorage` (each extended by a plain and a concurrent subclass)
 - **Exceptions**: `GraphException` (base for storage and merge failures); `EntityNotExistException` raised on missing entity access; `FrozenLayerModificationException` raised when deleting a frozen-layer node
@@ -20,13 +20,12 @@ Completion records follow [Storage operation logging](design-storage-logging.md)
 
 ## Class / Type Specifications
 
+### StorageOrigin
+Public `StorageOrigin` in the core module represents a [Storage origin](glossary/glossary-storage.md#storage-origin) by reference. It holds no Storage and grants no access. Its constructor is internal. Public `StorageOrigin.create(): StorageOrigin` returns a fresh instance for Storage implementations in other modules, including the three [backend bases](#backend-base-classes). Code: `storage/StorageOrigin.kt`
 ### IStorage
-
 **Responsibility:** Minimum capability contract for all storage backends. All entity IDs are auto-generated `Int` values. Extends `Flushable` for persistent backends. `IStorage` promises no iteration order for the maps `getNodeProperties` and `getEdgeProperties` return. `NativeStorageImpl` and `NativeConcurStorageImpl` iterate an entity's properties in the order their names were first set; a name deleted and set again moves to the end. `LayeredStorageImpl` promises no order for any of its property reads. Code: `storage/IStorage.kt`
 
-**Methods:**
-
-Implemented compatibility signatures: [Storage API](llms/storage.md#istorage-extends-flushable).
+Each physical or layered implementation creates one stable `override val origin: StorageOrigin` per instance. `StorageAccess` and its compatibility view expose the underlying origin. A row-preserving `StorageDelegate` forwards `delegate.origin` even when it replaces `registered`. An [interpretation view](design-storage-interpretation.md#overlay-view) assigns its own logical rows. See [Storage API](llms/storage.md#istorage-extends-flushable).
 
 | Method | Behavior | Input | Output | Errors |
 |--------|----------|-------|--------|--------|
@@ -186,11 +185,12 @@ import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 
 val storage = LayeredStorageImpl()
+val origin = storage.origin
 val node = storage.addNode()
 storage.freeze()
 storage.addNode()
 storage.atomic { storage.clearActiveLayer() }
-check(storage.nodeIDs == setOf(node))
+check(storage.origin === origin && storage.nodeIDs == setOf(node))
 ```
 
 For the planned array and typed adjacency implementation, register keys/kinds before constructing `ArrayStorage(schema)`; use its writer to add endpoints and an edge, then consume `incoming(node, kind)` and `property(entity,key)` within `GraphReader.read`. The selected immutable payload remains valid after return; a borrowed reader does not. `snapshotProperties` produces a fixed captured image before a later writer update.

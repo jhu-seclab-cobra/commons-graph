@@ -22,9 +22,9 @@ fun connect(graph: IGraph<*, *>): String {
 
 - **`val nodeIDs: Set<NodeID>`** -- All node IDs in the graph.
 - **`addNode(withID: NodeID): N`** — Registers a Node under `StrVal(withID).core`. Raises `EntityAlreadyExistException` for a duplicate [identifier](#gotchas).
-- Keep a bare `NodeIdentity` on its original Storage. [A copied row and ID cannot distinguish stores](../design-graph.md#open-gaps).
-- **`claimNode(from: NodeIdentity): N`** — Registers an existing row. A bound Node from another Storage or a mismatched row or ID raises `IllegalArgumentException`. A missing row on first claim raises `EntityNotExistException`.
-- **`readNode(from: NodeIdentity): N`** — Reads an existing row without claiming it; raises `IllegalArgumentException` for absent or mismatched identity.
+- Pass a Node or a [copy of its identity](entity.md#abcnode-abstract-class-extends-abcentity) from the same [Storage origin](storage.md#istorage-extends-flushable). `readNode`, `claimNode` and `claimTyped` reject another origin before checking the registered row, even for equal IDs and row numbers. This comparison reads no Storage row.
+- **`claimNode(from: NodeIdentity): N`** — Registers an existing row and marks ownership without checking or setting the type. A foreign origin, wrong registered row or wrong stored ID raises `IllegalArgumentException`. A missing row on first claim raises `EntityNotExistException`.
+- **`readNode(from: NodeIdentity): N`** — Reads without claiming the row. A foreign origin, wrong registered row, missing row or wrong stored ID raises `IllegalArgumentException`.
 - **`resolveNodeId(storageId: Int): NodeID?`** — Returns a registered application identifier or null.
 - **`getNode(whoseID: NodeID): N?`** -- Retrieve a node by ID. Returns `null` if absent.
 - **`containNode(whoseID: NodeID): Boolean`** -- Check node existence.
@@ -53,9 +53,11 @@ fun connect(graph: IGraph<*, *>): String {
 - **`findAncestor(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N?`** — Returns the first matching ancestor in breadth-first order along incoming Edges accepted by `edgeCond`, or `null` if none. Both predicates must be read-only.
 - **`findDescendant(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N?`** — Returns the first matching descendant in breadth-first order along outgoing Edges accepted by `edgeCond`, or `null` if none. Both predicates must be read-only.
 
-- `graph.storage.atomic { graph.claimTyped(from, type, typeProperty) }` claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
+- **`claimTyped(from: NodeIdentity, type: T, typeProperty: TypeProperty<N, T>): N`** — Applies the checks and errors of `claimNode` first. Sets the type on first registration. A matching repeat returns the registered Node. A conflicting type raises `GraphStructureException` without writing. Use `graph.storage.atomic { graph.claimTyped(from, type, typeProperty) }`.
+- On an unregistered ID, all three operations check existence once. If present, `readNode` reads the stored ID once. Both claims read it once for a copy and skip it for a bound Node. A successful first claim reads the owners once and writes only a missing mark. A first typed claim also reads the type once and writes it only on change.
+- On a registered ID at the same row, `readNode` and `claimNode` read no row. `claimTyped` reads only the type, once. A registered ID at another row fails before any row read. See [identity checks](../design-graph.md#abcmultiplegraph).
 - `edgeTagsOf(types, unset)` in the Graph package collects the enum names except the supplied default.
-- **`AbcMultipleGraph(storage: IStorage, graphId: String, importedNodeOrder: List<Int>? = null)`** — Each Graph object restores its own Node registry at construction. `AbcSimpleGraph` takes the same arguments.
+- **`AbcMultipleGraph(storage: IStorage, graphId: String, importedNodeOrder: List<Int>? = null)`** — The constructor restores the registry once and installs one listener on revertible Storage. The first lookup does no scan. The next cache access after a revert applies pending Edge notices under the lock. `AbcSimpleGraph` takes the same arguments.
 - **`protected abstract fun newNodeObj(): N`** -- Factory for an unbound node instance.
 - **`protected abstract fun newEdgeObj(): E`** -- Factory for an unbound edge instance.
 - **`protected open fun isEdgeVisible(edge: E): Boolean`** -- Declare enumerated edge visibility here; do not hide edges in whole-adjacency overrides.
@@ -153,9 +155,11 @@ fun connect(graph: IGraph<*, *>): String {
 - `AbcSimpleGraph` enforces one visible edge per direction per node pair. The `tag` distinguishes the edge but the constraint is on `(src, dst)`.
 - The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
 - When two Graph objects share the same Storage and `graphId`, adding a Node through one leaves the other’s registry unchanged. To read the new Node, construct a new object with the same Storage and `graphId`.
-- Pass imported Storage IDs in `importedNodeOrder` to list owned Nodes in that order, followed by all remaining owned Nodes in Storage order.
+- Pass imported Storage IDs in `importedNodeOrder` to list owned Nodes in that order, followed by all remaining owned Nodes in Storage order. Each owned row costs one owner read and one ID read. An unowned row costs one owner read during the scan and one more if supplied in the list.
 - `AbcMultipleGraph` member queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
-- Import `edu.jhu.cobra.commons.graph.storage.readExactOutgoing`. The [extension](../design-adjacency-reads.md#exactoutgoingread) selects Edge IDs at the call but reads destinations during iteration. Consume it inside the same critical section, as in `graph.storage.atomic { graph.readExactOutgoing(projection, source, kinds, key)?.toList() }`. An observer that captures each Edge itself takes only `edgeIds` from the result.
+- Import `edu.jhu.cobra.commons.graph.storage.readExactOutgoing`. If starting from a Node ID, resolve it with `getNode` first and stop on a miss. The [extension](../design-adjacency-reads.md#exactoutgoingread) accepts a resolved row directly.
+- **`readExactOutgoing(projection: AdjacencyProjection, source: Int, kinds: () -> Set<IValue>, key: IValue, supplied: (Set<IValue>) -> Set<Int>? = { null }): ExactOutgoingRead?`** — Without a matching index, returns `null` for a caller scan and invokes neither callback. Otherwise it calls `kinds` once and `supplied` once with that result. Only a `null` answer uses the index. An empty set means no matches.
+- Consume the result under the lookup lock, as in `graph.storage.atomic { graph.readExactOutgoing(projection, source, kinds, key)?.toList() }`. Each iteration reads one structure per selected Edge, skips unregistered destinations and preserves repeated registered destinations. Reading only `edgeIds` resolves none. Callback and Storage failures propagate unchanged.
 - On thread-safe Storage, individual Graph and Label hierarchy operations are atomic. A lazy labeled traversal can span several operations. Keep each check and its action together as in `graph.storage.atomic { if (!graph.containNode(id)) graph.addNode(id) }`.
 - Entities in a snapshot read storage live. On an entity that another thread has deleted, property access raises `EntityNotExistException`.
 - Share a graph across threads only when its storage is thread-safe (`graph.storage.criticalSectionLock != null`); its Label hierarchy Storage must be thread-safe or externally synchronized. Concurrent-use constraints: [Storage Gotchas](storage.md#gotchas).

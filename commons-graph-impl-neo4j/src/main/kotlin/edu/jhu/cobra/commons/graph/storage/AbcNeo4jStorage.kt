@@ -31,6 +31,8 @@ public abstract class AbcNeo4jStorage protected constructor(
     private val graphPath: Path,
 ) : IStorage,
     AutoCloseable {
+    final override val origin: StorageOrigin = StorageOrigin.create()
+
     private val managementService: DatabaseManagementService by lazy {
         if (graphPath.notExists()) graphPath.createDirectories()
         DatabaseManagementServiceBuilder(graphPath).build()

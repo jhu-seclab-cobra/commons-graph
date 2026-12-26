@@ -48,6 +48,8 @@ public class LayeredStorageImpl(
     override val tagGroup: (String) -> String,
     private val frozenLayerFactory: () -> IStorage = { NativeStorageImpl(tagGroup = tagGroup) },
 ) : LayeredStorage {
+    override val origin: StorageOrigin = StorageOrigin()
+
     /** Constructs layered storage with the property keys registered in [schema] and no edge property families. */
     public constructor(
         schema: StorageSchema,

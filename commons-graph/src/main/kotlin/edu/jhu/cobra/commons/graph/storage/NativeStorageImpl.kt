@@ -25,6 +25,8 @@ public class NativeStorageImpl(
     projection: AdjacencyProjection? = null,
     override val tagGroup: (String) -> String = IDENTITY_TAG_GROUP,
 ) : ExactAdjacencyStorage {
+    override val origin: StorageOrigin = StorageOrigin()
+
     private val pairs = EdgePairIndex()
     private val tagAdjacency = TagAdjacencyIndex(tagGroup)
     private val exact = projection?.let(::ExactAdjacencyIndex)

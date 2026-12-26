@@ -40,9 +40,10 @@ fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
 ### `AbcNode` (abstract class, extends `AbcEntity`)
 
 - **`val nodeId: NodeID`** -- User-provided node identifier (same as `id`).
-- **`val storageId: Int`** -- Pass the Node as a `NodeIdentity` to `claimNode` or `readNode`. Use `graph.resolveNodeId(storageId)` to find a registered `NodeID` or get `null`.
+- **`val storageId: Int`** — The logical row. Use `graph.resolveNodeId(storageId)` to find the registered `NodeID` or get `null`.
+- **`val origin: StorageOrigin`** — When copying a `NodeIdentity`, retain this reference alongside `id` and `storageId` from the same Node. Pass the copy to `readNode`, `claimNode` or `claimTyped`.
 - **`abstract val type: AbcNode.Type`** -- Node type. Subclasses implement `AbcNode.Type` as an enum.
-- **`fun doUseStorage(target: IStorage): Boolean`** -- Compare both row owners through row-preserving decorators. Distinct interpretation views use separate rows.
+- **`fun doUseStorage(target: IStorage): Boolean`** — Returns whether `target.origin` is the same reference as `origin`, including through row-preserving decorators.
 
 ### `AbcEdge` (abstract class, extends `AbcEntity`)
 

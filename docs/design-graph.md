@@ -19,13 +19,11 @@ A node ID is its canonical text, the `core` of `StrVal(id)` (commons-value `StrV
 Public `GraphWrite<G : Any>` has a private constructor. `GraphWrite.atomic(graph, action)` supplies a graph member and `IStorage.atomic(action)` supplies a Storage caller with a fresh context inside `criticalSection`, including on reentry and when there is no lock. Each returns the callback result and expires only its own context in `finally`. Earlier writes survive failure.
 `checkWrite()` throws `IllegalStateException` outside the callback or on another thread. Passing an expected Storage also checks identity. Generic operations require `GraphWrite<*>` and check lifetime and thread before locking or returning early. A live context from another Storage suffices and does not lock the target for the caller. Code: `GraphWrite.kt`
 ### IGraph
-
-`NodeIdentity` exposes the existing `id: NodeID` and logical `storageId: Int` without a writer. `ReadableNode` adds the node type and read-only fixed-property queries (`get`, `contains`, `asMap`). `AbcNode` implements these contracts; a graph claim needs only `NodeIdentity` and reuses the same cache and owner-mark operation. No additional registry or source wrapper is allocated. Code: `IGraph.kt`
+Public `NodeIdentity` in the core module exposes `id: NodeID`, logical row `storageId: Int` and `origin: StorageOrigin`. A copy takes all three from the same Node. `ReadableNode` adds the type and read-only property queries (`get`, `contains`, `asMap`). [AbcNode](design-entity.md#abcnode) binds all three fields without exposing a writer through either interface. Code: `IGraph.kt`
 
 **Responsibility:** Domain-facing contract defining node/edge CRUD and structural traversal. Edges are identified by their `(src: NodeID, dst: NodeID, tag: String)` triple.
 
-**State / Fields:**
-- `nodeIDs: Set<NodeID>` -- all node IDs in the graph
+**State / Fields:** `nodeIDs: Set<NodeID>` holds the registered IDs.
 
 **Methods:**
 
@@ -61,9 +59,9 @@ interface IGraph<N : AbcNode, E : AbcEdge> {
 | Method | Behavior | Input | Output | Errors |
 |--------|----------|-------|--------|--------|
 | `addNode` | Creates a new storage row marked as owned by this graph and registers the node in this graph under the canonical text of `withID` | `withID`: NodeID | `N` | `EntityAlreadyExistException` if exists |
-| `claimNode` | Registers an existing storage row in this graph, marking it as owned by this graph, without creating a new row. A bound Node and the Graph must have the same [row owner](spec-row-ownership.md#steps). A registered ID must match the supplied row. On first claim a bare identity must match the stored ID. The same checks apply to typed claims and reads. | `from`: NodeIdentity, its existing ID and logical row; AbcNode implements this read-only contract | `N` | `IllegalArgumentException` for mismatched identity, `EntityNotExistException` for a missing row on first claim |
+| `claimNode` | Returns the registered Node or registers the existing row and marks this Graph as an owner. Leaves the type alone. | `from: NodeIdentity` | `N` | `IllegalArgumentException` for a foreign origin, wrong registered row or wrong stored ID. `EntityNotExistException` names the requested row if missing on first claim. |
 | `getNode` | Retrieves a node by ID | `whoseID`: NodeID | `N?` | -- |
-| `readNode` | Reuses the registered wrapper, or reads the given existing row through the node factory without claiming it; no owner write, registry insertion or scan | existing ID and logical row | `N` | `IllegalArgumentException` if the row is absent or its identity differs |
+| `readNode` | Returns the registered Node or binds a wrapper to the existing row without registration or owner writes. | `from: NodeIdentity` | `N` | `IllegalArgumentException` for a foreign origin, wrong registered row, missing row or wrong stored ID |
 | `resolveNodeId` | Reads the existing row-to-node entry in this graph's registry; no content read, allocation, scan or second mapping | logical row | `NodeID?`, null for a row this graph has not registered | -- |
 | `containNode` | True exactly when this Graph has registered the ID | `whoseID: NodeID` | `Boolean` | -- |
 | `delNode` | Removes all associated edges then the node | `whoseID`: NodeID | -- | -- |
@@ -94,7 +92,9 @@ AbcMultipleGraph
 
 **Shared Storage.** Multiple graph instances may share a single `IStorage`. See `model.md` for shared-storage semantics and ownership invariants.
 
-**Typed claims.** With the same context as `claimNode`, `AbcMultipleGraph.claimTyped(from, type, typeProperty)` returns the Node for the supplied identity. It registers a first claim and sets the supplied [TypeProperty](design-edge-type-property.md#typeproperty) in one Storage critical section. A repeat reads the property under the same lock. An equal type succeeds without a write. A different type raises `GraphStructureException` and leaves the original type intact. The missing-row rule of `claimNode` applies.
+**Identity checks.** Inside `withCache`, `registeredNode` first requires `from.origin === storage.origin` for every identity, before looking up the ID. A foreign [Storage origin](design-storage.md#storageorigin) or a registered ID at another row fails without row reads or writes. An unregistered `readNode` tests existence once and reads the stored ID once if present. A first claim tests existence once, then reads the stored ID once for a bare identity only. A successful first claim reads the owner set once and writes it only if the owner is absent. For a registered ID at the same row, `readNode` and `claimNode` need no row access.
+
+**Typed claims.** Public `claimTyped(from: NodeIdentity, type: T, typeProperty: TypeProperty<N, T>): N` takes the same write context as `claimNode` and applies its identity checks and errors first. In the same critical section a first claim sets the [type](design-edge-type-property.md#typeproperty) with one read and at most one write. A repeat reads the type once, returning the registered Node if it matches or raising `GraphStructureException` without writing if it differs.
 
 Node/edge CRUD and structural queries run inside `storage.criticalSection` (`design-storage.md`), so each is atomic against other callers sharing a thread-safe storage. Structural member queries materialize their sequences inside the critical section. The [exact outgoing extension](design-adjacency-reads.md#exactoutgoingread) selects Edge IDs at the call and resolves destinations during iteration. Pure merge-law declarations read no storage and require no storage lock.
 
@@ -102,7 +102,7 @@ Node/edge CRUD and structural queries run inside `storage.criticalSection` (`des
 
 Public `AbcMultipleGraph.findAncestor(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N?` and `findDescendant` with the same parameters return the first matching Node in [traversal order](spec-graph.md#bfs-traversal-descendants--ancestors), or null for an absent start or no match. Predicates run under the same guard and must leave the graph unchanged. For example, after adding the example Edge, `graph.findAncestor("b") { it.id == "a" }` returns Node `a`.
 
-**Revert coherence.** The constructor takes `storage: IStorage`, `graphId: String` and `importedNodeOrder: List<Int>? = null`. In one Storage critical section it creates the cache, restores its registry once and registers one listener on `IRevertibleStorage`. Restoration uses the constructor arguments and invokes no subclass factory. The first lookup reads the registry without another scan.
+**Revert coherence.** The constructor takes `storage: IStorage`, `graphId: String` and `importedNodeOrder: List<Int>? = null`. In one Storage critical section it creates the cache, restores its registry once and registers one listener on `IRevertibleStorage`. Restoration uses the constructor arguments and invokes no subclass factory. With an imported order, each listed row incurs one owner read and each owned row one ID read. The Storage scan skips registered rows, so it reads the owner again for each listed unowned row and reads no ID for that row. The first lookup does no further scan.
 
 The listener evicts removed Nodes and Edge wrappers and reconciles restored Nodes with the registry using the construction test (owner mark and text ID). It records restored Edge IDs and the IDs of Edges incident to newly registered Nodes in one pending set per cache. It calls no overridable Graph method, so a revert during subclass construction cannot read uninitialized fields.
 
@@ -119,7 +119,7 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 
 `lookupNodeId(id)` returns the stored text ID or null when the row has no text ID. `getNodeId(id)` requires that ID and raises `IllegalStateException` otherwise. Neither read requires registration in a particular Graph. Callers filtering stored properties use `AbcMultipleGraph.RESERVED_NODE_PROPS` to exclude identity and ownership.
 
-`addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. Construction restores rows marked with this Graph's ID. A row with no owner set belongs to no graph. `AbcSimpleGraph` forwards the optional imported Storage IDs to the base constructor. It registers owned rows in that order, then the remaining owned rows in Storage order. See `spec-graph.md` for the mark/rebuild algorithm. The internal `NodeOwners` reuses one immutable `StrVal` per graph for reads and writes. When the owner is absent it copies the existing members directly into one new `SetVal` before appending the owner. Each row owns its mutable set. Its `LAW` merges the owner sets of several writers with `memberMergeLaw` without removals, and a created key with no owner stays present as the empty set. `nodeOwnersKey` is the schema key of the same property; it decodes to `OwnerNames`, an unmodifiable copy of the graph IDs in stored order, and raises `IllegalArgumentException` for a value that is no set of texts.
+`addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. Construction restores rows marked with this Graph's ID. A row with no owner set belongs to no graph. `AbcSimpleGraph` forwards the optional imported Storage IDs to the base constructor. It registers owned rows in that order, then the remaining owned rows in Storage order. The internal `NodeOwners` reuses one immutable `StrVal` per graph for reads and writes. When the owner is absent it copies the existing members directly into one new `SetVal` before appending the owner. Each row owns its mutable set. Its `LAW` merges the owner sets of several writers with `memberMergeLaw` without removals, and a created key with no owner stays present as the empty set. `nodeOwnersKey` is the schema key of the same property; it decodes to `OwnerNames`, an unmodifiable copy of the graph IDs in stored order, and raises `IllegalArgumentException` for a value that is no set of texts.
 ### AbcSimpleGraph
 
 **Responsibility:** Graph variant enforcing at most one visible edge per directed `(src, dst)` pair. Extends `AbcMultipleGraph`. Node CRUD and traversal operations are inherited; label operations require `PosetTrait`. Code: `AbcSimpleGraph.kt`
@@ -192,9 +192,9 @@ check(graph.addEdge("a", "b", "calls").dstNid == "b")
 check(graph.getIncomingEdges("b", "calls", limit = 1).single().srcNid == "a")
 check(graph.getOutgoingEdges("a", "calls", limit = 1).single().dstNid == "b")
 graph.storage.atomic { graph.delEdge("a", "b", "calls") }
+check(graph.readNode(graph.addNode("c")).origin === graph.storage.origin)
 ```
 
 ## Open Gaps
 
-- **Origin of a copied identity.** [Claiming a Node](spec-graph.md#steps--mark) must reject a different Storage. A bare `NodeIdentity` carries only the ID and row. If two independent stores each have `"same"` at row 0, `claimNode` accepts a copy from the other store and can mark the local row. `readNode` and `claimTyped` share this check. Each Storage must give its identities a stable origin that copies retain and row-preserving decorators forward, checked before lookup or mutation.
 - [Other open questions](design-gaps-graph.md).

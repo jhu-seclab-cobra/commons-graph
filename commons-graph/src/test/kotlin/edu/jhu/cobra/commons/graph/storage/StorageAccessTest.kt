@@ -1,5 +1,6 @@
 /*
  * Storage capability adapter acceptance.
+ * - compatibility keeps the layered origin and each interpretation has its own — checks identity across a freeze.
  * - should expire scopes and iterators on every exit: lifetime, thread confinement, prior writes and guard release.
  * - should reject every mutation path in a read scope: no lock upgrade or mutation.
  * - should keep captured nested snapshots independent: admission, read and layer snapshots.
@@ -22,11 +23,27 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 internal class StorageAccessTest {
+    @Test
+    fun `compatibility keeps the layered origin and each interpretation has its own`() {
+        val layers = LayeredStorageImpl()
+        val origin = layers.origin
+        StorageAccess(layers).use { access ->
+            assertSame(origin, access.origin)
+            assertSame(origin, access.compatibility.origin)
+            val view = InterpretationStorage(access, ::graphWriteMerge)
+            assertNotSame(origin, view.origin)
+            assertNotSame(view.origin, InterpretationStorage(access, ::graphWriteMerge).origin)
+            access.writer.freeze()
+            assertSame(origin, access.origin)
+        }
+    }
+
     @Test
     fun `should expire scopes and iterators on every exit`() {
         StorageAccess(LayeredStorageImpl()).use { access ->

@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.PROP_NODE_ID
+import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.PROP_OWNERS
 import edu.jhu.cobra.commons.graph.GraphFixtures.EDGE_TAG_1
 import edu.jhu.cobra.commons.graph.GraphFixtures.EDGE_TAG_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_1
@@ -52,6 +54,9 @@ import kotlin.test.assertTrue
  * - `an incomplete import lists owned rows first then the other owned rows` — checks partial order and ownership
  * - `the first add rejects an existing owned id` — checks uniqueness before any lookup
  * - `concurrent first lookups share one restoration and listener` — checks construction and lookup costs
+ * - `only first claims query row existence for bound and copied identities` — counts ID, owner and type accesses
+ * - `foreign images and wrong registered rows fail before any row access` — counts rejected reads and writes
+ * - `a missing row stops before the stored ID and a wrong ID stops before ownership` — checks first-claim order
  * - `reopening restores nodes owned by this graph` — verifies selective restoration without any flush
  * - `reopening skips a row with no owner set` — verifies an unmarked row belongs to no graph
  * - `reopening restores a claimed node in both owners` — verifies a shared row loads in every owner
@@ -435,7 +440,18 @@ internal class AbcMultipleGraphSharedStorageTest {
             val counted = RestorationCounts(layers)
             val order = listOf(third.storageId, foreign.storageId, first.storageId)
             val graph = GraphFixtures.TestSimpleGraph(counted, importedNodeOrder = order)
+            val owned = listOf(PROP_OWNERS, PROP_NODE_ID)
+            val restored = mapOf(
+                first.storageId to owned,
+                second.storageId to owned,
+                third.storageId to owned,
+                foreign.storageId to listOf(PROP_OWNERS, PROP_OWNERS),
+            )
+            assertEquals(restored, counted.readsByRow())
             assertEquals(listOf(third.id, first.id, second.id), graph.nodeIDs.toList())
+            assertEquals(restored, counted.readsByRow())
+            assertEquals(0, counted.queries)
+            assertEquals(emptyList(), counted.writes)
             assertEquals(1, counted.scans)
             assertEquals(1, counted.listeners)
         }
@@ -457,7 +473,7 @@ internal class AbcMultipleGraphSharedStorageTest {
             val reopened = TestMultipleGraph(counted)
             assertEquals(1, counted.scans)
             assertEquals(1, counted.listeners)
-            assertEquals(2, counted.properties)
+            assertEquals(2, counted.reads.size)
             val start = CountDownLatch(1)
             val pool = Executors.newFixedThreadPool(2)
             try {
@@ -475,7 +491,7 @@ internal class AbcMultipleGraphSharedStorageTest {
             }
             assertEquals(1, counted.scans)
             assertEquals(1, counted.listeners)
-            assertEquals(2, counted.properties)
+            assertEquals(2, counted.reads.size)
         }
     }
 
@@ -487,18 +503,77 @@ internal class AbcMultipleGraphSharedStorageTest {
             val copy = object : NodeIdentity {
                 override val id = node.id
                 override val storageId = node.storageId
+                override val origin = node.origin
             }
             val field = TypeProperty<GraphFixtures.TestNode, Kind>("kind", Kind.SOURCE)
             for ((kind, identity) in mapOf("bound" to node, "copy" to copy)) {
                 val plain = TestMultipleGraph(counted, "plain-$kind")
                 val typed = TestMultipleGraph(counted, "typed-$kind")
-                val extra = if (identity is AbcNode) 0 else 1
-                counted.checkClaimReads(first = 1 + extra, repeat = 0) {
+                val first = if (identity is AbcNode) listOf(PROP_OWNERS) else listOf(PROP_NODE_ID, PROP_OWNERS)
+                counted.checkAccess(queries = 1, reads = listOf(PROP_NODE_ID)) { plain.readNode(identity) }
+                counted.checkAccess(queries = 1, reads = first, writes = listOf(PROP_OWNERS)) {
                     counted.atomic { plain.claimNode(identity) }
                 }
-                counted.checkClaimReads(first = 2 + extra, repeat = 1) {
+                counted.checkAccess {
+                    plain.readNode(identity)
+                    counted.atomic { plain.claimNode(identity) }
+                }
+                val writes = if (identity is AbcNode) listOf(PROP_OWNERS, "kind") else listOf(PROP_OWNERS)
+                counted.checkAccess(queries = 1, reads = first + "kind", writes = writes) {
                     counted.atomic { typed.claimTyped(identity, Kind.SINK, field) }
                 }
+                counted.checkAccess(reads = listOf("kind")) {
+                    counted.atomic { typed.claimTyped(identity, Kind.SINK, field) }
+                }
+                counted.checkAccess(reads = listOf("kind")) {
+                    assertFailsWith<GraphStructureException> {
+                        counted.atomic { typed.claimTyped(identity, Kind.SOURCE, field) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `foreign images and wrong registered rows fail before any row access`() {
+        LayeredStorageImpl().use { layers ->
+            val counted = RestorationCounts(layers)
+            val local = TestMultipleGraph(counted).addNode(NODE_ID_1)
+            val foreign = TestMultipleGraph(NativeStorageImpl()).addNode(local.id)
+            assertEquals(local.storageId, foreign.storageId)
+            val graph = TestMultipleGraph(counted, "target")
+            val image = object : NodeIdentity by foreign {}
+            val field = TypeProperty<GraphFixtures.TestNode, Kind>("kind", Kind.SOURCE)
+            fun reject(identity: NodeIdentity) = counted.checkAccess {
+                assertFailsWith<IllegalArgumentException> { graph.readNode(identity) }
+                counted.atomic {
+                    assertFailsWith<IllegalArgumentException> { graph.claimNode(identity) }
+                    assertFailsWith<IllegalArgumentException> { graph.claimTyped(identity, Kind.SINK, field) }
+                }
+            }
+            reject(image)
+            counted.atomic { graph.claimTyped(local, Kind.SOURCE, field) }
+            reject(image)
+            reject(TestMultipleGraph(counted, "other").addNode(local.id))
+        }
+    }
+
+    @Test
+    fun `a missing row stops before the stored ID and a wrong ID stops before ownership`() {
+        LayeredStorageImpl().use { layers ->
+            val counted = RestorationCounts(layers)
+            val source = TestMultipleGraph(counted)
+            val node = source.addNode(NODE_ID_1)
+            val graph = TestMultipleGraph(counted, "target")
+            val image = object : NodeIdentity by node {
+                override val id = NODE_ID_2
+            }
+            counted.checkAccess(queries = 1, reads = listOf(PROP_NODE_ID)) {
+                assertFailsWith<IllegalArgumentException> { counted.atomic { graph.claimNode(image) } }
+            }
+            counted.atomic { source.delNode(node.id) }
+            counted.checkAccess(queries = 1) {
+                assertFailsWith<EntityNotExistException> { counted.atomic { graph.claimNode(image) } }
             }
         }
     }
@@ -506,23 +581,37 @@ internal class AbcMultipleGraphSharedStorageTest {
     private class RestorationCounts(private val layers: LayeredStorageImpl) : IRevertibleStorage by layers {
         var scans = 0
         var listeners = 0
-        var properties = 0
+        private val rowReads = mutableListOf<Pair<Int, String>>()
+        val reads get() = rowReads.map { it.second }
+        val writes = mutableListOf<String>()
         var queries = 0
+
+        fun readsByRow() = rowReads.groupBy({ it.first }, { it.second })
 
         override fun containsNode(id: Int): Boolean {
             queries++
             return layers.containsNode(id)
         }
 
-        fun checkClaimReads(first: Int, repeat: Int, claim: () -> Unit) {
-            val previousQueries = queries
-            val previousReads = properties
-            claim()
-            assertEquals(previousQueries + 1, queries)
-            assertEquals(first, properties - previousReads)
-            claim()
-            assertEquals(previousQueries + 1, queries)
-            assertEquals(first + repeat, properties - previousReads)
+        fun checkAccess(
+            queries: Int = 0,
+            reads: List<String> = emptyList(),
+            writes: List<String> = emptyList(),
+            action: () -> Unit,
+        ) {
+            this.queries = 0
+            rowReads.clear()
+            this.writes.clear()
+            action()
+            assertEquals(queries, this.queries)
+            assertEquals(reads, this.reads)
+            assertEquals(writes, this.writes)
+        }
+
+        context(scope: GraphWrite<*>)
+        override fun setNodeProperties(id: Int, properties: Map<String, IValue?>) {
+            writes.addAll(properties.keys)
+            layers.setNodeProperties(id, properties)
         }
 
         override val nodeIDs: Set<Int>
@@ -533,7 +622,7 @@ internal class AbcMultipleGraphSharedStorageTest {
             }
 
         override fun getNodeProperty(id: Int, name: String): IValue? {
-            properties++
+            rowReads += id to name
             return layers.getNodeProperty(id, name)
         }
 

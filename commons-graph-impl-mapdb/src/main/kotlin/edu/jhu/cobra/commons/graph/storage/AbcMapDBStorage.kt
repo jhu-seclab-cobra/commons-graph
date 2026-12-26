@@ -25,6 +25,8 @@ public abstract class AbcMapDBStorage protected constructor(
     private val dbManager: DB,
 ) : IStorage,
     AutoCloseable {
+    final override val origin: StorageOrigin = StorageOrigin.create()
+
     private val metaProperties: MutableMap<String, IValue> =
         dbManager.hashMap("metaProps", Serializer.STRING, EntityPropertyMap.SERIALIZER_IVALUE).createOrOpen()
     private val nodeProperties = EntityPropertyMap(dbManager, "nodeProps")

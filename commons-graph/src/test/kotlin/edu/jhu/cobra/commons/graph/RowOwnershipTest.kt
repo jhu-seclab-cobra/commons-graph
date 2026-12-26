@@ -29,6 +29,7 @@ import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 internal class RowOwnershipTest {
@@ -55,8 +56,11 @@ internal class RowOwnershipTest {
 
     @Test
     fun `a node from a decorator shares the registered storage`() {
-        val decorator = object : ContentStorage by real {}
+        val decorator = object : ContentStorage by real {
+            override val registered = object : ContentAccess by real.registered {}
+        }
         val node = TestMultipleGraph(decorator, "decorated").addNode("a")
+        assertSame(real.origin, node.origin)
         assertEquals(node.storageId, receiver.readNode(node).storageId)
         assertTrue(receiver.holds(node, requireClaim = false))
         real.atomic { receiver.claimNode(node) }
@@ -71,6 +75,7 @@ internal class RowOwnershipTest {
         }
         val node = TestMultipleGraph(view, "source").addNode("a")
         val wrapped = TestMultipleGraph(decorator, "wrapped")
+        assertSame(view.origin, decorator.origin)
         assertEquals(node.storageId, view.atomic { wrapped.claimNode(node) }.storageId)
         assertTrue(wrapped.holds(node, requireClaim = true))
         assertFalse(node.doUseStorage(real))

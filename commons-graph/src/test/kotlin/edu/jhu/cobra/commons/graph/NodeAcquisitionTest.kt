@@ -11,7 +11,6 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.strVal
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -22,7 +21,6 @@ internal class NodeAcquisitionTest {
     private val source = GraphFixtures.TestMultipleGraph(storage, "source")
     private val receiver = GraphFixtures.TestMultipleGraph(storage, "receiver")
 
-    @Ignore("A copied NodeIdentity lacks a stable origin supplied by its storage")
     @Test
     fun `a copied identity from another storage cannot claim the matching local row`() {
         val local = source.addNode("same")
@@ -63,6 +61,7 @@ internal class NodeAcquisitionTest {
         val identity = object : NodeIdentity {
             override val id = "other"
             override val storageId = node.storageId
+            override val origin = node.origin
         }
         val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
         assertEquals("Node other does not exist at row ${identity.storageId}", failure.message)
@@ -83,5 +82,6 @@ internal class NodeAcquisitionTest {
         object : NodeIdentity {
             override val id = node.id
             override val storageId = node.storageId
+            override val origin = node.origin
         }
 }

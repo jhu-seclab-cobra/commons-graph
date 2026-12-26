@@ -25,6 +25,8 @@ private val operationLogger = KotlinLogging.logger {}
 public class NativeConcurStorageImpl(
     override val tagGroup: (String) -> String = IDENTITY_TAG_GROUP,
 ) : IStorage {
+    override val origin: StorageOrigin = StorageOrigin()
+
     private val pairs = EdgePairIndex()
     private val tagAdjacency = TagAdjacencyIndex(tagGroup)
     private val lock = ReentrantReadWriteLock()

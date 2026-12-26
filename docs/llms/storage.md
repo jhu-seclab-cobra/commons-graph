@@ -23,6 +23,9 @@ storage.atomic { storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 
 ### `IStorage` (extends `Flushable`)
 
+- **`val origin: StorageOrigin`** — Identifies logical rows by reference without granting access. `StorageAccess` and row-preserving decorators forward the underlying origin, even when they replace `registered`. Each `InterpretationStorage` has a separate origin.
+- **`StorageOrigin.create(): StorageOrigin`** — To implement Storage in another module, call this once for each independent set of logical rows. Keep the result for the lifetime of the instance.
+
 **Node Operations**
 
 - **`val nodeIDs: Set<Int>`** -- All node IDs.

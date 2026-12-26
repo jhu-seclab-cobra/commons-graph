@@ -163,7 +163,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         }
 
     private fun registeredNode(from: NodeIdentity, id: NodeID, row: Int): N? {
-        require(from !is AbcNode || from.doUseStorage(storage)) { "Node $id belongs to another storage" }
+        require(from.origin === storage.origin) { "Node $id belongs to another storage" }
         val entry = cache.entryOfCanonical(id) ?: return null
         require(entry.storageId == row) { "Node $id is not registered at row $row" }
         return cache.node(entry)
@@ -172,7 +172,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     context(scope: GraphWrite<*>)
     private fun registerClaim(from: NodeIdentity, id: NodeID, row: Int): N {
         if (!storage.containsNode(row)) throw EntityNotExistException(row)
-        // A bound node carries the storage's own ID. A bare identity supplies only a row and text.
+        // Only a bound node guarantees that its ID came from the row.
         require(from is AbcNode || storage.lookupNodeId(row) == id) { "Node $id does not exist at row $row" }
         owners.mark(row)
         return cache.node(cache.register(id, row))

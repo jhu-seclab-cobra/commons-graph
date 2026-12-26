@@ -71,6 +71,7 @@ internal class AbcMultipleGraphTest {
             object : NodeIdentity {
                 override val id = "\uDCC3\uDCA9"
                 override val storageId = source.storageId
+                override val origin = source.origin
             }
         assertEquals("é", graph.readNode(identity).id)
         val receiver = GraphFixtures.TestMultipleGraph(storage)
@@ -105,6 +106,7 @@ internal class AbcMultipleGraphTest {
         val identity = object : NodeIdentity {
             override val id = source.id
             override val storageId = source.storageId
+            override val origin = source.origin
         }
         val receiver = GraphFixtures.TestMultipleGraph(storage)
         val claimed = receiver.storage.atomic { receiver.claimNode(identity) }
