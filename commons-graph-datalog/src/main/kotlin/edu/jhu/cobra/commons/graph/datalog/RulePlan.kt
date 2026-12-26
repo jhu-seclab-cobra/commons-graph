@@ -25,7 +25,7 @@ internal class RulePlan(
     val isRecursive: Boolean get() = occurrences.isNotEmpty()
 
     init {
-        val binding = Binding(rule.head.line)
+        val binding = Binding(rule.head.line, output.budget)
         val bound = HashSet<Term>()
         val run = ArrayList<Atom>()
         for (item in rule.body) {

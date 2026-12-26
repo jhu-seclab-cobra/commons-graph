@@ -78,13 +78,18 @@ internal class LimitTest : DatalogTest() {
     @Test
     fun `time expiring during output sorting fails before returning the supplied rows`() {
         val data = Relation("result", listOf(Column("n", ColumnType.NUMBER)), listOf(listOf(2L), listOf(1L)))
-        val source = RelationSource.of(listOf(data))
-        // The entry and source checks see zero. The next observation is the check after this two-row sort.
-        var reads = 0
-        val budget = Budget(DatalogLimits(maxSeconds = 1)) { if (++reads <= 2) 0L else TimeUnit.SECONDS.toNanos(1) }
-        val parsed = parse("", outputs)
-        val tables = parsed.check(outputs, source, budget)
-        val plan = parsed.plan(outputs, tables, budget)
+        var now = 0L
+        val budget = Budget(DatalogLimits(maxSeconds = 1)) { now }
+        // Reading the schema for the reordered columns advances the clock only after comparisons.
+        val schema = object : AbstractList<Column>() {
+            override val size = data.columns.size
+            override fun get(index: Int): Column {
+                now = TimeUnit.SECONDS.toNanos(1)
+                return data.columns[index]
+            }
+        }
+        val table = Table(schema, data.tuples, budget)
+        val plan = Evaluation(emptyList(), listOf("result" to table), budget)
         val error = assertFailsWith<DatalogLimitExceededException> { plan.evaluate() }
         assertEquals("maxSeconds", error.limit)
         assertEquals(0L, error.derivedTuples)
@@ -104,15 +109,20 @@ internal class LimitTest : DatalogTest() {
     private fun interrupt(text: String, source: RelationSource) {
         val started = CountDownLatch(1)
         val task = FutureTask {
-            started.countDown()
-            assertFailsWith<InterruptedException> {
-                evaluateDatalog(text, outputs, source, DatalogLimits(maxDerivedTuples = MAX_DERIVED_TUPLES))
+            var running = false
+            var checks = 0
+            val budget = Budget(DatalogLimits(maxDerivedTuples = MAX_DERIVED_TUPLES)) {
+                if (running && ++checks == 2) started.countDown()
+                System.nanoTime()
             }
+            val parsed = parse(text, outputs)
+            val plan = parsed.plan(outputs, parsed.check(outputs, source, budget), budget)
+            running = true
+            assertFailsWith<InterruptedException> { plan.evaluate() }
         }
         val worker = thread(isDaemon = true) { task.run() }
         try {
-            started.await()
-            Thread.sleep(30)
+            assertTrue(started.await(5, TimeUnit.SECONDS))
             worker.interrupt()
             assertEquals(InterruptedException::class, task.get(2, TimeUnit.SECONDS)::class)
         } finally {
@@ -200,5 +210,68 @@ internal class LimitTest : DatalogTest() {
         running = true
         val error = assertFailsWith<DatalogLimitExceededException> { plan.evaluate() }
         assertEquals(0L, error.derivedTuples)
+    }
+
+    @Test
+    fun `parseTimeCountsTowardDeadline`() {
+        var now = 0L
+        val budget = Budget(DatalogLimits(maxSeconds = 1)) { now }
+        val names = object : AbstractList<String>() {
+            override val size = 1
+            override fun get(index: Int): String {
+                now = TimeUnit.SECONDS.toNanos(1)
+                return outputs[index]
+            }
+        }
+        val parsed = parse(program("limits/facts"), names)
+        val tables = parsed.check(outputs, empty, budget)
+        val error = assertFailsWith<DatalogLimitExceededException> { parsed.plan(outputs, tables, budget).evaluate() }
+        assertEquals("maxSeconds", error.limit)
+        assertEquals(0L, error.derivedTuples)
+    }
+
+    @Test
+    fun `deadlineDuringSort`() {
+        val columns = listOf(Column("x", ColumnType.NUMBER))
+        val data = Relation("result", columns, List(4_096) { listOf(-it.toLong()) })
+        var now = 0L
+        val budget = Budget(DatalogLimits(maxSeconds = 1)) { now }
+        val table = Table(columns, data.tuples, budget)
+        now = TimeUnit.SECONDS.toNanos(1)
+        val error = assertFailsWith<DatalogLimitExceededException> { table.toRelation("result") }
+        assertEquals("maxSeconds", error.limit)
+        assertEquals(0L, error.derivedTuples)
+    }
+
+    @Test
+    fun `emptyProbesCheckInterrupt`() {
+        val body = List(1_025) { "!data(0)" }.joinToString()
+        val parsed = parse(".decl result(x:number) result(1) :- $body.", outputs)
+        var running = false
+        var checks = 0
+        val budget = Budget(DatalogLimits()) {
+            if (running && ++checks == 2) Thread.currentThread().interrupt()
+            0L
+        }
+        val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L)))
+        val tables = parsed.check(outputs, RelationSource { data }, budget)
+        val plan = parsed.plan(outputs, tables, budget)
+        running = true
+        assertFailsWith<InterruptedException> { plan.evaluate() }
+        assertEquals(0L, budget.derived)
+    }
+
+    @Test
+    fun `planningChecksInterruptInHead`() {
+        val expression = List(1_025) { "1" }.joinToString("+")
+        val parsed = parse(".decl result(x:number) result($expression).", outputs)
+        val budget = Budget(DatalogLimits())
+        val tables = parsed.check(outputs, empty, budget)
+        Thread.currentThread().interrupt()
+        try {
+            assertFailsWith<InterruptedException> { parsed.plan(outputs, tables, budget) }
+        } finally {
+            Thread.interrupted()
+        }
     }
 }

@@ -1,13 +1,16 @@
 package edu.jhu.cobra.commons.graph.datalog
 
 // A slot has one writer per rule plan. Backtracking overwrites it before a later literal can read it.
-internal class Binding(private val line: Int) {
+internal class Binding(private val line: Int, private val budget: Budget) {
     private val slots = linkedMapOf<Term, Int>()
 
     private var size = 0
     val steps = ArrayList<Step>()
 
-    fun slot(term: Term): Int = slots.getOrPut(term) { size++ }
+    fun slot(term: Term): Int {
+        budget.step()
+        return slots.getOrPut(term) { size++ }
+    }
 
     fun requireSlot(term: Term, bound: Set<Term>): Int {
         if (term is Expression) return compile(term, bound)
@@ -18,6 +21,7 @@ internal class Binding(private val line: Int) {
     private fun compile(expression: Expression, bound: Set<Term>): Int {
         val stack = ArrayDeque<Int>()
         for (item in expression.code) {
+            budget.step()
             when (item) {
                 is Term -> stack.addLast(requireSlot(item, bound))
                 is Operator -> {
