@@ -1,0 +1,96 @@
+# Datalog evaluation
+
+## Design Overview
+
+The `commons-graph-datalog` module provides synchronous queries in `edu.jhu.cobra.commons.graph.datalog`. Its [Datalog program and Relation](glossary/glossary-graph.md#datalog) use the caller's data. A call owns its plans, indexes and derived rows. It creates no worker thread or file.
+
+- Public data types are `ColumnType`, `Column`, `Relation` and `DatalogLimits`. The caller implements `RelationSource` or constructs one with `of`.
+- Internal `Tokenizer` and `Parser` produce a `Program`. Rules use `Atom`, `Negation`, `Comparison` and `Aggregate` literals. A rule head names one declared Relation.
+- The planner uses the core library's `tarjanScc` to order strongly connected components by dependency. It checks every rule and schedules only components reachable from the requested outputs. Each internal `Stratum` holds one component.
+- Internal `RulePlan` applies seeds once. Each recursive variant joins new rows of one occurrence with visible rows of the other occurrences. Earlier recursive occurrences read only the preceding round. The component finishes when no table gains a row.
+- Internal `Table` and `DerivedTable` use `TupleColumns` with primitive numeric arrays and text references. A `RowSet` rejects duplicates unless one nonrecursive rule projects every positive input row injectively. A `RowIndex` serves all lookups with the same bound columns of one table.
+- Within a rule, aggregates with the same input, bound terms and equality constraints share one traversal. A local variable used once and a wildcard impose the same constraint. Each result is applied at its own literal, including after a comparison that can reject the group.
+- Production uses the core library and Kotlin standard library. The separate `measure` source set compares results and timings with an independent traversal and Formulog. Put query code under `src/main`, behavioral tests under `src/test` and comparison workloads under `src/measure`, beside the code for the same operation.
+
+## Class / Type Specifications
+
+### Columns and rows
+
+`ColumnType.SYMBOL` accepts any `String`, including empty text, tabs, line breaks and supplementary characters. `ColumnType.NUMBER` accepts only `Long`. A public `Column(name: String, type: ColumnType)` describes one position.
+
+`Relation(name: String, columns: List<Column>, rows: List<List<Any>>)` takes a snapshot. The name and column names must be identifiers. Column names must be distinct. Every row must have exactly one value of the declared type per position. A violation throws `IllegalArgumentException`. The public `rows` list retains the first occurrence of each equal row. Equality and hashing use the name, ordered columns and set of rows by value, independent of row order.
+
+### Source and bounds
+
+`RelationSource.lookupRelation(name: String): Relation?` returns the named input or null for an unknown name. `RelationSource.of(relations: List<Relation>): RelationSource` indexes supplied Relations by name and throws `IllegalArgumentException` for a repeated name, including two equal Relations.
+
+`DatalogLimits(maxDerivedTuples: Long = 1_000_000, maxSeconds: Int = 60)` holds per-call settings. Construction rejects either value below one with `IllegalArgumentException`. The check interval of 1,024 join steps is a fixed implementation constant.
+
+## Function Specifications
+
+### `getInputRelationNames(program: String, outputRelations: List<String>): List<String>`
+
+Validates the output list and parses the Datalog program without calling a source. It returns undeclared body names in first-use order, then output names neither declared nor used, in request order. Each name appears once. An invalid output list raises `IllegalArgumentException`. Malformed text raises `DatalogProgramException` with a line.
+
+### `evaluateDatalog(program: String, outputRelations: List<String>, inputRelations: RelationSource, limits: DatalogLimits = DatalogLimits()): List<Relation>`
+
+The clock starts at entry. The first failing check ends the call without a partial result.
+
+1. Reject an empty output list or a repeated output name.
+2. Parse the complete text. Reject malformed syntax, repeated declarations or column names and undeclared rule heads.
+3. Ask the source once per name in the order given by `getInputRelationNames`. A caller exception propagates unchanged. Check time after each answer. For null report `unknown relation NAME` at the line of first use, or with no line for an output-only name. No further name is asked after failure.
+4. Check arity, column and expression types and variable bindings using the supplied schemas, even in unused rules. Reject a dependency cycle through negation or aggregation.
+5. Evaluate requested outputs and their dependencies. A fact counts as a derived row. Count each distinct derived row once per Relation across all evaluated components. Supplied rows cost no tuples. Exactly the limit succeeds. The next distinct row fails.
+6. Return one Relation per requested name in request order, including supplied outputs. Sort distinct rows lexicographically in column order by numeric value or `String.compareTo`. Check time after sorting.
+
+Time and interruption checks run after source answers, between rule applications, at least every 1,024 join steps and before return. The clock includes parsing, source calls and sorting. Checks are cooperative. A source that blocks can delay the failure until it returns. Arithmetic and text construction can create values indefinitely, so both bounds always apply.
+
+### Accepted text
+
+```text
+program     = { declaration | rule }
+declaration = ".decl" name "(" [ column { "," column } ] ")"
+column      = name ":" ( "number" | "symbol" )
+rule        = head [ ":-" literal { "," literal } ] "."
+head        = name "(" [ expr { "," expr } ] ")"
+atom        = name "(" [ field { "," field } ] ")"
+field       = variable | integer | string | "_"
+literal     = atom | "!" atom | expr comparison expr | variable "=" aggregate ":" "{" atom "}"
+comparison  = "=" | "!=" | "<" | "<=" | ">" | ">="
+aggregate   = "count" | ( "sum" | "min" | "max" ) ( variable | integer )
+expr        = product { ( "+" | "-" ) product }
+product     = unary { ( "*" | "/" | "%" ) unary }
+unary       = "-" unary | integer | variable | string | "(" expr ")" | functor
+functor     = "cat(" expr "," expr ")" | "strlen(" expr ")" | "substr(" expr "," expr "," expr ")"
+            | "to_number(" expr ")"
+```
+
+Names and variables start with a letter or underscore and continue with letters, digits or underscores. A lone `_` matches any field independently. Integers use decimal digits with an optional minus. Double-quoted strings allow literal line breaks and the escapes `\n`, `\r`, `\t`, `\\` and `\"`. Whitespace separates tokens and `//` starts a comment through the end of the line. Declarations may follow uses. Directives other than `.decl`, components, records and user-defined functors are outside the grammar.
+
+Positive atoms bind variables. Comparisons require like types. An equality with one unbound variable binds it to the other expression. A negated atom tests absence using constants, previously bound variables and wildcards. Aggregate variables absent from the outer bindings are local to its atom. An aggregate operand variable must occur in its atom. Each matching row contributes once. A target already bound must equal the result. Head expressions must be bound.
+
+### Compatibility with Soufflé
+
+- The module uses signed 64-bit numbers. Soufflé defaults to 32 bits and needs a 64-bit build for this range.
+- The module reports `DatalogProgramException` on overflow, division or remainder by zero and `to_number` of anything except an optional sign followed by decimal digits representing an integer in range. Integer division truncates toward zero. Remainder has the dividend's sign.
+- The module defines `count` and `sum` of no rows as zero. Empty `min` and `max` produce no binding, so the rule derives no row for that group.
+- `cat` joins two texts. `strlen` and `substr` count Unicode code points. Soufflé counts bytes. A supplementary character counts once and a letter plus one combining mark counts twice. The zero-based start and length must be nonnegative. A zero-length slice at the end returns empty text. A start beyond the end or a slice extending past the end fails.
+
+## Exception / Error Types
+
+- `IllegalArgumentException` reports invalid construction or output arguments.
+- `DatalogProgramException(message: String, line: Int?)` extends `IllegalArgumentException`. Syntax errors identify the offending line, semantic and evaluation errors the rule's line. Lines start at one. Only an unknown output-only name lacks a line.
+- `DatalogLimitExceededException(limit: String, derivedTuples: Long, elapsedSeconds: Long)` extends `RuntimeException`. It reports `maxDerivedTuples` or `maxSeconds`, the number admitted and elapsed whole seconds.
+- `InterruptedException` reports interruption of the calling thread.
+
+## Caller Examples
+
+```kotlin
+val input = Relation("items", listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(2L)))
+val program = ".decl twice(x: number) twice(X * 2) :- items(X)."
+val outputs = listOf("twice")
+val names = getInputRelationNames(program, outputs)
+val source = RelationSource.of(listOf(input).filter { it.name in names })
+val result = evaluateDatalog(program, outputs, source)
+check(result.single().rows == listOf(listOf(4L)))
+```
