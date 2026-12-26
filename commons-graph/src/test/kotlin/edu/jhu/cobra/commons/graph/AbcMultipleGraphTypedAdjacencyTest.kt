@@ -16,6 +16,9 @@ import edu.jhu.cobra.commons.graph.storage.StorageAccess
 import edu.jhu.cobra.commons.graph.storage.StorageSchema
 import edu.jhu.cobra.commons.graph.storage.graphWriteMerge
 import edu.jhu.cobra.commons.value.StrVal
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,13 +41,17 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
     private class TaggedGraph(
         storage: IStorage,
         graphId: String,
-        private val ownTags: Set<String>,
+        ownTags: Set<String>,
+        beforeTags: () -> Unit = {},
     ) : AbcMultipleGraph<TestNode, TestEdge>(storage, graphId) {
+        private val ownTags = ownTags.also { beforeTags() }
+        val callbacks = mutableListOf<Set<Int>>()
         var restoredTags: Set<String> = emptySet()
             private set
 
         override fun onRestoredEdges(ids: Set<Int>) {
             restoredTags = ids.mapNotNull { edgeByStorageId(it) }.mapTo(LinkedHashSet()) { it.eTag }
+            callbacks += ids
         }
 
         override fun newNodeObj() = TestNode()
@@ -158,8 +165,82 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
         storage.atomic { storage.deleteEdge(first.storageId) }
         storage.atomic { storage.deleteEdge(other.storageId) }
         storage.atomic { storage.clearActiveLayer() }
+        assertEquals(listOf(first.storageId), own.getAllEdges().map { it.storageId }.toList())
+        assertEquals(listOf(other.storageId), foreign.getAllEdges().map { it.storageId }.toList())
         assertEquals(setOf("a"), own.restoredTags)
         assertEquals(setOf("b"), foreign.restoredTags)
+    }
+
+    @Test
+    fun `revert during construction waits for the first cache access to notify the subclass`() {
+        LayeredStorageImpl().use { storage ->
+            val original = TaggedGraph(storage, "own", setOf("a"))
+            original.addNode("s")
+            original.addNode("t")
+            val edge = original.addEdge("s", "t", "a")
+            storage.freeze()
+            storage.atomic { storage.deleteEdge(edge.storageId) }
+            val unused = TaggedGraph(storage, "own", setOf("a"))
+            val reopened = reopenDuringRevert(storage)
+            val expected = TaggedGraph(storage, "own", setOf("a"))
+
+            assertEquals(emptyList(), reopened.callbacks)
+            assertEquals(expected.nodeIDs, reopened.nodeIDs)
+            assertEquals(listOf(setOf(edge.storageId)), reopened.callbacks)
+            assertEquals(setOf("a"), reopened.restoredTags)
+            assertEquals(
+                expected.getAllEdges().map { it.storageId }.toList(),
+                reopened.getAllEdges().map { it.storageId }.toList(),
+            )
+            assertEquals(1, reopened.callbacks.size)
+            assertEquals(emptyList(), unused.callbacks)
+        }
+    }
+
+    private fun reopenDuringRevert(storage: LayeredStorageImpl): TaggedGraph {
+        val initializing = CountDownLatch(1)
+        val reverted = CountDownLatch(1)
+        return Executors.newSingleThreadExecutor().use { worker ->
+            val building = worker.submit<TaggedGraph> {
+                TaggedGraph(storage, "own", setOf("a")) {
+                    initializing.countDown()
+                    check(reverted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                }
+            }
+            try {
+                check(initializing.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                storage.atomic { storage.clearActiveLayer() }
+            } finally {
+                reverted.countDown()
+            }
+            building.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }
+    }
+
+    @Test
+    fun `one cache access combines restored ids and skips edges deleted since the notice`() {
+        LayeredStorageImpl().use { storage ->
+            val graph = TaggedGraph(storage, "own", setOf("a", "b", "c"))
+            graph.addNode("s")
+            graph.addNode("t")
+            val first = graph.addEdge("s", "t", "a")
+            val second = graph.addEdge("s", "t", "b")
+            val removed = graph.addEdge("s", "t", "c")
+            storage.freeze()
+            storage.atomic {
+                storage.deleteEdge(first.storageId)
+                storage.deleteEdge(removed.storageId)
+                storage.clearActiveLayer()
+                storage.deleteEdge(first.storageId)
+                storage.deleteEdge(second.storageId)
+                storage.clearActiveLayer()
+                storage.deleteEdge(removed.storageId)
+            }
+
+            assertEquals(emptyList(), graph.callbacks)
+            assertEquals(setOf("a", "b"), graph.getAllEdges().map { it.eTag }.toSet())
+            assertEquals(listOf(setOf(first.storageId, second.storageId)), graph.callbacks)
+        }
     }
 
     @Test
@@ -195,5 +276,10 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
 
         assertEquals(setOf(NODE_ID_2), graphA.getDescendants(NODE_ID_1).map { it.id }.toSet())
         assertEquals(setOf(NODE_ID_3), graphA.getAncestors(NODE_ID_4).map { it.id }.toSet())
+    }
+
+    private companion object {
+        // Bound the wait if either participant fails before reaching the constructor barrier.
+        const val TIMEOUT_SECONDS = 10L
     }
 }

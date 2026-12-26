@@ -5,7 +5,6 @@ import edu.jhu.cobra.commons.graph.storage.EdgeDirection
 import edu.jhu.cobra.commons.graph.storage.IRevertibleStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.PropertyKey
-import edu.jhu.cobra.commons.graph.storage.RevertNotice
 import edu.jhu.cobra.commons.graph.storage.criticalSection
 import edu.jhu.cobra.commons.graph.storage.textPropertyKey
 import edu.jhu.cobra.commons.graph.storage.visitGroup
@@ -57,7 +56,8 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     private val labels = lazy { LabelEdgeIndex<E>() }
 
     /** Per-graph carrier index for label operations, created only on first use. */
-    public val labelIndex: LabelEdgeIndex<E> by labels
+    public val labelIndex: LabelEdgeIndex<E>
+        get() = withCache { labels.value }
 
     // Use constructor arguments until subclass properties are initialized. Factories run only on later lookups.
     private val cache = storage.criticalSection {
@@ -71,7 +71,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         } else {
             rebuildInNodeOrder(created, storage, importedNodeOrder)
         }
-        (storage as? IRevertibleStorage)?.addRevertListener { notice -> repairAfterRevert(created, notice) }
+        (storage as? IRevertibleStorage)?.addRevertListener(created)
         created
     }
 
@@ -87,7 +87,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     }
 
     override val nodeIDs: Set<NodeID>
-        get() = storage.criticalSection { cache.nodeIds.toSet() }
+        get() = withCache { cache.nodeIds.toSet() }
 
     protected abstract fun newNodeObj(): N
 
@@ -107,20 +107,26 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     protected open fun isEdgeVisible(edge: E): Boolean = true
 
     /**
-     * Called once per revert that may have changed edges, inside the critical section, after the node registry
-     * is reconciled. [ids] are the visible edges whose presence, properties or endpoint registrations changed.
-     * A graph that derives state from edge properties repairs it here; the default does nothing.
+     * Called once at the next cache access for the pending restored Edge [ids] that still exist.
+     * The registry and any built label index are current inside the Storage critical section.
+     * A graph that derives state from edge properties repairs it here. The default does nothing.
      */
     protected open fun onRestoredEdges(ids: Set<Int>) {}
 
     /** The visible edge under [storageId] with both endpoints registered, or null. */
-    protected fun edgeByStorageId(storageId: Int): E? = cache.registeredEdge(storageId)?.takeIf(::isEdgeVisible)
+    protected fun edgeByStorageId(storageId: Int): E? = withCache { resolveVisibleEdge(storageId) }
 
-    // Registry first, so edges whose endpoints this graph newly owns resolve; then the derived state.
-    private fun repairAfterRevert(registry: GraphEntityCache<N, E>, notice: RevertNotice) {
-        val affected = notice.restored.edges + registry.incidentEdges(registry.onRevert(notice))
+    private fun resolveVisibleEdge(storageId: Int): E? = cache.registeredEdge(storageId)?.takeIf(::isEdgeVisible)
+
+    private inline fun <R> withCache(action: () -> R): R = storage.criticalSection {
+        restorePendingEdges()
+        action()
+    }
+
+    private fun restorePendingEdges() {
+        val affected = cache.takeRestoredEdges()
         if (affected.isEmpty()) return
-        if (labels.isInitialized()) labelIndex.restoreEdges(storage, affected, ::edgeByStorageId)
+        if (labels.isInitialized()) labels.value.restoreEdges(storage, affected, ::resolveVisibleEdge)
         onRestoredEdges(affected)
     }
 
@@ -138,7 +144,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
 
     // A node ID enters the graph as its canonical text, so the registry key, the stored ID and AbcNode.id agree.
     override fun addNode(withID: NodeID): N =
-        storage.criticalSection {
+        withCache {
             val stored = withID.strVal
             if (cache.entryOfCanonical(stored.core) != null) throw EntityAlreadyExistException(withID)
             val storageId = storage.addNode(mapOf(PROP_NODE_ID to stored, PROP_OWNERS to owners.initial()))
@@ -171,7 +177,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     context(scope: GraphWrite<*>)
     override fun claimNode(from: NodeIdentity): N {
         scope.checkWrite()
-        return storage.criticalSection {
+        return withCache {
             val id = canonicalId(from.id)
             val row = from.storageId
             registeredNode(from, id, row) ?: registerClaim(from, id, row)
@@ -195,7 +201,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         typeProperty: TypeProperty<N, T>,
     ): N {
         scope.checkWrite()
-        return storage.criticalSection {
+        return withCache {
             val id = canonicalId(from.id)
             val row = from.storageId
             val node = registeredNode(from, id, row)
@@ -213,31 +219,31 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     }
 
     override fun getNode(whoseID: NodeID): N? =
-        storage.criticalSection {
-            val entry = cache.entryOf(whoseID) ?: return@criticalSection null
+        withCache {
+            val entry = cache.entryOf(whoseID) ?: return@withCache null
             cache.node(entry)
         }
 
     override fun readNode(from: NodeIdentity): N =
-        storage.criticalSection {
+        withCache {
             val id = canonicalId(from.id)
             val row = from.storageId
-            registeredNode(from, id, row)?.let { return@criticalSection it }
+            registeredNode(from, id, row)?.let { return@withCache it }
             require(storage.hasNodeAt(row) { id }) {
                 "Node $id does not exist at row $row"
             }
             newNodeObj().also { it.bind(storage, row, id) }
         }
 
-    override fun containNode(whoseID: NodeID): Boolean = storage.criticalSection { cache.containsNode(whoseID) }
+    override fun containNode(whoseID: NodeID): Boolean = withCache { cache.containsNode(whoseID) }
 
-    override fun resolveNodeId(storageId: Int): NodeID? = storage.criticalSection { cache.resolveNodeId(storageId) }
+    override fun resolveNodeId(storageId: Int): NodeID? = withCache { cache.resolveNodeId(storageId) }
 
     context(scope: GraphWrite<*>)
     override fun delNode(whoseID: NodeID): Unit {
         scope.checkWrite()
-        storage.criticalSection {
-            val entry = cache.entryOf(whoseID) ?: return@criticalSection
+        withCache {
+            val entry = cache.entryOf(whoseID) ?: return@withCache
             val allEdges =
                 (storage.getIncomingEdges(entry.storageId) + storage.getOutgoingEdges(entry.storageId)).toList()
             for (edgeIntId in allEdges) {
@@ -250,7 +256,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     }
 
     override fun getAllNodes(doSatisfy: (N) -> Boolean): Sequence<N> =
-        storage.criticalSection {
+        withCache {
             cache.entries
                 .map { cache.node(it) }
                 .filter(doSatisfy)
@@ -266,7 +272,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         dst: NodeID,
         tag: String,
     ): E =
-        storage.criticalSection {
+        withCache {
             val srcEntry = cache.entryOf(src) ?: throw EntityNotExistException(src)
             val dstEntry = cache.entryOf(dst) ?: throw EntityNotExistException(dst)
             if (findEdge(src, dst, tag) != null) throw EntityAlreadyExistException("$src-$tag-$dst")
@@ -279,10 +285,10 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         dst: NodeID,
         tag: String,
     ): E? =
-        storage.criticalSection {
-            if (!cache.containsNode(src)) return@criticalSection null
-            if (!cache.containsNode(dst)) return@criticalSection null
-            val storageId = findEdge(src, dst, tag) ?: return@criticalSection null
+        withCache {
+            if (!cache.containsNode(src)) return@withCache null
+            if (!cache.containsNode(dst)) return@withCache null
+            val storageId = findEdge(src, dst, tag) ?: return@withCache null
             cache.edge(storageId)
         }
 
@@ -291,9 +297,9 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         dst: NodeID,
         tag: String,
     ): Boolean =
-        storage.criticalSection {
-            if (!cache.containsNode(src)) return@criticalSection false
-            if (!cache.containsNode(dst)) return@criticalSection false
+        withCache {
+            if (!cache.containsNode(src)) return@withCache false
+            if (!cache.containsNode(dst)) return@withCache false
             findEdge(src, dst, tag) != null
         }
 
@@ -304,42 +310,42 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         tag: String,
     ): Unit {
         scope.checkWrite()
-        storage.criticalSection {
-            if (!cache.containsNode(src)) return@criticalSection
-            if (!cache.containsNode(dst)) return@criticalSection
-            val storageId = findEdge(src, dst, tag) ?: return@criticalSection
+        withCache {
+            if (!cache.containsNode(src)) return@withCache
+            if (!cache.containsNode(dst)) return@withCache
+            val storageId = findEdge(src, dst, tag) ?: return@withCache
             cache.evictEdge(storageId)
             storage.deleteEdge(storageId)
         }
     }
 
     override fun getAllEdges(doSatisfy: (E) -> Boolean): Sequence<E> =
-        storage.criticalSection {
-            storage.edgeIDs.mapNotNull(::edgeByStorageId).filter(doSatisfy).asSequence()
+        withCache {
+            storage.edgeIDs.mapNotNull(::resolveVisibleEdge).filter(doSatisfy).asSequence()
         }
 
     // endregion
 
     // region Graph structure queries
 
-    override fun getOutgoingEdges(of: NodeID): Sequence<E> = storage.criticalSection {
-        val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
-        storage.getOutgoingEdges(entry.storageId).mapNotNull(::edgeByStorageId).asSequence()
+    override fun getOutgoingEdges(of: NodeID): Sequence<E> = withCache {
+        val entry = cache.entryOf(of) ?: return@withCache emptySequence()
+        storage.getOutgoingEdges(entry.storageId).mapNotNull(::resolveVisibleEdge).asSequence()
     }
 
-    override fun getIncomingEdges(of: NodeID): Sequence<E> = storage.criticalSection {
-        val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
-        storage.getIncomingEdges(entry.storageId).mapNotNull(::edgeByStorageId).asSequence()
+    override fun getIncomingEdges(of: NodeID): Sequence<E> = withCache {
+        val entry = cache.entryOf(of) ?: return@withCache emptySequence()
+        storage.getIncomingEdges(entry.storageId).mapNotNull(::resolveVisibleEdge).asSequence()
     }
 
-    override fun getOutgoingEdges(of: NodeID, group: String): Sequence<E> = storage.criticalSection {
-        val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
-        storage.getOutgoingEdges(entry.storageId, group).mapNotNull(::edgeByStorageId).asSequence()
+    override fun getOutgoingEdges(of: NodeID, group: String): Sequence<E> = withCache {
+        val entry = cache.entryOf(of) ?: return@withCache emptySequence()
+        storage.getOutgoingEdges(entry.storageId, group).mapNotNull(::resolveVisibleEdge).asSequence()
     }
 
-    override fun getIncomingEdges(of: NodeID, group: String): Sequence<E> = storage.criticalSection {
-        val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
-        storage.getIncomingEdges(entry.storageId, group).mapNotNull(::edgeByStorageId).asSequence()
+    override fun getIncomingEdges(of: NodeID, group: String): Sequence<E> = withCache {
+        val entry = cache.entryOf(of) ?: return@withCache emptySequence()
+        storage.getIncomingEdges(entry.storageId, group).mapNotNull(::resolveVisibleEdge).asSequence()
     }
 
     /**
@@ -373,33 +379,33 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         direction: EdgeDirection,
         matches: (E) -> Boolean,
     ): Sequence<E> =
-        storage.criticalSection {
+        withCache {
             require(limit >= 0) { "Negative edge limit: $limit" }
-            if (limit == 0) return@criticalSection emptySequence()
-            val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
+            if (limit == 0) return@withCache emptySequence()
+            val entry = cache.entryOf(of) ?: return@withCache emptySequence()
             val result = ArrayList<E>()
             storage.visitGroup(entry.storageId, group, direction) {
-                edgeByStorageId(it)?.takeIf(matches)?.let(result::add)
+                resolveVisibleEdge(it)?.takeIf(matches)?.let(result::add)
                 result.size < limit
             }
             result.asSequence()
         }
 
-    override fun getOutgoingEdges(of: NodeID, groups: Set<String>): Sequence<E> = storage.criticalSection {
-        val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
-        storage.getOutgoingEdges(entry.storageId, groups).mapNotNull(::edgeByStorageId).asSequence()
+    override fun getOutgoingEdges(of: NodeID, groups: Set<String>): Sequence<E> = withCache {
+        val entry = cache.entryOf(of) ?: return@withCache emptySequence()
+        storage.getOutgoingEdges(entry.storageId, groups).mapNotNull(::resolveVisibleEdge).asSequence()
     }
 
-    override fun getIncomingEdges(of: NodeID, groups: Set<String>): Sequence<E> = storage.criticalSection {
-        val entry = cache.entryOf(of) ?: return@criticalSection emptySequence()
-        storage.getIncomingEdges(entry.storageId, groups).mapNotNull(::edgeByStorageId).asSequence()
+    override fun getIncomingEdges(of: NodeID, groups: Set<String>): Sequence<E> = withCache {
+        val entry = cache.entryOf(of) ?: return@withCache emptySequence()
+        storage.getIncomingEdges(entry.storageId, groups).mapNotNull(::resolveVisibleEdge).asSequence()
     }
 
     override fun getParents(
         of: NodeID,
         edgeCond: (E) -> Boolean,
     ): Sequence<N> =
-        storage.criticalSection {
+        withCache {
             getIncomingEdges(of)
                 .filter(edgeCond)
                 .mapNotNull { edge -> cache.entryOf(edge.srcNid)?.let(cache::node) }
@@ -411,7 +417,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
         of: NodeID,
         edgeCond: (E) -> Boolean,
     ): Sequence<N> =
-        storage.criticalSection {
+        withCache {
             getOutgoingEdges(of)
                 .filter(edgeCond)
                 .mapNotNull { edge -> cache.entryOf(edge.dstNid)?.let(cache::node) }
@@ -422,7 +428,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     override fun getAncestors(
         of: NodeID,
         edgeCond: (E) -> Boolean,
-    ): Sequence<N> = storage.criticalSection {
+    ): Sequence<N> = withCache {
         val result = mutableListOf<N>()
         bfsTraversal(of, edgeCond, ::getIncomingEdges, { it.srcNid }) { result.add(it); false }
         result.asSequence()
@@ -431,7 +437,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     override fun getDescendants(
         of: NodeID,
         edgeCond: (E) -> Boolean,
-    ): Sequence<N> = storage.criticalSection {
+    ): Sequence<N> = withCache {
         val result = mutableListOf<N>()
         bfsTraversal(of, edgeCond, ::getOutgoingEdges, { it.dstNid }) { result.add(it); false }
         result.asSequence()
@@ -439,11 +445,11 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
 
     /** First ancestor of [of] satisfying [matches] via [edgeCond], or null. Both predicates must be read-only. */
     public fun findAncestor(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N? =
-        storage.criticalSection { bfsTraversal(of, edgeCond, ::getIncomingEdges, { it.srcNid }, matches) }
+        withCache { bfsTraversal(of, edgeCond, ::getIncomingEdges, { it.srcNid }, matches) }
 
     /** First descendant of [of] satisfying [matches] via [edgeCond], or null. Both predicates must be read-only. */
     public fun findDescendant(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N? =
-        storage.criticalSection { bfsTraversal(of, edgeCond, ::getOutgoingEdges, { it.dstNid }, matches) }
+        withCache { bfsTraversal(of, edgeCond, ::getOutgoingEdges, { it.dstNid }, matches) }
 
     // Walks the overridable typed edge queries (spec-graph.md BFS Traversal).
     private fun bfsTraversal(

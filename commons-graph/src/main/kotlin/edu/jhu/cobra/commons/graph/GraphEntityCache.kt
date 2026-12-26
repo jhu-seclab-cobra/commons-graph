@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.storage.IStorage
+import edu.jhu.cobra.commons.graph.storage.RevertListener
 import edu.jhu.cobra.commons.graph.storage.RevertNotice
 import edu.jhu.cobra.commons.value.StrVal
 import java.lang.ref.SoftReference
@@ -14,7 +15,7 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     private val newEdge: () -> E,
     preserveNodeOrder: Boolean = false,
     private val isOwned: (Int) -> Boolean,
-) {
+) : RevertListener {
     class NodeEntry<N>(
         val nodeId: NodeID,
         val storageId: Int,
@@ -33,6 +34,7 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     private val nodeEntries: MutableMap<NodeID, NodeEntry<N>> = if (preserveNodeOrder) LinkedHashMap() else HashMap()
     private val nodeByStorageId = HashMap<Int, NodeEntry<N>>()
     private val edgeCache = HashMap<Int, EdgeRef<E>>()
+    private var pendingEdges: LinkedHashSet<Int>? = null
 
     val nodeIds: Set<NodeID> get() = nodeEntries.keys
 
@@ -113,24 +115,39 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
         nodeByStorageId.remove(entry.storageId)
     }
 
-    /** Storage IDs of the edges, visible in storage, that touch any node of [storageIds]. */
-    fun incidentEdges(storageIds: Set<Int>): Set<Int> =
-        storageIds.flatMapTo(HashSet()) { storage.getIncomingEdges(it) + storage.getOutgoingEdges(it) }
-
-    /** Reconciles the registry with [notice] and returns the storage IDs of the nodes it newly registered. */
-    fun onRevert(notice: RevertNotice): Set<Int> {
+    // A notice can arrive before the Graph subclass has initialized its fields. Only touch cache state here.
+    override fun onRevert(notice: RevertNotice) {
         for (storageId in notice.removed.nodes) nodeByStorageId[storageId]?.let(::removeNode)
-        for (storageId in notice.removed.edges) edgeCache.remove(storageId)
-        val registered = HashSet<Int>()
+        for (storageId in notice.removed.edges) {
+            edgeCache.remove(storageId)
+            pendingEdges?.remove(storageId)
+        }
+        recordRestoredEdges(notice.restored.edges)
         for (storageId in notice.restored.nodes) {
             val entry = nodeByStorageId[storageId]
             // A restored row reads as at the last freeze, so a claim made since then has lost its mark.
             when {
                 entry != null && !isOwned(storageId) -> removeNode(entry)
-                entry == null && registerRestored(storageId) -> registered.add(storageId)
+                entry == null && registerRestored(storageId) -> {
+                    recordRestoredEdges(storage.getIncomingEdges(storageId))
+                    recordRestoredEdges(storage.getOutgoingEdges(storageId))
+                }
             }
         }
-        return registered
+    }
+
+    private fun recordRestoredEdges(ids: Set<Int>) {
+        if (ids.isEmpty()) return
+        val pending = pendingEdges ?: LinkedHashSet<Int>().also { pendingEdges = it }
+        pending.addAll(ids)
+    }
+
+    // Detach before reentry. Another Graph may have deleted a restored Edge since the notice.
+    fun takeRestoredEdges(): Set<Int> {
+        val pending = pendingEdges ?: return emptySet()
+        pendingEdges = null
+        pending.removeIf { !storage.containsEdge(it) }
+        return pending
     }
 
     fun registerRestored(storageId: Int): Boolean {
