@@ -8,6 +8,7 @@ internal class Stratum(
     tables: Map<String, Table>,
 ) {
     private val derived = members.associateWith { tables.getValue(it) as DerivedTable }
+    private val outputs = derived.values.toTypedArray()
     private val seeds = ArrayList<RulePlan>()
     private val recursive = ArrayList<Pair<DerivedTable, RulePlan>>()
 
@@ -15,7 +16,10 @@ internal class Stratum(
         for ((name, output) in derived) {
             for (rule in rules[name].orEmpty()) {
                 val variants = rule.body.indices.filter { isRecursive(rule, it) }
-                if (variants.isEmpty()) seeds.add(RulePlan(rule, tables, output, delta = null))
+                if (variants.isEmpty()) {
+                    if (rules.getValue(name).size == 1) output.planProjection(rule)
+                    seeds.add(RulePlan(rule, tables, output, delta = null))
+                }
                 for (index in variants) {
                     val input = derived.getValue((rule.body[index] as Atom).name)
                     recursive.add(input to RulePlan(rule, tables, output, index))
@@ -42,10 +46,13 @@ internal class Stratum(
         for (plan in seeds) plan.apply()
         // Only the tables of this component advance in a round. Completed components stay visible.
         do {
-            for (table in derived.values) table.advance()
-            for ((input, plan) in recursive) if (input.previous < input.visible) plan.apply()
-        } while (derived.values.any { it.visible < it.rows.size })
-        for (table in derived.values) table.advance()
+            for (table in outputs) table.advance()
+            for (i in recursive.indices) {
+                val (input, plan) = recursive[i]
+                if (input.previous < input.visible) plan.apply()
+            }
+        } while (outputs.any { it.visible < it.tuples.size })
+        for (table in outputs) table.advance()
     }
 }
 

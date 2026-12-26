@@ -1,7 +1,5 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-import java.util.Collections
-
 /** The two column domains of a Relation. */
 public enum class ColumnType {
     /** Any JVM [String]. */
@@ -35,6 +33,7 @@ public class Relation internal constructor(
     data: RelationData,
 ) {
     public val columns: List<Column> = data.columns
+    internal val tuples = data.tuples
     public val rows: List<List<Any>> = data.rows
 
     /**
@@ -52,7 +51,11 @@ public class Relation internal constructor(
     override fun hashCode(): Int = 31 * (31 * name.hashCode() + columns.hashCode()) + rows.sumOf { it.hashCode() }
 }
 
-internal class RelationData(val columns: List<Column>, val rows: List<List<Any>>)
+internal class RelationData(
+    val columns: List<Column>,
+    val tuples: TupleColumns,
+    val rows: List<Row> = tuples.asRows(),
+)
 
 private fun snapshot(name: String, columns: List<Column>, rows: List<List<Any>>): RelationData {
     require(isIdentifier(name)) { "Invalid relation name $name" }
@@ -61,21 +64,24 @@ private fun snapshot(name: String, columns: List<Column>, rows: List<List<Any>>)
     for (column in schema) {
         require(isIdentifier(column.name) && names.add(column.name)) { "Invalid or repeated column ${column.name}" }
     }
-    val seen = HashSet.newHashSet<List<Any>>(rows.size)
-    val distinct = ArrayList<List<Any>>(rows.size)
+    val seen = RowSet()
+    val tuples = TupleColumns(schema, rows.size)
+    val values = Values(schema.size)
+    val slots = IntArray(schema.size) { it }
     for (row in rows) {
         require(row.size == schema.size) { "Wrong row width in $name" }
         for (i in schema.indices) {
+            val value = row[i]
             val valid = when (schema[i].type) {
-                ColumnType.SYMBOL -> row[i] is String
-                ColumnType.NUMBER -> row[i] is Long
+                ColumnType.SYMBOL -> value is String
+                ColumnType.NUMBER -> value is Long
             }
             require(valid) { "Wrong type for $name.${schema[i].name}" }
+            values.set(i, value)
         }
-        val copy = java.util.List.copyOf(row)
-        if (seen.add(copy)) distinct.add(copy)
+        tuples.append(values, slots, seen)
     }
-    return RelationData(schema, Collections.unmodifiableList(distinct))
+    return RelationData(schema, tuples)
 }
 
 /** Supplies named input Relations for one evaluation. */

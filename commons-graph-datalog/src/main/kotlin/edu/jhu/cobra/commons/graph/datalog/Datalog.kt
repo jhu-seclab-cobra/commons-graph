@@ -39,7 +39,7 @@ public fun evaluateDatalog(
         val relation = inputRelations.lookupRelation(name)
         budget.checkTime()
         if (relation == null) throw DatalogProgramException("unknown relation $name", line)
-        tables[name] = Table(relation.columns, relation.rows, budget)
+        tables[name] = Table(relation.columns, relation.tuples, budget)
     }
     for ((name, columns) in parsed.declarations) tables[name] = DerivedTable(columns, budget)
     for (stratum in parsed.getStrata(tables)) stratum.evaluate()

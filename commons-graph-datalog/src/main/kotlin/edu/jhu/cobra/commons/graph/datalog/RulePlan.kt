@@ -53,7 +53,7 @@ internal class RulePlan(
         var depth = 0
         while (depth >= 0) {
             if (depth == steps.size) {
-                output.derive(buildList(head.size) { for (slot in head) add(checkNotNull(values[slot])) })
+                output.derive(values, head)
             } else if (steps[depth].first(values)) {
                 depth++
                 continue

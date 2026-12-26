@@ -10,7 +10,7 @@ internal class TestComparison(comparison: Comparison, binding: Binding, bound: S
     private val operator = comparison.operator
 
     override fun first(values: Values): Boolean {
-        val order = compareValuesAtColumn(checkNotNull(values[left]), checkNotNull(values[right]))
+        val order = values.compare(left, right)
         return when (operator) {
             "=" -> order == 0
             "!=" -> order != 0
@@ -37,20 +37,27 @@ internal class Reduction(
     private val target = binding.slot(aggregate.target)
     private val isNew = bound.add(aggregate.target)
 
+    init {
+        if (operation == Operation.COUNT) scan.prepareCount()
+    }
+
     override fun first(values: Values): Boolean {
+        val count = if (operation == Operation.COUNT) scan.count(values) else null
         var result = 0L
-        if (scan.first(values)) {
+        if (count != null) {
+            result = count.toLong()
+        } else if (scan.first(values)) {
             result = value(values)
             while (scan.next(values)) result = combine(result, value(values))
         } else if (operation == Operation.MIN || operation == Operation.MAX) {
             return false
         }
-        if (!isNew) return values[target] == result
-        values[target] = result
+        if (!isNew) return values.numbers[target] == result
+        values.numbers[target] = result
         return true
     }
 
-    private fun value(values: Values): Long = if (operand == null) 1L else values[operand] as Long
+    private fun value(values: Values): Long = if (operand == null) 1L else values.numbers[operand]
 
     private fun combine(current: Long, next: Long): Long = when (operation) {
         Operation.MIN -> minOf(current, next)

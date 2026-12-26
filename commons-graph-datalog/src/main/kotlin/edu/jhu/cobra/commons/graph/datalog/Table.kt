@@ -6,38 +6,48 @@ internal typealias Row = List<Any>
 
 internal open class Table(
     val columns: List<Column>,
-    val rows: List<Row>,
+    val tuples: TupleColumns,
     val budget: Budget,
 ) {
     private val indexes = HashMap<List<Int>, RowIndex>()
-    var visible = rows.size
+    var visible = tuples.size
         protected set
-    var previous = rows.size
+    var previous = tuples.size
         protected set
 
-    fun getIndex(keys: List<Int>): RowIndex = indexes.getOrPut(keys) { RowIndex(this, keys.toIntArray()) }
+    fun getIndex(keys: List<Int>, atom: Atom): RowIndex {
+        val index = indexes.getOrPut(keys) { RowIndex(this, keys.toIntArray()) }
+        index.register(atom)
+        return index
+    }
 
     fun toRelation(name: String): Relation {
-        val sorted = ArrayList(rows)
+        val sorted = ArrayList(tuples.asRows())
         sorted.sortWith { first, second ->
             budget.step()
             compareRows(first, second)
         }
-        return Relation(name, RelationData(columns, Collections.unmodifiableList(sorted)))
+        return Relation(name, RelationData(columns, tuples, Collections.unmodifiableList(sorted)))
     }
 }
 
-internal class DerivedTable(
-    columns: List<Column>,
-    budget: Budget,
-    private val tuples: MutableList<Row> = ArrayList(),
-) : Table(columns, tuples, budget) {
-    private val seen = HashSet<Row>()
+internal class DerivedTable(columns: List<Column>, budget: Budget) :
+    Table(columns, TupleColumns(columns), budget) {
+    private var seen: RowSet? = RowSet(budget)
 
-    fun derive(row: Row) {
-        if (!seen.add(row)) return
-        budget.admit()
-        tuples.add(row)
+    // For one nonrecursive rule, the head can determine every row in the positive join.
+    // Filters and scalar aggregates produce at most one answer for that combination.
+    fun planProjection(rule: Rule) {
+        val head = rule.head.terms.toSet()
+        for (item in rule.body) {
+            if (item !is Atom) continue
+            if (item.terms.any { it == Wildcard || it is Variable && it !in head }) return
+        }
+        seen = null
+    }
+
+    fun derive(values: Values, head: IntArray) {
+        if (tuples.append(values, head, seen)) budget.admit()
     }
 
     fun advance() {
@@ -54,5 +64,5 @@ private fun compareRows(first: Row, second: Row): Int {
     return 0
 }
 
-internal fun compareValuesAtColumn(first: Any, second: Any): Int =
+private fun compareValuesAtColumn(first: Any, second: Any): Int =
     if (first is Long) first.compareTo(second as Long) else (first as String).compareTo(second as String)
