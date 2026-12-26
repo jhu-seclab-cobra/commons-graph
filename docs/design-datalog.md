@@ -79,7 +79,7 @@ Positive atoms bind variables. Comparisons require like types. An equality with 
 - `sum` is independent of row order. It reports an arithmetic error at the rule's line exactly when the mathematical sum over the group's distinct rows falls outside the signed 64-bit range. Intermediate values may exceed that range.
 - `cat` joins two texts. `strlen` and `substr` count Unicode code points. Soufflé counts bytes. A supplementary character counts once and a letter plus one combining mark counts twice. The zero-based start and length must be nonnegative. A zero-length slice at the end returns empty text. A start beyond the end or a slice extending past the end fails.
 
-`cat` checks the required backing array length before allocation. A result exceeding the JVM array bound raises `DatalogProgramException` at the rule's line.
+- `cat` checks the required backing array length before allocation. The module uses the JDK's soft array bound of 2³¹ − 9 bytes. Latin-1 text takes one byte per character with compact strings. Other text takes two bytes per UTF-16 code unit. Excess length raises `DatalogProgramException` at the rule's line.
 
 ## Exception / Error Types
 

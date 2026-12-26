@@ -1,0 +1,3 @@
+.decl result(s:symbol) result("a").
+result(cat(X,X)) :- result(X).
+// The next text after 31 rows would require 2^31 bytes. Fail at line 2.

@@ -61,7 +61,7 @@ internal class Calculation(
 
     private fun text(values: Values): String {
         val text = values.getText(arguments[0])
-        if (operator == Operator.CAT) return "$text${values.getText(arguments[1])}"
+        if (operator == Operator.CAT) return concatenate(text, values.getText(arguments[1]))
         val start = values.numbers[arguments[1]]
         val length = values.numbers[arguments[2]]
         val size = text.codePointCount(0, text.length).toLong()
@@ -71,4 +71,18 @@ internal class Calculation(
         val from = text.offsetByCodePoints(0, start.toInt())
         return text.substring(from, text.offsetByCodePoints(from, length.toInt()))
     }
+
+    private fun concatenate(left: String, right: String): String {
+        val length = left.length.toLong() + right.length
+        if (length > MAX_TEXT_BYTES / 2) {
+            // Only Latin-1 can fit into a compact string above this length.
+            if (length > MAX_TEXT_BYTES || left.any { it > '\u00ff' } || right.any { it > '\u00ff' }) {
+                throw DatalogProgramException("Concatenated text is too long", line)
+            }
+        }
+        return "$left$right"
+    }
 }
+
+// The JDK's soft maximum array size reserves eight entries for VM-specific overhead.
+private const val MAX_TEXT_BYTES = Int.MAX_VALUE - 8
