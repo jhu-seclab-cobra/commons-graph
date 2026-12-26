@@ -237,17 +237,17 @@ internal class LimitTest : DatalogTest() {
     @Test
     fun `parseTimeCountsTowardDeadline`() {
         var now = 0L
-        val budget = Budget(DatalogLimits(maxSeconds = 1)) { now }
-        val names = object : AbstractList<String>() {
-            override val size = 1
-            override fun get(index: Int): String {
-                now = TimeUnit.SECONDS.toNanos(1)
-                return outputs[index]
+        val facts = program("limits/facts")
+        val firstFact = facts.indexOf("result(2)")
+        val text = object : CharSequence by facts {
+            override fun get(index: Int): Char {
+                if (index == firstFact) now = TimeUnit.SECONDS.toNanos(1)
+                return facts[index]
             }
         }
-        val parsed = parse(program("limits/facts"), names)
-        val tables = parsed.check(outputs, empty, budget)
-        val error = assertFailsWith<DatalogLimitExceededException> { parsed.plan(outputs, tables, budget).evaluate() }
+        val error = assertFailsWith<DatalogLimitExceededException> {
+            evaluateDatalog(text, outputs, empty, DatalogLimits(maxSeconds = 1)) { now }
+        }
         assertEquals("maxSeconds", error.limit)
         assertEquals(0L, error.derivedTuples)
     }

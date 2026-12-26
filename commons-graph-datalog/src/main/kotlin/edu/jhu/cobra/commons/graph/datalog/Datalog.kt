@@ -33,8 +33,16 @@ public fun evaluateDatalog(
     outputRelations: List<String>,
     inputRelations: RelationSource,
     limits: DatalogLimits = DatalogLimits(),
+): List<Relation> = evaluateDatalog(program, outputRelations, inputRelations, limits, System::nanoTime)
+
+internal fun evaluateDatalog(
+    program: CharSequence,
+    outputRelations: List<String>,
+    inputRelations: RelationSource,
+    limits: DatalogLimits,
+    clock: () -> Long,
 ): List<Relation> {
-    val budget = Budget(limits)
+    val budget = Budget(limits, clock)
     val outputs = outputRelations.toList()
     val parsed = parse(program, outputs)
     val tables = parsed.check(outputs, inputRelations, budget)
@@ -70,7 +78,7 @@ internal class Evaluation(
     }
 }
 
-internal fun parse(text: String, outputs: List<String>): Program {
+internal fun parse(text: CharSequence, outputs: List<String>): Program {
     require(outputs.isNotEmpty() && outputs.distinct().size == outputs.size) { "Expected distinct output names" }
     return Parser(text).parse()
 }

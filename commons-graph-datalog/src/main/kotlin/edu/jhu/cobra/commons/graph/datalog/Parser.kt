@@ -1,6 +1,6 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-internal class Parser(source: String) {
+internal class Parser(source: CharSequence) {
     private val tokens = Tokenizer(source)
     private var token = tokens.next()
     private var following = tokens.next()

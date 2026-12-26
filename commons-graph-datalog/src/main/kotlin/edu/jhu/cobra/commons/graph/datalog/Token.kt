@@ -6,7 +6,7 @@ internal data class Token(val kind: TokenKind, val text: String, val line: Int) 
     fun fail(message: String): Nothing = throw DatalogProgramException(message, line)
 }
 
-internal class Tokenizer(private val text: String) {
+internal class Tokenizer(private val text: CharSequence) {
     private var offset = 0
     private var line = 1
 
