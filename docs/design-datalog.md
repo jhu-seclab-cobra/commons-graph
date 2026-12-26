@@ -7,7 +7,7 @@ The `commons-graph-datalog` module provides synchronous queries in `edu.jhu.cobr
 - Public data types are `ColumnType`, `Column`, `Relation` and `DatalogLimits`. The caller implements `RelationSource` or constructs one with `of`.
 - Internal `Tokenizer` and `Parser` produce a `Program`. Rules use `Atom`, `Negation`, `Comparison` and `Aggregate` literals. A rule head names one declared Relation.
 - The planner uses the core library's `tarjanScc` to order strongly connected components by dependency. It checks every rule and schedules only components reachable from the requested outputs. Each internal `Stratum` holds one component.
-- Internal `RulePlan` applies seeds once. Each recursive variant joins new rows of one occurrence with visible rows of the other occurrences. Earlier recursive occurrences read only the preceding round. The component finishes when no table gains a row.
+- Each rule has one internal `RulePlan` shared by its recursive positions. The [evaluation algorithm](spec-datalog.md) defines the visible rows, join order, group directory and cost bounds.
 - Internal `Table` and `DerivedTable` use `TupleColumns` with primitive numeric arrays and text references. A `RowSet` rejects duplicates unless one nonrecursive rule projects every positive input row injectively. A `RowIndex` serves all lookups with the same bound columns of one table.
 - Within a rule, aggregates with the same input, bound terms and equality constraints share one traversal. A local variable used once and a wildcard impose the same constraint. Each result is applied at its own literal, including after a comparison that can reject the group.
 - Production uses the core library and Kotlin standard library. The separate `measure` source set compares results and timings with an independent traversal and Formulog. Put query code under `src/main`, behavioral tests under `src/test` and comparison workloads under `src/measure`, beside the code for the same operation.
@@ -24,7 +24,7 @@ The `commons-graph-datalog` module provides synchronous queries in `edu.jhu.cobr
 
 `RelationSource.lookupRelation(name: String): Relation?` returns the named input or null for an unknown name. `RelationSource.of(relations: List<Relation>): RelationSource` indexes supplied Relations by name and throws `IllegalArgumentException` for a repeated name, including two equal Relations.
 
-`DatalogLimits(maxDerivedTuples: Long = 1_000_000, maxSeconds: Int = 60)` holds per-call settings. Construction rejects either value below one with `IllegalArgumentException`. The check interval of 1,024 join steps is a fixed implementation constant.
+`DatalogLimits(maxDerivedTuples: Long = 1_000_000, maxSeconds: Int = 60)` holds per-call settings. Construction rejects either value below one or a tuple limit above 536,870,912 with `IllegalArgumentException`. The largest power-of-two bucket array has 2³⁰ entries and the duplicate set uses at most half. This representation bound does not guarantee available heap.
 
 ## Function Specifications
 
@@ -36,14 +36,14 @@ Validates the output list and parses the Datalog program without calling a sourc
 
 The clock starts at entry. The first failing check ends the call without a partial result.
 
-1. Reject an empty output list or a repeated output name.
+1. Take one snapshot of the requested names for validation, input lookup and planning. Reject an empty list or a repeated name.
 2. Parse the complete text. Reject malformed syntax, repeated declarations or column names and undeclared rule heads.
 3. Ask the source once per name in the order given by `getInputRelationNames`. A caller exception propagates unchanged. Check time after each answer. For null report `unknown relation NAME` at the line of first use, or with no line for an output-only name. No further name is asked after failure.
 4. Check arity, column and expression types and variable bindings using the supplied schemas, even in unused rules. Reject a dependency cycle through negation or aggregation.
 5. Evaluate requested outputs and their dependencies. A fact counts as a derived row. Count each distinct derived row once per Relation across all evaluated components. Supplied rows cost no tuples. Exactly the limit succeeds. The next distinct row fails.
 6. Return one Relation per requested name in request order, including supplied outputs. Sort distinct rows lexicographically in column order by numeric value or `String.compareTo`. Check time after sorting.
 
-Time and interruption checks run after source answers, between rule applications, at least every 1,024 join steps and before return. The clock includes parsing, source calls and sorting. Checks are cooperative. A source that blocks can delay the failure until it returns. Arithmetic and text construction can create values indefinitely, so both bounds always apply.
+Time and interruption checks run after source answers, between rule applications, at least every 1,024 planning or join steps and before return. Empty probes count as steps. The clock includes parsing, source calls and sorting. Checks are cooperative. A source that blocks can delay the failure until it returns. Arithmetic and text construction can create values indefinitely, so both bounds always apply.
 
 ### Accepted text
 
@@ -67,6 +67,8 @@ functor     = "cat(" expr "," expr ")" | "strlen(" expr ")" | "substr(" expr ","
 
 Names and variables start with a letter or underscore and continue with letters, digits or underscores. A lone `_` matches any field independently. Integers use decimal digits with an optional minus. Double-quoted strings allow literal line breaks and the escapes `\n`, `\r`, `\t`, `\\` and `\"`. Whitespace separates tokens and `//` starts a comment through the end of the line. Declarations may follow uses. Directives other than `.decl`, components, records and user-defined functors are outside the grammar.
 
+CR, LF and CRLF each end one line, including in comments. String literals preserve the original line breaks. Functor and aggregate names remain valid identifiers. A call alone is an atom. A call in an expression is a functor. The colon following an aggregate and its optional operand distinguishes aggregation from assignment.
+
 Positive atoms bind variables. Comparisons require like types. An equality with one unbound variable binds it to the other expression. A negated atom tests absence using constants, previously bound variables and wildcards. Aggregate variables absent from the outer bindings are local to its atom. An aggregate operand variable must occur in its atom. Each matching row contributes once. A target already bound must equal the result. Head expressions must be bound.
 
 ### Compatibility with Soufflé
@@ -74,15 +76,10 @@ Positive atoms bind variables. Comparisons require like types. An equality with 
 - The module uses signed 64-bit numbers. Soufflé defaults to 32 bits and needs a 64-bit build for this range.
 - The module reports `DatalogProgramException` on overflow, division or remainder by zero and `to_number` of anything except an optional sign followed by decimal digits representing an integer in range. Integer division truncates toward zero. Remainder has the dividend's sign.
 - The module defines `count` and `sum` of no rows as zero. Empty `min` and `max` produce no binding, so the rule derives no row for that group.
+- `sum` is independent of row order. It reports an arithmetic error at the rule's line exactly when the mathematical sum over the group's distinct rows falls outside the signed 64-bit range. Intermediate values may exceed that range.
 - `cat` joins two texts. `strlen` and `substr` count Unicode code points. Soufflé counts bytes. A supplementary character counts once and a letter plus one combining mark counts twice. The zero-based start and length must be nonnegative. A zero-length slice at the end returns empty text. A start beyond the end or a slice extending past the end fails.
 
-## Complexity
-
-A `RowIndex` checks a dense numeric key against the column ranges before building the index. An out-of-range key has no matches. The first lookup that needs the index inspects the bound columns of the visible rows once and links candidates by key. For an unsorted input of n rows and fixed arity this takes O(n) time and space. A growing table extends the index as rows become visible and rebuilds it only when the rows exceed its capacity. Index construction uses only keys and performs no aggregation.
-
-An aggregate reads a completed input. Within a rule plan, the first request for a particular binding of the aggregate's bound columns scans that group once for all aggregates sharing the body and equality constraints. With no bound columns, the first request makes one pass over the input. Later requests reuse the count, values and overflow status, including an empty result. A sum reports overflow only if evaluation reaches its literal.
-
-For c candidate rows and a total of k aggregates sharing a scan, the scan takes O(1 + c × k) time at fixed arity. A dense key identifies its group directly. A hash lookup checks the bound values to distinguish collisions and uses the first row with that key to identify the group. After lookup, reading a cached aggregate takes O(1) time. The plan allocates result arrays in pages of up to 256 keys on demand and releases them with the evaluation.
+`cat` checks the required backing array length before allocation. A result exceeding the JVM array bound raises `DatalogProgramException` at the rule's line.
 
 ## Exception / Error Types
 
@@ -102,3 +99,7 @@ val source = RelationSource.of(listOf(input).filter { it.name in names })
 val result = evaluateDatalog(program, outputs, source)
 check(result.single().rows == listOf(listOf(4L)))
 ```
+
+## Open Gaps
+
+Should evaluation have a separate byte limit for retained text? Only the tuple limit bounds how many derived rows retain text. Repeated `cat` can exhaust the heap even when every individual string fits.

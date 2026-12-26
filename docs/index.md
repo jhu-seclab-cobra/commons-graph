@@ -18,6 +18,7 @@
 | [design-collapse-carriers.md](design-collapse-carriers.md) | Carrier scans and earlier arrivals |
 | [design-collapse-views.md](design-collapse-views.md) | Per-run views and visible origins |
 | [design-counted-pair-field.md](design-counted-pair-field.md) | Counted pair field over stored trees |
+| [design-datalog.md](design-datalog.md) | Datalog language, input and output contracts and evaluation limits |
 | [design-edge-removal.md](design-edge-removal.md) | `removeEdges`: the function that removes the accepted Edges of one sequence |
 | [design-edge-type-property.md](design-edge-type-property.md) | Assignment of the type property of an edge |
 | [design-entity.md](design-entity.md) | Bound entities and property delegates |
@@ -114,6 +115,7 @@
 | [spec-collapse-carriers.md](spec-collapse-carriers.md) | Cursor and breadth-first arrival walk |
 | [spec-collapse-views.md](spec-collapse-views.md) | View reuse, moves, cut repair and replay |
 | [spec-counted-pair-field.md](spec-counted-pair-field.md) | Counted pair prepend, encode, decode and reference steps |
+| [spec-datalog.md](spec-datalog.md) | Datalog rounds, joins, grouping, termination and cost |
 | [spec-edge-removal.md](spec-edge-removal.md) | Removal of the Edges a test accepts from a snapshot of the accepted Edges |
 | [spec-edge-type-property.md](spec-edge-type-property.md) | Edge type assignment steps and invariants |
 | [spec-exact-attachment.md](spec-exact-attachment.md) | Attachment of a child under an exact key when the storage supports it |

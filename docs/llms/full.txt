@@ -12,6 +12,10 @@
 - Register typed payloads in `StorageSchema` at construction and use `edgeCells` inside a read scope.
 - Keep language-specific analysis policy in the caller.
 
+## Datalog
+
+- [Datalog program](design-datalog.md) — Call `getInputRelationNames` to prepare inputs and `evaluateDatalog` to obtain sorted results under `DatalogLimits`.
+
 ## Graph API
 
 - [Graph](llms/graph.md) — Graph construction, entity operations and structural queries.
