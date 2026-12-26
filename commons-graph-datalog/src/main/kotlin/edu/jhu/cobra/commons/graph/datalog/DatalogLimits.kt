@@ -5,16 +5,17 @@ import java.util.concurrent.TimeUnit
 /**
  * Cooperative evaluation bounds. Both must be positive.
  *
- * @property maxDerivedTuples Maximum number of distinct derived rows, including program facts.
+ * @property maxDerivedTuples Maximum distinct derived rows including facts, from 1 through 536,870,912.
  * @property maxSeconds Maximum elapsed seconds from call entry through output sorting.
- * @throws IllegalArgumentException if either bound is below one.
+ * @throws IllegalArgumentException if either bound is below one or the tuple count exceeds storage capacity.
  */
 public data class DatalogLimits(
     public val maxDerivedTuples: Long = 1_000_000,
     public val maxSeconds: Int = 60,
 ) {
     init {
-        require(maxDerivedTuples > 0 && maxSeconds > 0) { "Datalog limits must be positive" }
+        require(maxDerivedTuples in 1..MAX_DERIVED_TUPLES) { "Expected 1 to $MAX_DERIVED_TUPLES derived tuples" }
+        require(maxSeconds > 0) { "Datalog time limit must be positive" }
     }
 }
 

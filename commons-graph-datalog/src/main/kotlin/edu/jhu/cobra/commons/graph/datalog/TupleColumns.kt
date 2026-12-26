@@ -70,13 +70,6 @@ internal class Vector(type: ColumnType, capacity: Int) {
         return checkNotNull(strings[first]).compareTo(checkNotNull(strings[second]))
     }
 
-    fun matches(first: Int, second: Int): Boolean {
-        val data = numbers
-        if (data != null) return data[first] == data[second]
-        val strings = checkNotNull(texts)
-        return strings[first] == strings[second]
-    }
-
     fun hashAt(row: Int): Int = numbers?.get(row)?.hashCode() ?: checkNotNull(texts)[row].hashCode()
 }
 
@@ -86,15 +79,18 @@ internal class TupleColumns(schema: List<Column>, private var capacity: Int = 0)
     var size = 0
         private set
 
-    fun append(values: Values, slots: IntArray, seen: RowSet?): Boolean {
+    fun append(values: Values, slots: IntArray, seen: RowSet?, budget: Budget? = null) {
+        if (seen == null) {
+            budget?.admit()
+        } else if (!seen.insert(this, values, slots, budget)) {
+            return
+        }
         if (size == capacity) {
             capacity = maxOf(16, Math.multiplyExact(capacity, 2))
             for (field in fields) field.grow(capacity)
         }
         for (i in fields.indices) fields[i].store(size, values, slots[i])
-        if (seen != null && !seen.insert(this)) return false
         size++
-        return true
     }
 
     fun asRows(): List<Row> = object : AbstractList<Row>() {
@@ -108,32 +104,46 @@ private class ColumnRow(private val fields: Array<Vector>, private val row: Int)
     override fun get(index: Int): Any = fields[index].getValue(row)
 }
 
-// The pending row is at size. Only accepted row numbers enter the set, stored one-based for an empty zero.
-internal class RowSet(private val budget: Budget? = null) {
+// A power-of-two array has at most 2^30 buckets. Linear probing keeps the load at or below one half.
+internal const val MAX_DERIVED_TUPLES = 1L shl 29
+
+internal class RowSet {
     private var buckets = IntArray(16)
 
-    fun insert(tuples: TupleColumns): Boolean {
-        if (tuples.size >= buckets.size / 2) {
-            buckets = IntArray(Math.multiplyExact(buckets.size, 2))
-            for (row in 0..<tuples.size) {
-                budget?.step()
-                insert(tuples.fields, row)
-            }
+    // Probe the slots before either the duplicate set or the columns reserve space for a new row.
+    fun insert(tuples: TupleColumns, values: Values, slots: IntArray, budget: Budget?): Boolean {
+        var hash = 0
+        for (slot in slots) hash = 31 * hash + (values.texts[slot]?.hashCode() ?: values.numbers[slot].hashCode())
+        var index = findBucket(hash, budget) { row ->
+            slots.indices.all { tuples.fields[it].matches(row, values, slots[it]) }
         }
-        return insert(tuples.fields, tuples.size)
+        if (index < 0) return false
+        budget?.admit()
+        if (tuples.size >= buckets.size / 2) {
+            grow(tuples, budget)
+            index = findBucket(hash, budget) { false }
+        }
+        buckets[index] = tuples.size + 1
+        return true
     }
 
-    private fun insert(fields: Array<Vector>, row: Int): Boolean {
-        var hash = 0
-        for (field in fields) hash = 31 * hash + field.hashAt(row)
+    private fun grow(tuples: TupleColumns, budget: Budget?) {
+        buckets = IntArray(Math.multiplyExact(buckets.size, 2))
+        for (row in 0..<tuples.size) {
+            budget?.step()
+            var hash = 0
+            for (field in tuples.fields) hash = 31 * hash + field.hashAt(row)
+            buckets[findBucket(hash, budget) { false }] = row + 1
+        }
+    }
+
+    private inline fun findBucket(hash: Int, budget: Budget?, matches: (Int) -> Boolean): Int {
         var index = (hash xor (hash ushr 16)) and buckets.lastIndex
         while (buckets[index] != 0) {
             budget?.step()
-            val existing = buckets[index] - 1
-            if (fields.all { it.matches(existing, row) }) return false
+            if (matches(buckets[index] - 1)) return -1
             index = (index + 1) and buckets.lastIndex
         }
-        buckets[index] = row + 1
-        return true
+        return index
     }
 }

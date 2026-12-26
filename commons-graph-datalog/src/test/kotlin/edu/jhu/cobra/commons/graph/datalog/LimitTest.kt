@@ -51,7 +51,7 @@ internal class LimitTest : DatalogTest() {
     @Test
     fun `unbounded arithmetic recursion yields control within two seconds`() {
         val text = program("limits/infinite")
-        val limits = DatalogLimits(maxDerivedTuples = Long.MAX_VALUE, maxSeconds = 1)
+        val limits = DatalogLimits(maxDerivedTuples = MAX_DERIVED_TUPLES, maxSeconds = 1)
         val elapsed = measureTime {
             val error = assertFailsWith<DatalogLimitExceededException> { evaluateDatalog(text, outputs, empty, limits) }
             assertEquals("maxSeconds", error.limit)
@@ -106,7 +106,7 @@ internal class LimitTest : DatalogTest() {
         val task = FutureTask {
             started.countDown()
             assertFailsWith<InterruptedException> {
-                evaluateDatalog(text, outputs, source, DatalogLimits(maxDerivedTuples = Long.MAX_VALUE))
+                evaluateDatalog(text, outputs, source, DatalogLimits(maxDerivedTuples = MAX_DERIVED_TUPLES))
             }
         }
         val worker = thread(isDaemon = true) { task.run() }
@@ -119,5 +119,41 @@ internal class LimitTest : DatalogTest() {
             worker.interrupt()
             worker.join(2_000)
         }
+    }
+
+    @Test
+    fun `tupleCapacity`() {
+        val maximum = 536_870_912L
+        for (limit in listOf(maximum - 1, maximum)) assertEquals(limit, DatalogLimits(limit).maxDerivedTuples)
+        assertFailsWith<IllegalArgumentException> { DatalogLimits(maximum + 1) }
+    }
+
+    @Test
+    fun `duplicateAtCapacity`() {
+        val limits = DatalogLimits(maxDerivedTuples = 16)
+        val facts = (0..<16).joinToString(" ") { "result($it)." }
+        val text = ".decl result(n:number) $facts result(0)."
+        assertEquals(16, evaluateDatalog(text, outputs, empty, limits).single().rows.size)
+        val error = assertFailsWith<DatalogLimitExceededException> {
+            evaluateDatalog(program("limits/infinite"), outputs, empty, limits)
+        }
+        assertEquals("maxDerivedTuples", error.limit)
+        assertEquals(16L, error.derivedTuples)
+    }
+
+    @Test
+    fun `admissionPrecedesGrowth`() {
+        val budget = Budget(DatalogLimits(maxDerivedTuples = 16))
+        val table = DerivedTable(listOf(Column("x", ColumnType.NUMBER)), budget)
+        val values = Values(1)
+        val head = intArrayOf(0)
+        repeat(16) {
+            values.set(0, it.toLong())
+            table.derive(values, head)
+        }
+        table.derive(values, head)
+        values.set(0, 16L)
+        assertFailsWith<DatalogLimitExceededException> { table.derive(values, head) }
+        assertEquals(16, table.tuples.size)
     }
 }

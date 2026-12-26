@@ -52,7 +52,7 @@ internal open class Table(
 
 internal class DerivedTable(columns: List<Column>, budget: Budget) :
     Table(columns, TupleColumns(columns), budget) {
-    private var seen: RowSet? = RowSet(budget)
+    private var seen: RowSet? = RowSet()
 
     // For one nonrecursive rule, the head can determine every row in the positive join.
     // Filters and scalar aggregates produce at most one answer for that combination.
@@ -66,7 +66,7 @@ internal class DerivedTable(columns: List<Column>, budget: Budget) :
     }
 
     fun derive(values: Values, head: IntArray) {
-        if (tuples.append(values, head, seen)) budget.admit()
+        tuples.append(values, head, seen, budget)
     }
 
     fun advance() {

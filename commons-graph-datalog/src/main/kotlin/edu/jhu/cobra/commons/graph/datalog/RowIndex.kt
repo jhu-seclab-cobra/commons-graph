@@ -68,8 +68,8 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
     // Each input key is indexed once. Geometric expansion bounds reindexing for a growing table.
     private fun extend() {
         if (table.visible > links.size) {
-            val capacity = maxOf(table.visible, links.size * 2, 16)
-            heads = IntArray(dense?.size ?: (Integer.highestOneBit(capacity - 1) shl 1))
+            val capacity = maxOf(table.visible, minOf(links.size * 2, MAX_DERIVED_TUPLES.toInt()), 16)
+            heads = IntArray(dense?.size ?: Integer.highestOneBit(capacity - 1) * 2)
             if (table is DerivedTable) tails = IntArray(heads.size)
             links = IntArray(capacity)
             indexed = 0
