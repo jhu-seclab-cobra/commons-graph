@@ -116,4 +116,24 @@ internal class ProgramTest : DatalogTest() {
             assertEquals(4, assertFailsWith<DatalogProgramException> { rows("$literal${end}?") }.line)
         }
     }
+
+    @Test
+    fun `operatorNamesAreIdentifiers`() {
+        val outputs = listOf("result")
+        for (name in listOf("strlen", "cat", "substr", "to_number", "count", "sum", "min", "max")) {
+            val atom = ".decl result(x:number) result(X) :- $name(X)."
+            val source = RelationSource { Relation(it, listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L))) }
+            assertEquals(listOf(name), getInputRelationNames(atom, outputs))
+            assertEquals(listOf(listOf(1L)), rows(atom, source))
+            val assignment = ".decl result(x:number) result(X) :- $name = 1, X = $name."
+            assertEquals(emptyList(), getInputRelationNames(assignment, outputs))
+            assertEquals(listOf(listOf(1L)), rows(assignment))
+        }
+    }
+
+    @Test
+    fun `duplicateColumnLine`() {
+        val text = ".decl result(x:number,\nx:number)"
+        assertEquals(2, assertFailsWith<DatalogProgramException> { rows(text) }.line)
+    }
 }

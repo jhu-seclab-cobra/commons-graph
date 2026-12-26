@@ -13,7 +13,6 @@ internal class RuleCheck(private val tables: Map<String, Table>, private val lin
                 is Aggregate -> aggregate(literal)
             }
         }
-        if (rule.head.terms.contains(Wildcard)) fail("Anonymous head variable")
         checkArguments(rule.head)
     }
 

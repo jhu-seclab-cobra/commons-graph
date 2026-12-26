@@ -4,6 +4,7 @@ internal class Parser(source: String) {
     private val tokens = Tokenizer(source)
     private var token = tokens.next()
     private var following = tokens.next()
+    private val pending = ArrayDeque<Token>()
 
     fun parse(): Program {
         val declarations = linkedMapOf<String, List<Column>>()
@@ -12,9 +13,9 @@ internal class Parser(source: String) {
             if (take(".")) {
                 expect("decl")
                 val name = identifier()
-                val columns = arguments(::column)
+                val names = HashSet<String>()
+                val columns = arguments { column(names) }
                 if (declarations.put(name.text, columns) != null) name.fail("Repeated declaration ${name.text}")
-                if (columns.distinctBy { it.name }.size != columns.size) name.fail("Repeated column name")
             } else {
                 val name = identifier()
                 val head = Atom(name.text, arguments(::expression), name.line)
@@ -31,8 +32,9 @@ internal class Parser(source: String) {
         return Program(declarations, rules)
     }
 
-    private fun column(): Column {
+    private fun column(names: MutableSet<String>): Column {
         val name = identifier()
+        if (!names.add(name.text)) name.fail("Repeated column name")
         expect(":")
         val type = when {
             take("symbol") -> ColumnType.SYMBOL
@@ -44,7 +46,7 @@ internal class Parser(source: String) {
 
     private fun literal(): Literal {
         if (take("!")) return Negation(atom())
-        if (isCall() && token.text !in FUNCTORS) return atom()
+        if (isCall() && isStandaloneCall()) return atom()
         val left = expression()
         val operator = token
         if (operator.kind != TokenKind.PUNCTUATION || operator.text !in COMPARISONS) {
@@ -52,8 +54,15 @@ internal class Parser(source: String) {
         }
         advance()
         val operation = if (token.kind == TokenKind.NAME) OPERATIONS[token.text] else null
-        if (operation == null || operator.text != "=") return Comparison(left, operator.text, expression())
+        if (operation == null || operator.text != "=" || !hasAggregateColon(operation)) {
+            return Comparison(left, operator.text, expression())
+        }
         if (left !is Variable) operator.fail("Expected an aggregate result variable")
+        return aggregate(left, operation)
+    }
+
+    private fun aggregate(left: Variable, operation: Operation): Aggregate {
+        val operator = token
         advance()
         val operand = if (operation == Operation.COUNT) null else term()
         if (operand == Wildcard || operand is Constant && operand.value !is Long) operator.fail("Expected numeric operand")
@@ -66,6 +75,38 @@ internal class Parser(source: String) {
 
     private fun isCall(): Boolean =
         token.kind == TokenKind.NAME && following.kind == TokenKind.PUNCTUATION && following.text == "("
+
+    // A bare call is an atom even if its name is also a functor. Ignore punctuation inside strings.
+    private fun isStandaloneCall(): Boolean {
+        if (token.text !in FUNCTORS) return true
+        var depth = 1
+        var offset = 0
+        while (depth > 0) {
+            val next = peek(offset++)
+            if (next.kind == TokenKind.END) next.fail("Expected )")
+            if (next.kind != TokenKind.PUNCTUATION) continue
+            when (next.text) {
+                "(" -> depth++
+                ")" -> depth--
+            }
+        }
+        val after = peek(offset)
+        return after.kind == TokenKind.PUNCTUATION && (after.text == "," || after.text == ".")
+    }
+
+    private fun hasAggregateColon(operation: Operation): Boolean {
+        val separator = when {
+            operation == Operation.COUNT -> following
+            following.kind == TokenKind.PUNCTUATION && following.text == "-" -> peek(1)
+            else -> peek(0)
+        }
+        return separator.kind == TokenKind.PUNCTUATION && separator.text == ":"
+    }
+
+    private fun peek(offset: Int): Token {
+        while (pending.size <= offset) pending.addLast(tokens.next())
+        return pending[offset]
+    }
 
     // Emit postfix instructions so nesting in the caller's text does not consume the JVM stack.
     private fun expression(): Term {
@@ -159,7 +200,7 @@ internal class Parser(source: String) {
     private fun advance(): Token {
         val current = token
         token = following
-        following = tokens.next()
+        following = pending.removeFirstOrNull() ?: tokens.next()
         return current
     }
 }
