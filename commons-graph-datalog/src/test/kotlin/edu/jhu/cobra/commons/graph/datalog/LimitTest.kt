@@ -156,4 +156,49 @@ internal class LimitTest : DatalogTest() {
         assertFailsWith<DatalogLimitExceededException> { table.derive(values, head) }
         assertEquals(16, table.tuples.size)
     }
+
+    @Test
+    fun `linearRecursivePlan`() {
+        fun text(size: Int): String = ".decl result() result() :- ${List(size) { "result()" }.joinToString()}."
+        fun allocation(size: Int): Long {
+            val parsed = parse(text(size), outputs)
+            val budget = Budget(DatalogLimits())
+            val tables = parsed.check(outputs, empty, budget)
+            return allocatedBytes { parsed.plan(outputs, tables, budget) }
+        }
+        allocation(16)
+        val small = allocation(64)
+        val large = allocation(256)
+        assertTrue(large <= 6 * small, "64 atoms allocated $small bytes, 256 allocated $large")
+        assertEquals(emptyList(), rows(text(16_384)))
+    }
+
+    @Test
+    fun `planningChecksDeadline`() {
+        val body = List(1_025) { "data()" }.joinToString()
+        val parsed = parse(".decl result() result() :- $body.", outputs)
+        var expired = false
+        val budget = Budget(DatalogLimits(maxSeconds = 1)) { if (expired) 1_000_000_000L else 0L }
+        val tables = parsed.check(outputs, RelationSource { Relation(it, emptyList(), emptyList()) }, budget)
+        expired = true
+        val error = assertFailsWith<DatalogLimitExceededException> { parsed.plan(outputs, tables, budget) }
+        assertEquals("maxSeconds", error.limit)
+    }
+
+    @Test
+    fun `emptyProbesCheckDeadline`() {
+        val body = List(1_025) { "!data(0)" }.joinToString()
+        val parsed = parse(".decl result(x:number) result(1) :- $body.", outputs)
+        var checks = 0
+        var running = false
+        val budget = Budget(DatalogLimits(maxSeconds = 1)) {
+            if (running && ++checks > 1) 1_000_000_000L else 0L
+        }
+        val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L)))
+        val tables = parsed.check(outputs, RelationSource { data }, budget)
+        val plan = parsed.plan(outputs, tables, budget)
+        running = true
+        val error = assertFailsWith<DatalogLimitExceededException> { plan.evaluate() }
+        assertEquals(0L, error.derivedTuples)
+    }
 }

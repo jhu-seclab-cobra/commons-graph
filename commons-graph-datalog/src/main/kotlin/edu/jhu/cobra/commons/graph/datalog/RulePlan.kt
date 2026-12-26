@@ -1,37 +1,76 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-// Earlier recursive atoms read the previous round so a match belongs to its first new occurrence.
-// Moving a delta ahead of a non-atom could change the bindings visible to a filter or aggregate.
+// Each recursive occurrence has its ordinary scan and a scan that can lead its positive atoms.
+private class Occurrence(
+    val table: DerivedTable,
+    val start: Int,
+    val position: Int,
+    val ordinary: Scan,
+    val delta: Scan,
+)
+
 internal class RulePlan(
     rule: Rule,
     tables: Map<String, Table>,
     private val output: DerivedTable,
-    delta: Int?,
+    members: Map<String, DerivedTable>,
 ) {
     private val groups = HashMap<GroupKey, AggregateGroup>()
+    private val occurrences = ArrayList<Occurrence>()
     private val steps: Array<Step>
     private val values: Values
     private val head: IntArray
+    private val pinned: BooleanArray
+
+    val isRecursive: Boolean get() = occurrences.isNotEmpty()
 
     init {
         val binding = Binding(rule.head.line)
         val bound = HashSet<Term>()
-        val first = delta?.takeIf { rule.body.all { it is Atom } }
-        val order = rule.body.indices.sortedBy { if (it == first) -1 else it }
-        for (i in order) {
-            val item = rule.body[i]
-            val range = when {
-                delta == null -> Range.VISIBLE
-                i == delta -> Range.DELTA
-                i < delta -> Range.PREVIOUS
-                else -> Range.VISIBLE
+        val run = ArrayList<Atom>()
+        for (item in rule.body) {
+            output.budget.step()
+            if (item is Atom) {
+                run.add(item)
+                continue
             }
-            val step = compile(item, tables, binding, bound, range, rule.head.line)
-            binding.steps.add(step)
+            compileAtoms(run, members, tables, binding, bound)
+            run.clear()
+            binding.steps.add(compile(item, tables, binding, bound, rule.head.line))
         }
+        compileAtoms(run, members, tables, binding, bound)
         head = IntArray(rule.head.terms.size) { binding.requireSlot(rule.head.terms[it], bound) }
         steps = binding.steps.toTypedArray()
         values = binding.initialValues()
+        pinned = BooleanArray(values.numbers.size)
+    }
+
+    // Keep recursive positions in source order. Moving them ahead of fixed inputs lets the latter use indexes.
+    private fun compileAtoms(
+        atoms: List<Atom>,
+        members: Map<String, DerivedTable>,
+        tables: Map<String, Table>,
+        binding: Binding,
+        bound: MutableSet<Term>,
+    ) {
+        if (atoms.isEmpty()) return
+        val start = binding.steps.size
+        val recursive = atoms.filter { it.name in members }
+        val leaders = recursive.map { atom ->
+            output.budget.step()
+            Scan(members.getValue(atom.name), atom, binding, atom.localBindings(bound), Range.DELTA)
+        }
+        for ((index, atom) in recursive.withIndex()) {
+            val input = members.getValue(atom.name)
+            val ordinary = Scan(input, atom, binding, bound, Range.VISIBLE)
+            occurrences.add(Occurrence(input, start, binding.steps.size, ordinary, leaders[index]))
+            binding.steps.add(ordinary)
+        }
+        for (atom in atoms) {
+            output.budget.step()
+            if (atom.name in members) continue
+            binding.steps.add(Scan(tables.getValue(atom.name), atom, binding, bound, Range.VISIBLE))
+        }
     }
 
     private fun compile(
@@ -39,13 +78,10 @@ internal class RulePlan(
         tables: Map<String, Table>,
         binding: Binding,
         bound: MutableSet<Term>,
-        range: Range,
         line: Int,
     ): Step = when (item) {
-        is Atom -> Scan(tables.getValue(item.name), item, binding, bound, range)
-        is Negation -> Absence(
-            Scan(tables.getValue(item.atom.name), item.atom, binding, bound.toMutableSet(), Range.VISIBLE),
-        )
+        is Atom -> error("Expected a non-atom")
+        is Negation -> Absence(Scan(tables.getValue(item.atom.name), item.atom, binding, bound, Range.VISIBLE))
         is Comparison -> comparisonStep(item, binding, bound)
         is Aggregate -> {
             val key = GroupKey.from(item.atom, bound)
@@ -53,6 +89,37 @@ internal class RulePlan(
                 AggregateGroup(item.atom.copy(terms = key.terms), tables.getValue(item.atom.name), binding, bound)
             }
             group.add(item, binding, bound, line)
+        }
+    }
+
+    fun applyDeltas() {
+        for (index in occurrences.indices) {
+            val selected = occurrences[index]
+            if (selected.table.previous == selected.table.visible) continue
+            if (occurrences.size == 1) {
+                steps[selected.start] = selected.delta
+            } else {
+                select(selected)
+            }
+            apply()
+        }
+    }
+
+    // Rotate only within the positive atoms. Earlier scans must test slots written by the leading delta.
+    private fun select(selected: Occurrence) {
+        pinned.fill(false)
+        selected.delta.pinWrites(pinned)
+        for (occurrence in occurrences) {
+            output.budget.step()
+            if (occurrence === selected) {
+                steps[selected.start] = selected.delta
+                continue
+            }
+            val earlier = occurrence.position < selected.position
+            val shifted = earlier && occurrence.start == selected.start
+            occurrence.ordinary.range = if (earlier) Range.PREVIOUS else Range.VISIBLE
+            occurrence.ordinary.pinned = if (shifted) pinned else null
+            steps[if (shifted) occurrence.position + 1 else occurrence.position] = occurrence.ordinary
         }
     }
 

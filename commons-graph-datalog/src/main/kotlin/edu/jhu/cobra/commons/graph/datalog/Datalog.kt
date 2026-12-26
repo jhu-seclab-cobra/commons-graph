@@ -55,7 +55,7 @@ internal fun Program.check(outputs: List<String>, source: RelationSource, budget
 }
 
 internal fun Program.plan(outputs: List<String>, tables: Map<String, Table>, budget: Budget): Evaluation =
-    Evaluation(getStrata(tables, outputs), outputs.map { it to tables.getValue(it) }, budget)
+    Evaluation(getStrata(tables, outputs, budget), outputs.map { it to tables.getValue(it) }, budget)
 
 internal class Evaluation(
     private val strata: List<Stratum>,

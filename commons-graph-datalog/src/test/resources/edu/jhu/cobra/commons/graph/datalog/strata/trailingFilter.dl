@@ -1,0 +1,4 @@
+.decl result(x:number)
+result(0).
+result(X+1) :- data(X), result(X), X<2.
+// Only 0, 1 and 2 are reachable.

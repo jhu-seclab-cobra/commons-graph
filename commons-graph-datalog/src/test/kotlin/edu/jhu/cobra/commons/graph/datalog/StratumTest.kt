@@ -160,4 +160,40 @@ internal class StratumTest : DatalogTest() {
         val large = allocation(262_144)
         kotlin.test.assertTrue(large <= small + 1_024, "one page allocated $small then $large bytes")
     }
+
+    @Test
+    fun `deltaBeforeTrailingFilter`() {
+        fun run(size: Int): Pair<List<Row>, Int> {
+            val data = Relation("data", listOf(Column("n", ColumnType.NUMBER)), List(size) { listOf(it.toLong()) })
+            return measure("trailingFilter", data)
+        }
+        val small = run(16)
+        val large = run(8_192)
+        assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), small.first)
+        assertEquals(small.first, large.first)
+        // Building the index visits each row once. Later rounds probe only the delta's key.
+        kotlin.test.assertTrue(large.second - small.second <= 8, "small $small, large $large")
+    }
+
+    @Test
+    fun `localScopesGrowLinearly`() {
+        fun allocation(size: Int, output: String): Long {
+            val body = List(size) { "A$it = count : { data() }, !data()" }.joinToString()
+            val outputs = listOf(output)
+            val text = ".decl other() other(). .decl result() result() :- $body."
+            val program = parse(text, outputs)
+            val source = RelationSource { Relation(it, emptyList(), emptyList()) }
+            val budget = Budget(DatalogLimits())
+            return allocatedBytes {
+                val tables = program.check(outputs, source, budget)
+                program.plan(outputs, tables, budget)
+            }
+        }
+        for (output in listOf("other", "result")) {
+            allocation(16, output)
+            val small = allocation(128, output)
+            val large = allocation(512, output)
+            kotlin.test.assertTrue(large <= 6 * small, "$output allocation grew from $small to $large bytes")
+        }
+    }
 }

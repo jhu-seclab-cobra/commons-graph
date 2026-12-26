@@ -27,7 +27,7 @@ internal data class GroupKey(val name: String, val terms: List<Term>) {
 private const val PAGE_SIZE = 256
 
 internal class AggregateGroup(atom: Atom, private val table: Table, binding: Binding, bound: Set<Term>) {
-    private val scan = Scan(table, atom, binding, bound.toMutableSet(), Range.VISIBLE)
+    private val scan = Scan(table, atom, binding, atom.localBindings(bound), Range.VISIBLE)
     private val operands = ArrayList<(Int) -> Reduction>()
     private var aggregateCount = 0
     private val pages = HashMap<Int, GroupPage>()

@@ -26,7 +26,7 @@ internal class RuleCheck(private val tables: Map<String, Table>, private val lin
     }
 
     private fun aggregate(item: Aggregate) {
-        val local = HashMap(types)
+        val local = HashMap<Term, ColumnType>()
         bind(item.atom, local)
         val operand = item.operand
         if (operand != null) {
@@ -57,7 +57,7 @@ internal class RuleCheck(private val tables: Map<String, Table>, private val lin
     }
 
     private fun bind(term: Term, type: ColumnType, variables: MutableMap<Term, ColumnType>) {
-        if (term is Variable) variables.putIfAbsent(term, type)
+        if (term is Variable && term !in types) variables.putIfAbsent(term, type)
         expect(scalar(term, variables), type)
     }
 
@@ -80,7 +80,7 @@ internal class RuleCheck(private val tables: Map<String, Table>, private val lin
         if (term is Constant) {
             if (term.value is Long) ColumnType.NUMBER else ColumnType.SYMBOL
         } else {
-            variables[term] ?: fail("Unbound variable $term")
+            variables[term] ?: types[term] ?: fail("Unbound variable $term")
         }
 
     private fun expect(actual: ColumnType, expected: ColumnType) {

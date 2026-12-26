@@ -41,6 +41,9 @@ internal class Binding(private val line: Int) {
 
 internal enum class Range { PREVIOUS, DELTA, VISIBLE }
 
+// Only names mentioned in this atom can constrain a local scan.
+internal fun Atom.localBindings(bound: Set<Term>): MutableSet<Term> = terms.filterTo(HashSet()) { it in bound }
+
 internal interface Step {
     fun first(values: Values): Boolean
 
@@ -52,8 +55,14 @@ internal class Scan(
     atom: Atom,
     binding: Binding,
     bound: MutableSet<Term>,
-    private val range: Range,
+    var range: Range,
 ) : Step {
+    var pinned: BooleanArray? = null
+
+    fun pinWrites(slots: BooleanArray) {
+        for (slot in writeSlots) slots[slot] = true
+    }
+
     private val checkColumns: Array<Vector>
     private val checkSlots: IntArray
     private val writeColumns: Array<Vector>
@@ -88,6 +97,7 @@ internal class Scan(
 
     // Aggregate inputs are complete before this plan runs. Without a key the whole input is one group.
     fun selectGroup(values: Values): Int {
+        table.budget.step()
         end = table.visible
         if (end == 0) return -1
         val group = index?.findGroup(values, keys) ?: 0
@@ -97,6 +107,7 @@ internal class Scan(
     }
 
     override fun first(values: Values): Boolean {
+        table.budget.step()
         end = if (range == Range.PREVIOUS) table.previous else table.visible
         if (end == 0) return false
         position = when {
@@ -121,7 +132,11 @@ internal class Scan(
 
     // The index fixes the bound columns exactly only for a dense key. Repeated variables still need checking.
     private fun match(row: Int, values: Values): Boolean {
-        for (i in writeColumns.indices) writeColumns[i].bind(row, values, writeSlots[i])
+        for (i in writeColumns.indices) {
+            val slot = writeSlots[i]
+            if (pinned?.get(slot) == true && !writeColumns[i].matches(row, values, slot)) return false
+            writeColumns[i].bind(row, values, slot)
+        }
         if (isExact) return true
         for (i in checkColumns.indices) if (!checkColumns[i].matches(row, values, checkSlots[i])) return false
         return true
