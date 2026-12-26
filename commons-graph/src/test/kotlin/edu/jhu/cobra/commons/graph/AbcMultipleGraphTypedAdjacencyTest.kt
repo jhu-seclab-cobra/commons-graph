@@ -7,13 +7,16 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_4
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestEdge
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.graph.poset.Label
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.InterpretationStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeConcurStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
+import edu.jhu.cobra.commons.graph.storage.ReferenceEnumerationFixture
 import edu.jhu.cobra.commons.graph.storage.StorageAccess
 import edu.jhu.cobra.commons.graph.storage.StorageSchema
+import edu.jhu.cobra.commons.graph.storage.createGraphStorage
 import edu.jhu.cobra.commons.graph.storage.graphWriteMerge
 import edu.jhu.cobra.commons.value.StrVal
 import java.util.concurrent.CountDownLatch
@@ -241,6 +244,34 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
             assertEquals(setOf("a", "b"), graph.getAllEdges().map { it.eTag }.toSet())
             assertEquals(listOf(setOf(first.storageId, second.storageId)), graph.callbacks)
         }
+    }
+
+    @Test
+    fun `pending restoration reads held edges only inside the cache repair`() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        val graph = GraphFixtures.TestMultipleGraphWithPoset(view)
+        val label = Label("held")
+        val buffer = view.openBuffer(ReferenceEnumerationFixture())
+        val source = graph.addNode("s")
+        graph.addNode("t")
+        val tag = ReferenceEnumerationFixture.FIXED
+        val edge = view.atomic { graph.addEdge("s", "t", tag, label) }
+        buffer.hold()
+        val reopened = TaggedGraph(view, graph.graphId, setOf(tag))
+        val before = view.atomic { graph.copyLabel(label, label) }
+
+        view.retire(listOf(buffer), listOf(source.storageId))
+
+        assertEquals(emptyList(), reopened.callbacks)
+        assertEquals(before + 1, view.atomic { graph.copyLabel(label, label) })
+        assertEquals(emptyList(), reopened.getAllEdges().toList())
+        assertEquals(listOf(setOf(edge.storageId)), reopened.callbacks)
+        assertEquals(setOf(tag), reopened.restoredTags)
+        assertFailsWith<EntityNotExistException> {
+            view.withRestoredEdges(setOf(edge.storageId)) { view.getEdgeStructure(edge.storageId) }
+        }
+        buffer.discard()
+        assertEquals(0, graph.getLabeledEdges(label).count())
     }
 
     @Test

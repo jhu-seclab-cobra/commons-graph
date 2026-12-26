@@ -77,7 +77,7 @@ public class InterpretationStorage(
     // Only the graph's restoration reads may see held edges named by its current notice.
     private var restoredEdges: Set<Int> = emptySet()
 
-    // The existing retirement table is borrowed only during its synchronous notice.
+    // The notice and a listener's later repair each borrow images for the duration of their own reads.
     private var retiredImages: RetiredEdgeImages? = null
 
     // The laws of a publication; null until the holding parts exist.
@@ -101,6 +101,7 @@ public class InterpretationStorage(
     public fun <T> withRestoredEdges(ids: Set<Int>, read: () -> T): T =
         base.criticalSection {
             val previous = restoredEdges
+            if (previous === ids) return@criticalSection read()
             restoredEdges = ids
             try {
                 read()
@@ -217,6 +218,23 @@ public class InterpretationStorage(
 
     override fun addRevertListener(listener: RevertListener) {
         listeners += listener
+    }
+
+    // A Graph listener keeps only IDs. Its next access can follow the end of the retirement notice,
+    // so select surviving held images from the original writes then, under the same Storage lock.
+    internal fun restorePendingEdges(ids: MutableSet<Int>, restore: (Set<Int>) -> Unit) {
+        val retained = stack.retirementIndex?.let { RetirementImages(it, stack.work) }
+        val images = RetiredEdgeImages(ids, LinkedHashMap())
+        val pending = ids.iterator()
+        while (pending.hasNext()) {
+            val id = pending.next()
+            if (containsEdge(id)) continue
+            val edge = retained?.lookupEdge(id)
+            if (edge != null && edge.owner.root.state == WriteBuffer.State.HELD) images.images[id] = edge
+            else pending.remove()
+        }
+        if (images.images.isEmpty()) restore(ids)
+        else withRetiredImages(images) { withRestoredEdges(ids) { restore(ids) } }
     }
 
     override val nodeIDs: Set<Int> get() = nodes.ids(segmentReadForTest)
@@ -645,10 +663,14 @@ public class InterpretationStorage(
     override fun flush(): Unit = base.flush()
 
     private fun announce(notice: RevertNotice, images: RetiredEdgeImages? = null) {
+        withRetiredImages(images) { listeners.forEach { it.onRevert(notice) } }
+    }
+
+    private inline fun withRetiredImages(images: RetiredEdgeImages?, action: () -> Unit) {
         val previous = retiredImages
         retiredImages = images
         try {
-            listeners.forEach { it.onRevert(notice) }
+            action()
         } finally {
             retiredImages = previous
         }

@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.poset.LabelEdgeIndex
+import edu.jhu.cobra.commons.graph.storage.ContentStorage
 import edu.jhu.cobra.commons.graph.storage.EdgeDirection
 import edu.jhu.cobra.commons.graph.storage.IRevertibleStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
@@ -124,7 +125,17 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
     }
 
     private fun restorePendingEdges() {
-        val affected = cache.takeRestoredEdges()
+        val pending = cache.takeRestoredEdges() ?: return
+        val view = (storage as? ContentStorage)?.interpretation
+        if (view != null && view.holdingReady) {
+            view.restorePendingEdges(pending, ::applyRestoredEdges)
+        } else {
+            pending.removeIf { !storage.containsEdge(it) }
+            applyRestoredEdges(pending)
+        }
+    }
+
+    private fun applyRestoredEdges(affected: Set<Int>) {
         if (affected.isEmpty()) return
         if (labels.isInitialized()) labels.value.restoreEdges(storage, affected, ::resolveVisibleEdge)
         onRestoredEdges(affected)

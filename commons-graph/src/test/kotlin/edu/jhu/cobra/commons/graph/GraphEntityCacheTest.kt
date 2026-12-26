@@ -251,8 +251,8 @@ internal class GraphEntityCacheTest {
 
         cache.onRevert(notice(restoredNodes = setOf(kept, added)))
 
-        assertEquals(setOf(incoming, outgoing), cache.takeRestoredEdges())
-        assertEquals(emptySet(), cache.takeRestoredEdges())
+        assertEquals(setOf(incoming, outgoing), cache.takeRestoredEdges().orEmpty())
+        assertNull(cache.takeRestoredEdges())
     }
 
     @Test

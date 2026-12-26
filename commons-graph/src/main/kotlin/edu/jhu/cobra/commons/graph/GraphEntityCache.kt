@@ -142,13 +142,8 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
         pending.addAll(ids)
     }
 
-    // Detach before reentry. Another Graph may have deleted a restored Edge since the notice.
-    fun takeRestoredEdges(): Set<Int> {
-        val pending = pendingEdges ?: return emptySet()
-        pendingEdges = null
-        pending.removeIf { !storage.containsEdge(it) }
-        return pending
-    }
+    // Transfer the set to the caller before edge resolution can reenter the Graph.
+    fun takeRestoredEdges(): MutableSet<Int>? = pendingEdges.also { pendingEdges = null }
 
     fun registerRestored(storageId: Int): Boolean {
         if (!isOwned(storageId)) return false
