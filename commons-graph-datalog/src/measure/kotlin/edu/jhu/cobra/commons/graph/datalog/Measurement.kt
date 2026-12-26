@@ -29,10 +29,13 @@ internal fun main(args: Array<String>) {
         "growth" -> check(checkGrowth(collect(Path.of(args[1]).createDirectories(), 100_000, Shape.CHAIN, "growth")))
         "group" -> {
             val directory = Path.of(args[1]).createDirectories()
-            val current = collect(directory, 1_000_000, Shape.CHAIN, "group").getValue("GROUP-0")
-            val comparison = collect(directory, 1_000_000, Shape.CHAIN, "group-formulog").getValue("GROUP-0")
-            check(current.rows == comparison.rows && current.hash == comparison.hash)
-            println("group=$current formulog=$comparison ratio=${current.median / comparison.median}")
+            val results = collect(directory, 1_000_000, Shape.CHAIN, "group")
+            val baseline = collect(directory, 1_000_000, Shape.CHAIN, "group-formulog")
+            for ((key, current) in results) {
+                val comparison = baseline.getValue(key)
+                check(current.rows == comparison.rows && current.hash == comparison.hash)
+                println("case=$key group=$current formulog=$comparison ratio=${current.median / comparison.median}")
+            }
         }
         "measure" -> {
             val directory = requireNotNull(System.getenv("PROBE_DIR")) { "PROBE_DIR must contain measurements.csv" }
@@ -113,8 +116,8 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
     println("# query-start,ns,peakBytes,rows,hash,fork,round")
     val trials = when (mode) {
         "growth" -> growthTrials(graph)
-        "group" -> listOf(datalogTrial("GROUP-0", Query(Kind.GROUP, start = 0).getRequest(), graph.toSource()))
-        "group-formulog" -> listOf(Query(Kind.GROUP, start = 0)).map { query ->
+        "group" -> queries(graph, graph.groupQueries())
+        "group-formulog" -> graph.groupQueries().map { query ->
             Trial("${query.kind}-${query.start}") { time({ evaluateFormulog(graph, query) }) { it.hashCode() } }
         }
         "datalog" -> queries(graph)
@@ -136,9 +139,11 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
     }
 }
 
-private fun queries(input: Workload): List<Trial> {
+private fun Workload.groupQueries(): List<Query> = starts.map { Query(Kind.GROUP, it) }
+
+private fun queries(input: Workload, queries: List<Query> = input.queries()): List<Trial> {
     val source = input.toSource()
-    return input.queries().map { query ->
+    return queries.map { query ->
         datalogTrial("${query.kind}-${query.start}", query.getRequest(), source)
     }
 }
