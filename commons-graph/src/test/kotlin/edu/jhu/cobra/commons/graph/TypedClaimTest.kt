@@ -30,6 +30,15 @@ internal class TypedClaimTest {
     }
 
     @Test
+    fun `a matching type does not authorize a different row`() {
+        val other = GraphFixtures.TestMultipleGraph(storage, "other").addNode(source.id)
+        storage.atomic { graph.claimTyped(source, Kind.SINK, namedKind) }
+        assertFailsWith<IllegalArgumentException> {
+            storage.atomic { graph.claimTyped(other, Kind.SINK, namedKind) }
+        }
+    }
+
+    @Test
     fun `claim once and check the selected type property on repeat`() {
         val node = storage.atomic { graph.claimTyped(source, Kind.SINK, namedKind) }
         assertEquals(source.storageId, node.storageId)

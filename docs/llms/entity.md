@@ -40,7 +40,7 @@ fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
 ### `AbcNode` (abstract class, extends `AbcEntity`)
 
 - **`val nodeId: NodeID`** -- User-provided node identifier (same as `id`).
-- **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
+- **`val storageId: Int`** -- Pass the Node as a `NodeIdentity` to `claimNode` or `readNode`. Use `graph.resolveNodeId(storageId)` to find a registered `NodeID` or get `null`.
 - **`abstract val type: AbcNode.Type`** -- Node type. Subclasses implement `AbcNode.Type` as an enum.
 - **`fun doUseStorage(target: IStorage): Boolean`** -- Check if node is bound to a specific storage.
 
@@ -49,7 +49,7 @@ fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
 - **`val srcNid: NodeID`** -- Source node ID.
 - **`val dstNid: NodeID`** -- Destination node ID.
 - **`val eTag: String`** -- Edge tag.
-- **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
+- **`val storageId: Int`** -- The Edge row. For a Node row, use `graph.resolveNodeId(storageId)` to find its registered `NodeID`.
 - **`val storedLabels: Set<Label>`** — Read the assigned labels.
 - **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Add a stored label with `graph.storage.atomic { graph.setLabels(edge, edge.storedLabels + label) }`.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.

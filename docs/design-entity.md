@@ -21,7 +21,7 @@ See `model.md` for entity identity rules, edge identity semantics, and existence
 **Responsibility:** Storage-internal opaque identifier.
 
 ```kotlin
-typealias InternalID = Int
+internal typealias InternalID = Int
 ```
 
 ### NodeID

@@ -49,6 +49,12 @@ internal class AbcJgraphtStorageTest {
     // -- adjacency --
 
     @Test
+    fun `reject identities from another storage`() {
+        checkClaimIdentity(storage)
+        checkClaimIdentity(JgraphtConcurStorageImpl())
+    }
+
+    @Test
     fun `getIncomingEdges returns correct edge set`() {
         val n1 = storage.addNode()
         val n2 = storage.addNode()

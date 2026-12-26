@@ -235,7 +235,7 @@ fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
 ### `AbcNode` (abstract class, extends `AbcEntity`)
 
 - **`val nodeId: NodeID`** -- User-provided node identifier (same as `id`).
-- **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
+- **`val storageId: Int`** -- Pass the Node as a `NodeIdentity` to `claimNode` or `readNode`. Use `graph.resolveNodeId(storageId)` to find a registered `NodeID` or get `null`.
 - **`abstract val type: AbcNode.Type`** -- Node type. Subclasses implement `AbcNode.Type` as an enum.
 - **`fun doUseStorage(target: IStorage): Boolean`** -- Check if node is bound to a specific storage.
 
@@ -244,7 +244,7 @@ fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
 - **`val srcNid: NodeID`** -- Source node ID.
 - **`val dstNid: NodeID`** -- Destination node ID.
 - **`val eTag: String`** -- Edge tag.
-- **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
+- **`val storageId: Int`** -- The Edge row. For a Node row, use `graph.resolveNodeId(storageId)` to find its registered `NodeID`.
 - **`val storedLabels: Set<Label>`** — Read the assigned labels.
 - **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Add a stored label with `graph.storage.atomic { graph.setLabels(edge, edge.storedLabels + label) }`.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
@@ -288,7 +288,7 @@ fun connect(graph: IGraph<*, *>): String {
 
 - **`val nodeIDs: Set<NodeID>`** -- All node IDs in the graph.
 - **`addNode(withID: NodeID): N`** — Registers a Node under `StrVal(withID).core`. Raises `EntityAlreadyExistException` for a duplicate [identifier](#gotchas).
-- **`claimNode(from: NodeIdentity): N`** — Registers an existing storage row without allocating a row; raises `EntityNotExistException` for a missing row.
+- **`claimNode(from: NodeIdentity): N`** — Registers an existing row. A mismatched Storage, row or ID raises `IllegalArgumentException`. A missing row on first claim raises `EntityNotExistException`.
 - **`readNode(from: NodeIdentity): N`** — Reads an existing row without claiming it; raises `IllegalArgumentException` for absent or mismatched identity.
 - **`resolveNodeId(storageId: Int): NodeID?`** — Returns a registered application identifier or null.
 - **`getNode(whoseID: NodeID): N?`** -- Retrieve a node by ID. Returns `null` if absent.

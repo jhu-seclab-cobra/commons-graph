@@ -50,6 +50,9 @@ subprojects {
 
     configure<KotlinJvmProjectExtension> {
         explicitApi()
+        sourceSets.named("test") {
+            kotlin.srcDir(rootProject.file("src/test/kotlin"))
+        }
         compilerOptions {
             jvmTarget.set(JvmTarget.fromTarget(targetJavaVersion.toString()))
             freeCompilerArgs.add("-Xcontext-parameters")

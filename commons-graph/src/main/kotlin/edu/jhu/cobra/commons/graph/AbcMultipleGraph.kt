@@ -111,14 +111,28 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
             cache.node(cache.register(stored.core, storageId))
         }
 
+    private fun registeredNode(from: NodeIdentity, id: NodeID, row: Int): N? {
+        require(from !is AbcNode || storage.includesStorageOf(from)) { "Node $id belongs to another storage" }
+        val entry = cache.entryOfCanonical(id) ?: return null
+        require(entry.storageId == row) { "Node $id is not registered at row $row" }
+        return cache.node(entry)
+    }
+
+    context(scope: GraphWrite<*>)
+    private fun registerClaim(from: NodeIdentity, id: NodeID, row: Int): N {
+        // A bound node carries the storage's own ID. A bare identity supplies only a row and text.
+        require(from is AbcNode || storage.lookupNodeId(row) == id) { "Node $id does not exist at row $row" }
+        owners.mark(row)
+        return cache.node(cache.register(id, row))
+    }
+
     context(scope: GraphWrite<*>)
     override fun claimNode(from: NodeIdentity): N {
         scope.checkWrite()
         return storage.criticalSection {
             val id = canonicalId(from.id)
-            cache.entryOfCanonical(id)?.let { return@criticalSection cache.node(it) }
-            owners.mark(from.storageId)
-            cache.node(cache.register(id, from.storageId))
+            val row = from.storageId
+            registeredNode(from, id, row) ?: registerClaim(from, id, row)
         }
     }
 
@@ -127,6 +141,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
      * A matching repeat returns the registered Node without writing to it.
      * The check and claim share the Storage lock on thread-safe Storage.
      *
+     * @throws IllegalArgumentException if the identity names another storage, ID or registered row.
      * @throws EntityNotExistException if the source row is missing on first registration.
      * @throws GraphStructureException if the registered Node carries a different type.
      */
@@ -138,11 +153,12 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
     ): N {
         scope.checkWrite()
         return storage.criticalSection {
-            val entry = cache.entryOf(from.id)
-            if (entry == null) {
-                claimNode(from).also { typeProperty.set(it, type) }
+            val id = canonicalId(from.id)
+            val row = from.storageId
+            val node = registeredNode(from, id, row)
+            if (node == null) {
+                registerClaim(from, id, row).also { typeProperty.set(it, type) }
             } else {
-                val node = cache.node(entry)
                 val claimed = typeProperty.get(node)
                 if (claimed != type) {
                     val message = "$graphId node ${node.id} has type $claimed, expected $type"
@@ -163,10 +179,7 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
         storage.criticalSection {
             val id = canonicalId(from.id)
             val row = from.storageId
-            cache.entryOfCanonical(id)?.let { entry ->
-                require(entry.storageId == row) { "Node $id is not registered at row $row" }
-                return@criticalSection cache.node(entry)
-            }
+            registeredNode(from, id, row)?.let { return@criticalSection it }
             require(storage.hasNodeAt(row) { id }) {
                 "Node $id does not exist at row $row"
             }

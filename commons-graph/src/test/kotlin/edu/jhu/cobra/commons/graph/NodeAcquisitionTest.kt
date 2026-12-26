@@ -39,6 +39,7 @@ internal class NodeAcquisitionTest {
         val other = source.addNode(node.id)
         val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identityOf(other)) }
         assertEquals("Node node is not registered at row ${other.storageId}", failure.message)
+        assertFailsWith<IllegalArgumentException> { storage.atomic { receiver.claimNode(identityOf(other)) } }
     }
 
     @Test
@@ -50,6 +51,8 @@ internal class NodeAcquisitionTest {
         }
         val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
         assertEquals("Node other does not exist at row ${identity.storageId}", failure.message)
+        assertFailsWith<IllegalArgumentException> { storage.atomic { receiver.claimNode(identity) } }
+        assertEquals(emptySet(), receiver.nodeIDs)
     }
 
     @Test

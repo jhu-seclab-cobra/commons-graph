@@ -18,16 +18,16 @@ private fun Entity.setProp(
 private inline fun <reified T : IValue> Entity.getProp(byName: String): T? =
     (getProperty(byName, null) as? ByteArray)?.let(DftByteArraySerializerImpl::deserialize) as? T
 
-public val Entity.keys: Collection<String>
+internal val Entity.keys: Collection<String>
     get() =
         this.propertyKeys.filter { it !in RESERVED_PROPS }.distinct()
 
-public operator fun Entity.set(
+internal operator fun Entity.set(
     byName: String,
     newVal: IValue,
 ): Unit = if (byName in RESERVED_PROPS) throw InvalidPropNameException(byName, null) else this.setProp(byName, newVal)
 
-public operator fun Entity.get(byName: String): IValue? =
+internal operator fun Entity.get(byName: String): IValue? =
     if (byName in RESERVED_PROPS) throw InvalidPropNameException(byName, null) else getProp(byName)
 
 /** Snapshots all non-reserved properties of this entity as a name-to-value map. */

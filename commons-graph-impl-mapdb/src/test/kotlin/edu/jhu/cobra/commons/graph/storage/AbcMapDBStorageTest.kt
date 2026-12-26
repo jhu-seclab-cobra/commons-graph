@@ -57,6 +57,12 @@ internal class AbcMapDBStorageTest {
     // -- adjacency --
 
     @Test
+    fun `reject identities from another storage`() {
+        checkClaimIdentity(storage)
+        MapDBConcurStorageImpl { memoryDB() }.use(::checkClaimIdentity)
+    }
+
+    @Test
     fun `getIncomingEdges returns correct edge set`() {
         val n1 = storage.addNode()
         val n2 = storage.addNode()

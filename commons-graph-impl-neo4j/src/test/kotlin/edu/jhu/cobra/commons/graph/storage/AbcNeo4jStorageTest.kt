@@ -44,6 +44,12 @@ internal class AbcNeo4jStorageTest {
     // -- metadata --
 
     @Test
+    fun `reject identities from another storage`() {
+        checkClaimIdentity(storage)
+        Neo4jConcurStorageImpl(tempDir.resolve("concurrent")).use(::checkClaimIdentity)
+    }
+
+    @Test
     fun `setMeta stores and getMeta retrieves value`() {
         storage.setMeta("version", "1.0".strVal)
         assertEquals("1.0", (storage.getMeta("version") as StrVal).core)
