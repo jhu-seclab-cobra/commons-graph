@@ -12,6 +12,8 @@ The `commons-graph-datalog` module provides synchronous queries in `edu.jhu.cobr
 - Within a rule, aggregates with the same input, bound terms and equality constraints share one traversal. A local variable used once and a wildcard impose the same constraint. Each result is applied at its own literal, including after a comparison that can reject the group.
 - Production uses the core library and Kotlin standard library. The separate `measure` source set compares results and timings with an independent traversal and Formulog. Put query code under `src/main`, behavioral tests under `src/test` and comparison workloads under `src/measure`, beside the code for the same operation.
 
+Compare the three grouped queries and the closure query on the million-row chain with Formulog in the same session. For each implementation, run three fresh JVMs, discard five warm-up rounds per JVM and take the median of the remaining 30 samples per query. Each median must be below Formulog's and at most 1.1 times the corresponding previously accepted median. Include loading the facts and grouping the Formulog results in Kotlin in its elapsed time.
+
 ## Class / Type Specifications
 
 ### Columns and rows
