@@ -1,0 +1,5 @@
+.decl result(x:number)
+.decl data(k:number,s:symbol)
+data(1,"0"). data(1,"z").
+result(1 / to_number(X)) :- data(1,X).
+// The derived chain visits "0" first, so line 4 fails on division.

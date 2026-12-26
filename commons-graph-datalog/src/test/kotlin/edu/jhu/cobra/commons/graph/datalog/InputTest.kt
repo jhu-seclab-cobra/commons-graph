@@ -110,6 +110,13 @@ internal class InputTest : DatalogTest() {
     }
 
     @Test
+    fun `derivedChainKeepsErrorOrder`() {
+        val failure = assertFailsWith<DatalogProgramException> { rows(program("inputs/derivedErrorOrder")) }
+        assertEquals(4, failure.line)
+        assertEquals("Invalid arithmetic in DIVIDE", failure.message)
+    }
+
+    @Test
     fun `outputSnapshot`() {
         for (replacement in listOf(listOf("other"), emptyList())) {
             val names = mutableListOf("p")
