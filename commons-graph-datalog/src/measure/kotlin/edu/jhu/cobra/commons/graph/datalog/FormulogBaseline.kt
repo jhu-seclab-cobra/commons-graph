@@ -6,8 +6,6 @@ import kotlin.io.path.readLines
 internal data class Case(val edges: Int, val shape: Shape, val query: Kind, val start: Int)
 
 internal data class Baseline(
-    val median: Double,
-    val peak: Long,
     val rows: Int,
     val hash: Int,
 )
@@ -26,7 +24,6 @@ internal fun readBaseline(directory: Path): Map<Case, Baseline> {
             Kind.valueOf(field("query")), field("start").toInt(),
         )
         entries.getOrPut(case) { HashMap() }[field("engine")] = Baseline(
-            field("total_p50_ns").toDouble(), field("max_pool_bytes").toLong(),
             field("rows").toInt(), field("result_hash").toInt(),
         )
     }

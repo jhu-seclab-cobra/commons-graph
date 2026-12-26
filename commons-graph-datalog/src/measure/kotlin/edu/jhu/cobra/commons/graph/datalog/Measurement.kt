@@ -31,11 +31,13 @@ internal fun main(args: Array<String>) {
             val directory = Path.of(args[1]).createDirectories()
             val results = collect(directory, 1_000_000, Shape.CHAIN, "group")
             val baseline = collect(directory, 1_000_000, Shape.CHAIN, "group-formulog")
-            for ((key, current) in results) {
+            val checks = results.map { (key, current) ->
                 val comparison = baseline.getValue(key)
                 check(current.rows == comparison.rows && current.hash == comparison.hash)
                 println("case=$key group=$current formulog=$comparison ratio=${current.median / comparison.median}")
+                current.median < comparison.median
             }
+            check(checks.all { it }) { "A chain median reached the same-session Formulog median" }
         }
         "measure" -> {
             val directory = requireNotNull(System.getenv("PROBE_DIR")) { "PROBE_DIR must contain measurements.csv" }
@@ -47,17 +49,20 @@ internal fun main(args: Array<String>) {
 }
 
 private fun measure(reference: Map<Case, Baseline>, directory: Path) {
-    val results = linkedMapOf<Case, Pair<Summary, Baseline>>()
+    val results = linkedMapOf<Case, Pair<Summary, Summary>>()
     val workloads = reference.keys.groupBy { it.edges to it.shape }
     for ((workload, group) in workloads.toSortedMap(compareBy({ it.first }, { it.second }))) {
         val (size, shape) = workload
         val current = collect(directory, size, shape, "datalog")
+        val formulog = collect(directory, size, shape, "formulog")
         for (case in group) {
             val key = "${case.query}-${case.start}"
             val actual = current.getValue(key)
             val baseline = reference.getValue(case)
             check(actual.rows == baseline.rows && actual.hash == baseline.hash) { "Wrong Datalog result for $case" }
-            results[case] = actual to baseline
+            val comparison = formulog.getValue(key)
+            check(comparison.rows == actual.rows && comparison.hash == actual.hash) { "Wrong Formulog result for $case" }
+            results[case] = actual to comparison
         }
     }
     val failures = results.filter { (case, pair) ->
@@ -116,10 +121,9 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
     println("# query-start,ns,peakBytes,rows,hash,fork,round")
     val trials = when (mode) {
         "growth" -> growthTrials(graph)
-        "group" -> queries(graph, graph.groupQueries())
-        "group-formulog" -> graph.groupQueries().map { query ->
-            Trial("${query.kind}-${query.start}") { time({ evaluateFormulog(graph, query) }) { it.hashCode() } }
-        }
+        "group" -> queries(graph, graph.chainQueries())
+        "group-formulog" -> formulogTrials(graph, graph.chainQueries())
+        "formulog" -> formulogTrials(graph, graph.queries())
         "datalog" -> queries(graph)
         else -> error("Unknown measurement $mode")
     }.toMutableList()
@@ -139,7 +143,12 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
     }
 }
 
-private fun Workload.groupQueries(): List<Query> = starts.map { Query(Kind.GROUP, it) }
+private fun Workload.chainQueries(): List<Query> =
+    starts.map { Query(Kind.GROUP, it) } + Query(Kind.REACH, start = 0)
+
+private fun formulogTrials(graph: Workload, queries: List<Query>): List<Trial> = queries.map { query ->
+    Trial("${query.kind}-${query.start}") { time({ evaluateFormulog(graph, query) }) { it.hashCode() } }
+}
 
 private fun queries(input: Workload, queries: List<Query> = input.queries()): List<Trial> {
     val source = input.toSource()
