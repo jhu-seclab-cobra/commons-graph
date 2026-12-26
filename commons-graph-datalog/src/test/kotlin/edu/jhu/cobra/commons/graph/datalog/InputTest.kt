@@ -70,4 +70,39 @@ internal class InputTest : DatalogTest() {
         val ordered = listOf(listOf(-1L, "b")) + texts.sorted().map { listOf(2L, it) } + listOf(listOf(10L, ""))
         assertEquals(ordered, rows(program("inputs/roundTrip"), source))
     }
+
+    @Test
+    fun `returnedRowsAndRebuiltRowsAgree`() {
+        val numbers = listOf(Long.MAX_VALUE, 1L, -1L)
+        val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), numbers.map { listOf(it) })
+        val result = evaluateDatalog("", listOf("data"), RelationSource.of(listOf(data))).single()
+        val rebuilt = Relation(result.name, result.columns, result.rows)
+        val text = program("strata/overflow").replace("data(1, V)", "data(V)")
+        val expected = listOf(listOf(Long.MAX_VALUE))
+        for (relation in listOf(result, rebuilt)) {
+            assertEquals(expected, rows(text, RelationSource.of(listOf(relation))))
+        }
+    }
+
+    @Test
+    fun `returnedRowsKeepErrorOrder`() {
+        val data = Relation("data", listOf(Column("x", ColumnType.SYMBOL)), listOf(listOf("z"), listOf("0")))
+        val result = evaluateDatalog("", listOf("data"), RelationSource.of(listOf(data))).single()
+        val rebuilt = Relation(result.name, result.columns, result.rows)
+        fun error(relation: Relation): String? = assertFailsWith<DatalogProgramException> {
+            rows(program("inputs/errorOrder"), RelationSource.of(listOf(relation)))
+        }.message
+        assertEquals(error(rebuilt), error(result))
+    }
+
+    @Test
+    fun `indexChoiceKeepsErrorOrder`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("s", ColumnType.SYMBOL))
+        val rows = listOf(listOf(1L, "0"), listOf(1L, "z"))
+        val text = program("inputs/errorOrder").replace("data(X)", "data(1,X)")
+        fun error(input: List<Row>): String? = assertFailsWith<DatalogProgramException> {
+            rows(text, RelationSource.of(listOf(Relation("data", columns, input))))
+        }.message
+        assertEquals(error(rows), error(rows + listOf(listOf(5L, ""))))
+    }
 }

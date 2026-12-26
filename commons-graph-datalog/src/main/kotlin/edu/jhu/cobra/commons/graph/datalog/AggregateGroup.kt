@@ -93,7 +93,8 @@ private class Reduction(
     private val operation = item.operation
     private val constant = (item.operand as? Constant)?.value as? Long
     private val results = LongArray(size)
-    private val overflow = if (operation == Operation.SUM) BooleanArray(size) else null
+    // Exact sum = signed low word + carry * 2^64. At most Int.MAX_VALUE rows can contribute.
+    private val carries = if (operation == Operation.SUM) IntArray(size) else null
 
     fun accept(bucket: Int, row: Int, first: Boolean) {
         val value = constant ?: checkNotNull(column).getNumber(row)
@@ -113,12 +114,14 @@ private class Reduction(
     // A later filter can discard this group before the sum is used. Delay its error until then.
     private fun sum(bucket: Int, current: Long, next: Long): Long {
         val result = current + next
-        if (((current xor result) and (next xor result)) < 0) checkNotNull(overflow)[bucket] = true
+        if (((current xor result) and (next xor result)) < 0) {
+            checkNotNull(carries)[bucket] += if (current < 0) -1 else 1
+        }
         return result
     }
 
     fun getResult(bucket: Int): Long {
-        if (overflow?.get(bucket) == true) throw DatalogProgramException("Aggregate overflow", line)
+        if (carries != null && carries[bucket] != 0) throw DatalogProgramException("Aggregate overflow", line)
         return results[bucket]
     }
 }

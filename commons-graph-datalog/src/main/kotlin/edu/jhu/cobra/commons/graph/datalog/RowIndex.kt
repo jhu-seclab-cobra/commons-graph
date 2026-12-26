@@ -6,6 +6,7 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
     private val dense = if (table is DerivedTable) null else DenseKey.from(fields, table.visible)
     private var constants: List<Constant?>? = null
     private var heads = IntArray(0)
+    private var tails: IntArray? = null
     private var links = IntArray(0)
     private var indexed = 0
 
@@ -69,6 +70,7 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         if (table.visible > links.size) {
             val capacity = maxOf(table.visible, links.size * 2, 16)
             heads = IntArray(dense?.size ?: (Integer.highestOneBit(capacity - 1) shl 1))
+            if (table is DerivedTable) tails = IntArray(heads.size)
             links = IntArray(capacity)
             indexed = 0
         }
@@ -76,14 +78,25 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         val required = if (filter < 0) null else constants?.get(filter)?.value as Long
         while (indexed < table.visible) {
             table.budget.step()
-            // Prepending in reverse keeps dense sums in input order, including intermediate overflow.
-            val row = if (dense == null) indexed else table.visible - 1 - indexed
+            // A fixed input can prepend in reverse. Growing inputs append across rounds.
+            val row = if (tails == null) table.visible - 1 - indexed else indexed
             indexed++
             if (required != null && fields[filter].getNumber(row) != required) continue
             val address = dense?.address(row) ?: bucket(row)
+            link(address, row)
+        }
+    }
+
+    private fun link(address: Int, row: Int) {
+        val last = tails
+        if (last == null) {
             links[row] = heads[address]
             heads[address] = row + 1
+            return
         }
+        val tail = last[address]
+        if (tail == 0) heads[address] = row + 1 else links[tail - 1] = row + 1
+        last[address] = row + 1
     }
 }
 

@@ -65,14 +65,41 @@ internal class ProgramTest : DatalogTest() {
     }
 
     @Test
-    fun `sum overflow reports the rule even with a dense index`() {
-        val data = Relation(
-            "data", listOf(Column("key", ColumnType.NUMBER), Column("v", ColumnType.NUMBER)),
-            // The last value would cancel the overflow if the index returned the rows in reverse.
-            listOf(listOf(1L, Long.MAX_VALUE), listOf(1L, 1L), listOf(1L, -1L)),
-        )
-        val source = RelationSource.of(listOf(data))
-        val error = assertFailsWith<DatalogProgramException> { rows(program("strata/overflow"), source) }
-        assertEquals(2, error.line)
+    fun `sumIgnoresRowOrder`() {
+        val extremes = listOf(Long.MAX_VALUE, Long.MIN_VALUE)
+        for (limit in extremes) {
+            val values = listOf(limit, 1L, -1L)
+            for (first in values) {
+                val rest = values - first
+                for (order in listOf(rest, rest.reversed())) checkSum(limit, listOf(first) + order)
+            }
+        }
+    }
+
+    private fun checkSum(expected: Long, order: List<Long>) {
+        val text = program("strata/overflow")
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        val data = order.map { listOf(1L, it) }
+        for (input in listOf(data, data + listOf(listOf(5L, 0L)))) {
+            val source = RelationSource.of(listOf(Relation("data", columns, input)))
+            assertEquals(listOf(listOf(expected)), rows(text, source), input.toString())
+            val facts = input.joinToString(" ") { "data(${it[0]},${it[1]})." }
+            assertEquals(listOf(listOf(expected)), rows("$text\n.decl data(k:number,v:number) $facts"))
+        }
+        val symbols = listOf(Column("k", ColumnType.SYMBOL), columns.last())
+        val source = RelationSource.of(listOf(Relation("data", symbols, order.map { listOf("k", it) })))
+        assertEquals(listOf(listOf(expected)), rows(text.replace("data(1,", "data(\"k\","), source))
+    }
+
+    @Test
+    fun `finalSumOverflowReportsRule`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        for (values in listOf(listOf(Long.MAX_VALUE, 1L), listOf(Long.MIN_VALUE, -1L))) {
+            val data = Relation("data", columns, values.map { listOf(1L, it) })
+            val error = assertFailsWith<DatalogProgramException> {
+                rows(program("strata/overflow"), RelationSource.of(listOf(data)))
+            }
+            assertEquals(2, error.line)
+        }
     }
 }

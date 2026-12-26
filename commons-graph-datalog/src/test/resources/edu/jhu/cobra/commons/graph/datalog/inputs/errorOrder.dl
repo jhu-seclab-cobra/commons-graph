@@ -1,0 +1,3 @@
+.decl result(x:number)
+result(1 / to_number(X)) :- data(X).
+// With "0" before "z" division fails before decimal conversion of "z".

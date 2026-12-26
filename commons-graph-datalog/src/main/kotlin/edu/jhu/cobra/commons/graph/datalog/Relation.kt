@@ -34,7 +34,7 @@ public class Relation internal constructor(
 ) {
     public val columns: List<Column> = data.columns
     internal val tuples = data.tuples
-    public val rows: List<List<Any>> = data.rows
+    public val rows: List<List<Any>> = tuples.asRows()
 
     /**
      * Takes a snapshot of [columns] and [rows], retaining each equal row once.
@@ -56,7 +56,6 @@ public class Relation internal constructor(
 internal class RelationData(
     val columns: List<Column>,
     val tuples: TupleColumns,
-    val rows: List<Row> = tuples.asRows(),
 )
 
 private fun snapshot(name: String, columns: List<Column>, rows: List<List<Any>>): RelationData {

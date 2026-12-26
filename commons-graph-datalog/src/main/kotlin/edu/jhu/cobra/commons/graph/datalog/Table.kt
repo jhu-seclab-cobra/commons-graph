@@ -1,7 +1,5 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-import java.util.Collections
-
 internal typealias Row = List<Any>
 
 internal open class Table(
@@ -23,25 +21,32 @@ internal open class Table(
 
     fun toRelation(name: String): Relation {
         if (isOrdered()) return Relation(name, RelationData(columns, tuples))
-        val sorted = ArrayList(tuples.asRows())
-        sorted.sortWith { first, second ->
+        val order = Array(tuples.size) { it }
+        order.sortWith(::compareRows)
+        // A later evaluation must read the same order as callers of Relation.rows.
+        val sorted = TupleColumns(columns, tuples.size)
+        val values = Values(columns.size)
+        val slots = IntArray(columns.size) { it }
+        for (row in order) {
             budget.step()
-            compareRows(first, second)
+            for (i in columns.indices) tuples.fields[i].bind(row, values, i)
+            sorted.append(values, slots, seen = null)
         }
-        return Relation(name, RelationData(columns, tuples, Collections.unmodifiableList(sorted)))
+        return Relation(name, RelationData(columns, sorted))
     }
 
-    // Preserve an ordered projection as a view of the primitive columns, without materializing row objects.
     private fun isOrdered(): Boolean {
-        for (row in 1..<tuples.size) {
-            budget.step()
-            for (field in tuples.fields) {
-                val order = field.compare(row - 1, row)
-                if (order > 0) return false
-                if (order < 0) break
-            }
-        }
+        for (row in 1..<tuples.size) if (compareRows(row - 1, row) > 0) return false
         return true
+    }
+
+    private fun compareRows(first: Int, second: Int): Int {
+        budget.step()
+        for (field in tuples.fields) {
+            val order = field.compare(first, second)
+            if (order != 0) return order
+        }
+        return 0
     }
 }
 
@@ -69,14 +74,3 @@ internal class DerivedTable(columns: List<Column>, budget: Budget) :
         visible = tuples.size
     }
 }
-
-private fun compareRows(first: Row, second: Row): Int {
-    for (i in first.indices) {
-        val result = compareValuesAtColumn(first[i], second[i])
-        if (result != 0) return result
-    }
-    return 0
-}
-
-private fun compareValuesAtColumn(first: Any, second: Any): Int =
-    if (first is Long) first.compareTo(second as Long) else (first as String).compareTo(second as String)

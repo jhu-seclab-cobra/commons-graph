@@ -67,7 +67,8 @@ scalar step by its operands. For a head of width w, linear probing for duplicate
 time, worst case O((w + 1) n) per probe with n rows. Geometric growth copies O((w + 1) n) cells overall.
 Reinsertion under collisions can take O((w + 1) n²) overall. Columns and duplicate buckets retain O((w + 1) n)
 space plus text. The order check costs O((w + 1) n). An unordered output uses a stable comparison sort with
-O((w + 1) n log(n + 1)) time and O(n) extra references.
+O((w + 1) n log(n + 1)) time, O(n) row positions and O((w + 1) n) cells for the sorted columns.
+The public rows and later evaluations read those same columns.
 
 ## Indexed joins and grouped aggregates
 
@@ -79,7 +80,8 @@ Find the rows satisfying a binding and compute all aggregates sharing the same a
 
 1. Share an index by table and bound column positions. Reject any numeric key outside its column range before
    building the index. For a fixed numeric rectangle no larger than the row count, use mixed-radix addressing.
-   Otherwise hash the bound columns and check full key equality. Link candidate rows by bucket. Extend the index
+   Otherwise hash the bound columns and check full key equality. Link candidates in row order within each bucket
+   so that index selection cannot change which failing row is visited first. Extend the index
    as rows become visible, rebuilding on geometric growth. Omit only rows excluded by every registered lookup.
 2. For aggregates, use the dense address or resolve the complete key to a matching row or a miss. Remember hash
    lookups on the completed table. With no bound columns use one group for the entire input.
