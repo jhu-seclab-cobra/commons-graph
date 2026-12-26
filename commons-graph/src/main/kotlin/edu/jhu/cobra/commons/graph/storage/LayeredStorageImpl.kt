@@ -62,15 +62,11 @@ public class LayeredStorageImpl(
     /** Constructs storage with no adjacency projection and no edge property families. */
     @JvmOverloads
     public constructor(frozenLayerFactory: () -> IStorage = { NativeStorageImpl() }) :
-        this(projection = null, propertyFamilies = EdgePropertyFamilies.NONE, frozenLayerFactory = frozenLayerFactory)
-
-    /** Constructs layered storage with an adjacency projection and no edge property families. */
-    public constructor(projection: AdjacencyProjection?, frozenLayerFactory: () -> IStorage = { NativeStorageImpl() }) :
-        this(projection, EdgePropertyFamilies.NONE, frozenLayerFactory)
+        this(null, EdgePropertyFamilies.NONE, IDENTITY_TAG_GROUP, frozenLayerFactory)
 
     /** Constructs layered storage with a fixed property-family schema. */
     public constructor(propertyFamilies: EdgePropertyFamilies, frozenLayerFactory: () -> IStorage = { NativeStorageImpl() }) :
-        this(projection = null, propertyFamilies = propertyFamilies, frozenLayerFactory = frozenLayerFactory)
+        this(null, propertyFamilies, IDENTITY_TAG_GROUP, frozenLayerFactory)
 
     /** Constructs grouped storage; the function is fixed, pure and independent of edge properties. */
     public constructor(
@@ -78,13 +74,6 @@ public class LayeredStorageImpl(
         tagGroup: (String) -> String,
         frozenLayerFactory: () -> IStorage = { NativeStorageImpl(tagGroup = tagGroup) },
     ) : this(projection, EdgePropertyFamilies.NONE, tagGroup, frozenLayerFactory)
-
-    /** Constructs storage with the default complete-tag grouping. */
-    public constructor(
-        projection: AdjacencyProjection?,
-        propertyFamilies: EdgePropertyFamilies?,
-        frozenLayerFactory: () -> IStorage = { NativeStorageImpl() },
-    ) : this(projection, propertyFamilies, IDENTITY_TAG_GROUP, frozenLayerFactory)
 
     private val lock = ReentrantReadWriteLock()
 

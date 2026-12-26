@@ -45,7 +45,7 @@ internal class ExactAdjacencyTest {
             storage.addNode()
             assertEquals(null, storage.adjacencyProjection)
         }
-        for (storage in listOf(NativeStorageImpl(declaration), LayeredStorageImpl(declaration))) {
+        for (storage in listOf(NativeStorageImpl(declaration), LayeredStorageImpl(declaration, tagGroup = IDENTITY_TAG_GROUP))) {
             val delegated = object : ExactAdjacencyStorage by storage {}
             assertEquals(declaration, delegated.adjacencyProjection)
             val source = storage.addNode()
@@ -87,19 +87,16 @@ internal class ExactAdjacencyTest {
         val javaDefault = type.getConstructor().newInstance()
         assertEquals(1, javaDefault.layerCount, "Java no-argument construction remains valid")
         assertEquals(1, LayeredStorageImpl().layerCount, "Kotlin no-argument construction remains valid")
-        val projectionDescriptor = type.getConstructor(AdjacencyProjection::class.java, Function0::class.java)
-        val configured = projectionDescriptor.newInstance(PROJECTION, factory)
+        assertFailsWith<NoSuchMethodException> {
+            type.getConstructor(AdjacencyProjection::class.java, Function0::class.java)
+        }
+        val configured = LayeredStorageImpl(PROJECTION, IDENTITY_TAG_GROUP, factory)
         assertEquals(PROJECTION, configured.adjacencyProjection)
-        val projectionDefaults = type.getConstructor(
-            AdjacencyProjection::class.java, Function0::class.java, Int::class.javaPrimitiveType, marker,
-        )
-        val defaultProjectedCall = projectionDefaults.newInstance(PROJECTION, null, 2, null)
         val originalRead = ExactAdjacencyStorage::class.java.getMethod(
             "getExactOutgoingEdges", Int::class.javaPrimitiveType, IValue::class.java, IValue::class.java,
         )
-        val source = defaultProjectedCall.addNode()
-        assertEquals(emptySet<Int>(), originalRead.invoke(defaultProjectedCall, source, FUNCTION, key("absent")))
-        assertEquals(null, LayeredStorageImpl(null).adjacencyProjection)
+        val source = configured.addNode()
+        assertEquals(emptySet<Int>(), originalRead.invoke(configured, source, FUNCTION, key("absent")))
     }
 
     @Test
@@ -172,7 +169,7 @@ internal class ExactAdjacencyTest {
 
     @Test
     fun `freeze and rollback restore exact rows`() {
-        val storage = LayeredStorageImpl(projection = PROJECTION)
+        val storage = LayeredStorageImpl(PROJECTION, tagGroup = IDENTITY_TAG_GROUP)
         val fixture = fixture(storage, 8, false)
         storage.atomic { storage.setEdgeProperties(fixture.edge, mapOf("payload" to "kept".strVal)) }
         val before = storage.getEdgeProperties(fixture.edge)
@@ -191,7 +188,7 @@ internal class ExactAdjacencyTest {
 
     @Test
     fun `multi kind selection preserves all physical members through delegation freeze and rollback`() {
-        for (storage in listOf(NativeStorageImpl(PROJECTION), LayeredStorageImpl(PROJECTION))) {
+        for (storage in listOf(NativeStorageImpl(PROJECTION), LayeredStorageImpl(PROJECTION, tagGroup = IDENTITY_TAG_GROUP))) {
             val source = storage.addNode()
             val kinds = linkedSetOf<IValue>(FUNCTION, "property".strVal)
             val edges = kinds.map { kind ->
@@ -366,6 +363,6 @@ internal class ExactAdjacencyTest {
         private val PROJECTION = AdjacencyProjection(RELATION, KIND, KEY)
         private val widths = listOf(0, 2, 4, 8)
         private val factories: List<() -> IStorage> =
-            listOf({ NativeStorageImpl(PROJECTION) }, { LayeredStorageImpl(projection = PROJECTION) })
+            listOf({ NativeStorageImpl(PROJECTION) }, { LayeredStorageImpl(PROJECTION, tagGroup = IDENTITY_TAG_GROUP) })
     }
 }

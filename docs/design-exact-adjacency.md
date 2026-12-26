@@ -22,7 +22,7 @@ is created. It has no registration method, caller predicate, lazy build or dynam
 are not indexed by this projection; general tag-group adjacency is a separate storage operation
 ([storage design](design-storage.md#istorage)). A matching edge requires both destination fields.
 
-`LayeredStorageImpl(projection, frozenLayerFactory = ...)` configures the projection; the factory-only constructor selects null. Supported construction forms include positional, trailing-lambda and named factories, Kotlin default arguments, the factory JVM descriptor and Java no-argument construction.
+`LayeredStorageImpl(projection, tagGroup, frozenLayerFactory = ...)` configures the projection and tag grouping. The factory-only constructor selects no projection. Supported construction forms include positional, trailing-lambda and named factories, Kotlin default arguments, the factory JVM descriptor and Java no-argument construction.
 
 The exact key is the source integer ID and the complete typed values of those two destination fields. Key hashing
 is followed by equality; a hash collision never identifies two distinct keys. Index keys snapshot the supplied

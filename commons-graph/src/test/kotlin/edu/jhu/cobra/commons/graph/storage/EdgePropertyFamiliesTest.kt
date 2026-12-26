@@ -26,7 +26,7 @@ internal class EdgePropertyFamiliesTest {
 
     @Test
     fun `binding reaches an existing layer stack and rejects conflicting tuples`() {
-        val storage = LayeredStorageImpl(null)
+        val storage = LayeredStorageImpl()
         val id = edge(storage)
         storage.freeze()
         val delegated = object : IStorage by storage {}
