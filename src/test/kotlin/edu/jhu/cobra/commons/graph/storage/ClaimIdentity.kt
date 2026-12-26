@@ -131,9 +131,9 @@ internal abstract class ClaimIdentity {
     }
 
     private class ClaimGraph(
-        override val storage: IStorage,
-        override val graphId: String,
-    ) : AbcMultipleGraph<ClaimNode, AbcEdge>() {
+        storage: IStorage,
+        graphId: String,
+    ) : AbcMultipleGraph<ClaimNode, AbcEdge>(storage, graphId) {
         override fun newNodeObj() = ClaimNode()
 
         override fun newEdgeObj(): AbcEdge = error("No edges")

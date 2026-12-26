@@ -6,7 +6,7 @@
 - **Relationships**: `AbcMultipleGraph` implements `IGraph` and `GraphMergeLaws`; `AbcSimpleGraph` extends `AbcMultipleGraph`
 - **Abstract**: `IGraph` (implemented by `AbcMultipleGraph`); `AbcMultipleGraph` (extended by `AbcSimpleGraph`)
 - **Exceptions**: `EntityAlreadyExistException` raised on duplicate node/edge add; `EntityNotExistException` raised on edge add with missing src/dst; `MergeConflictException` raised by a merge law; all extend `GraphException`
-- **Dependency roles**: Data holders: `NodeID`. Orchestrator: `AbcMultipleGraph` (coordinates entity factories and graph storage). Helpers: `IStorage` (injected via abstract property); `GraphEntityCache` (internal — NodeID↔Int index and soft-referenced entity wrappers). Code: `GraphEntityCache.kt`, `IdentityText.kt`
+- **Dependency roles**: Data holders: `NodeID`. Orchestrator: `AbcMultipleGraph` (coordinates entity factories and graph storage). Helpers: `IStorage` (supplied at construction); `GraphEntityCache` (internal — NodeID↔Int index and soft-referenced entity wrappers). Code: `GraphEntityCache.kt`, `IdentityText.kt`
 
 The Graph coordinates calls to `IStorage` for [property access](design-entity.md#design-overview) and [backend operations](design-storage.md#design-overview).
 
@@ -84,12 +84,12 @@ interface IGraph<N : AbcNode, E : AbcEdge> {
 
 ```
 AbcMultipleGraph
-+-- abstract storage: IStorage              <- main graph storage
-+-- abstract graphId: String                <- graph identifier for ownership tracking
++-- storage: IStorage                       <- main graph storage
++-- graphId: String                         <- graph identifier for ownership tracking
 +-- newNodeObj(): N                         <- subclass entity factory (protected abstract)
 +-- newEdgeObj(): E                         <- subclass entity factory (protected abstract)
 +-- isEdgeVisible(edge: E): Boolean         <- per-edge enumeration declaration (protected open)
-+-- cache: GraphEntityCache<N, E>           <- NodeID↔Int index + entity wrappers (private, created on first use)
++-- cache: GraphEntityCache<N, E>           <- NodeID↔Int index + entity wrappers (private, created at construction)
 ```
 
 **Shared Storage.** Multiple graph instances may share a single `IStorage`. See `model.md` for shared-storage semantics and ownership invariants.
@@ -102,9 +102,9 @@ Node/edge CRUD and structural queries run inside `storage.criticalSection` (`des
 
 Public `AbcMultipleGraph.findAncestor(of: NodeID, edgeCond: (E) -> Boolean = { true }, matches: (N) -> Boolean): N?` and `findDescendant` with the same parameters return the first matching Node in [traversal order](spec-graph.md#bfs-traversal-descendants--ancestors), or null for an absent start or no match. Predicates run under the same guard and must leave the graph unchanged. For example, after adding the example Edge, `graph.findAncestor("b") { it.id == "a" }` returns Node `a`.
 
-**Revert coherence.** The cache is created on the first graph operation, when `storage` is initialized. When `storage` is an `IRevertibleStorage`, the graph subscribes a `RevertListener` at creation.
+**Revert coherence.** The constructor takes `storage: IStorage`, `graphId: String` and `importedNodeOrder: List<Int>? = null`. In one Storage critical section it creates the cache, restores its registry once and registers one listener on `IRevertibleStorage`. Restoration uses the constructor arguments and invokes no subclass factory. The first lookup reads the registry without another scan.
 
-The listener reconciles the cache: it evicts the removed node IDs from the `NodeID`↔`Int` index and the removed edge IDs from the wrapper cache, and for each restored node ID it applies the test `rebuild()` applies to a row (the owner set holds the graph's ID and the row has a node ID property), registering or evicting the node accordingly.
+The listener reconciles the cache: it evicts the removed node IDs from the `NodeID`↔`Int` index and the removed edge IDs from the wrapper cache, and for each restored node ID it applies the construction test for a row (the owner set holds the graph's ID and the row has a node ID property), registering or evicting the node accordingly.
 
 After registry reconciliation it calls `onRestoredEdges(ids)` once with the restored edges and the edges incident to the newly registered nodes (`spec-storage.md` Revert). The default does nothing; a graph that derives state from edge properties overrides it, and `edgeByStorageId` resolves an ID only when both endpoints are registered and the edge passes the visibility declaration. The cache keeps the endpoint storage IDs with each cached wrapper, so `edgeByStorageId` reads the edge structure from storage only for an edge without a cached wrapper; an edge ID keeps its endpoints and names no other edge until a clear, and the listener and the delete operations evict the wrapper of an edge that leaves. The clear of an `IRevertibleStorage` sends a notice that evicts every removed edge; the clear of another storage sends none. Before the callback, the base class restores the [label index](design-label.md#labeledgeindex) if it has been initialized. One restored-edge read scope covers both ID resolution and label reads on an interpretation view.
 
@@ -118,7 +118,7 @@ A subclass narrows enumerated edge visibility only by overriding `isEdgeVisible`
 
 `lookupNodeId(id)` returns the stored text ID or null when the row has no text ID. `getNodeId(id)` requires that ID and raises `IllegalStateException` otherwise. Neither read requires registration in a particular Graph. Callers filtering stored properties use `AbcMultipleGraph.RESERVED_NODE_PROPS` to exclude identity and ownership.
 
-`addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. `rebuild()` restores the nodes whose owner set holds this graph's ID. A row with no owner set belongs to no graph. A graph reading a CSV import can call `rebuildInNodeOrder` with the imported storage IDs to expose the owned nodes in that order, followed by any other owned nodes already in storage. See `spec-graph.md` for the mark/rebuild algorithm. The internal `NodeOwners` reuses one immutable `StrVal` per graph for reads and writes. When the owner is absent it copies the existing members directly into one new `SetVal` before appending the owner. Each row owns its mutable set. Its `LAW` merges the owner sets of several writers with `memberMergeLaw` without removals, and a created key with no owner stays present as the empty set. `nodeOwnersKey` is the schema key of the same property; it decodes to `OwnerNames`, an unmodifiable copy of the graph IDs in stored order, and raises `IllegalArgumentException` for a value that is no set of texts.
+`addNode` writes the `__owners__` property, the set holding this graph's ID, in the same storage call that creates the row. `claimNode` adds this graph's ID to the row's owner set when it is absent. Construction restores rows marked with this Graph's ID. A row with no owner set belongs to no graph. `AbcSimpleGraph` forwards the optional imported Storage IDs to the base constructor. It registers owned rows in that order, then the remaining owned rows in Storage order. See `spec-graph.md` for the mark/rebuild algorithm. The internal `NodeOwners` reuses one immutable `StrVal` per graph for reads and writes. When the owner is absent it copies the existing members directly into one new `SetVal` before appending the owner. Each row owns its mutable set. Its `LAW` merges the owner sets of several writers with `memberMergeLaw` without removals, and a created key with no owner stays present as the empty set. `nodeOwnersKey` is the schema key of the same property; it decodes to `OwnerNames`, an unmodifiable copy of the graph IDs in stored order, and raises `IllegalArgumentException` for a value that is no set of texts.
 ### AbcSimpleGraph
 
 **Responsibility:** Graph variant enforcing at most one visible edge per directed `(src, dst)` pair. Extends `AbcMultipleGraph`. Node CRUD and traversal operations are inherited; label operations require `PosetTrait`. Code: `AbcSimpleGraph.kt`
@@ -180,9 +180,7 @@ class ExampleEdge : AbcEdge() {
     enum class Kind : AbcEdge.Type { DEFAULT }
     override val type = Kind.DEFAULT
 }
-class ExampleGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>() {
-    override val storage = NativeStorageImpl()
-    override val graphId = "example"
+class ExampleGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>(NativeStorageImpl(), "example") {
     override fun newNodeObj() = ExampleNode()
     override fun newEdgeObj() = ExampleEdge()
     override fun isEdgeVisible(edge: ExampleEdge) = edge.eTag == "calls"

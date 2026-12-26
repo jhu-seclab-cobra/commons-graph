@@ -31,10 +31,7 @@ internal class TypedEdgeCheckTest {
     }
 
     private fun newGraph(storage: IStorage = NativeStorageImpl()) =
-        object : AbcMultipleGraph<TypeNode, LinkEdge>() {
-            override val storage = storage
-            override val graphId = "edgeCheck"
-
+        object : AbcMultipleGraph<TypeNode, LinkEdge>(storage, "edgeCheck") {
             override fun newNodeObj() = TypeNode()
 
             override fun newEdgeObj() = LinkEdge()

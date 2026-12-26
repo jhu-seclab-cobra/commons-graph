@@ -21,14 +21,21 @@ import java.util.Collections
  * visibility only through [isEdgeVisible]; overriding a whole-adjacency query does not hide edges.
  *
  * Every public operation runs inside [criticalSection] on [storage], serializing compound sequences against
- * concurrent callers of the same storage instance. A sequence-returning query materializes its result inside that
+ * concurrent callers of the same storage instance. Sequence-returning members materialize their results inside that
  * critical section, trading lazy evaluation for a consistent snapshot.
  *
+ * @param storage Storage shared by all operations on this graph.
+ * @param graphId Owner mark used to restore this graph's rows.
+ * @param importedNodeOrder Optional imported storage IDs. Remaining owned rows follow in storage order.
  * @param N The type of nodes in the graph, must extend [AbcNode].
  * @param E The type of edges in the graph, must extend [AbcEdge].
  */
 @Suppress("TooManyFunctions")
-public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
+public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
+    storage: IStorage,
+    public val graphId: String,
+    importedNodeOrder: List<Int>? = null,
+) :
     IGraph<N, E>,
     GraphMergeLaws {
     public companion object {
@@ -42,21 +49,40 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
         public val RESERVED_NODE_PROPS: Set<String> = Collections.unmodifiableSet(setOf(PROP_NODE_ID, PROP_OWNERS))
     }
 
-    public abstract val storage: IStorage
+    /** Subclasses may expose the same storage with a more specific type. */
+    public open val storage: IStorage = storage
 
-    public abstract val graphId: String
-
-    // Created on first use: the abstract storage and graph ID are not initialized during this constructor.
-    private val owners by lazy { NodeOwners(storage, graphId) }
+    private val owners = NodeOwners(storage, graphId)
 
     private val labels = lazy { LabelEdgeIndex<E>() }
 
     /** Per-graph carrier index for label operations, created only on first use. */
     public val labelIndex: LabelEdgeIndex<E> by labels
 
-    private val cache by lazy {
-        GraphEntityCache<N, E>(storage, ::newNodeObj, ::newEdgeObj, owners::holds).also { created ->
-            (storage as? IRevertibleStorage)?.addRevertListener { notice -> repairAfterRevert(notice) }
+    // Use constructor arguments until subclass properties are initialized. Factories run only on later lookups.
+    private val cache = storage.criticalSection {
+        val created = GraphEntityCache<N, E>(
+            storage, ::newNodeObj, ::newEdgeObj,
+            preserveNodeOrder = importedNodeOrder != null,
+            isOwned = owners::holds,
+        )
+        if (importedNodeOrder == null) {
+            rebuild(created, storage)
+        } else {
+            rebuildInNodeOrder(created, storage, importedNodeOrder)
+        }
+        (storage as? IRevertibleStorage)?.addRevertListener { notice -> repairAfterRevert(created, notice) }
+        created
+    }
+
+    private fun rebuild(created: GraphEntityCache<N, E>, storage: IStorage) {
+        for (row in storage.nodeIDs) created.registerRestored(row)
+    }
+
+    private fun rebuildInNodeOrder(created: GraphEntityCache<N, E>, storage: IStorage, order: List<Int>) {
+        for (row in order) created.registerRestored(row)
+        for (row in storage.nodeIDs) {
+            if (!created.containsStorageId(row)) created.registerRestored(row)
         }
     }
 
@@ -91,8 +117,8 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
     protected fun edgeByStorageId(storageId: Int): E? = cache.registeredEdge(storageId)?.takeIf(::isEdgeVisible)
 
     // Registry first, so edges whose endpoints this graph newly owns resolve; then the derived state.
-    private fun repairAfterRevert(notice: RevertNotice) {
-        val affected = notice.restored.edges + cache.incidentEdges(cache.onRevert(notice))
+    private fun repairAfterRevert(registry: GraphEntityCache<N, E>, notice: RevertNotice) {
+        val affected = notice.restored.edges + registry.incidentEdges(registry.onRevert(notice))
         if (affected.isEmpty()) return
         if (labels.isInitialized()) labelIndex.restoreEdges(storage, affected, ::edgeByStorageId)
         onRestoredEdges(affected)
@@ -441,11 +467,4 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
     }
 
     // endregion
-
-    /** Rebuilds the NodeID-to-storage-ID index from the rows whose [PROP_OWNERS] set holds [graphId]. */
-    protected fun rebuild(): Unit = storage.criticalSection { cache.rebuild() }
-
-    /** Rebuilds the node index in the given storage ID order, then indexes any remaining owned nodes. */
-    protected fun rebuildInNodeOrder(storageIds: List<Int>): Unit =
-        storage.criticalSection { cache.rebuildInNodeOrder(storageIds) }
 }

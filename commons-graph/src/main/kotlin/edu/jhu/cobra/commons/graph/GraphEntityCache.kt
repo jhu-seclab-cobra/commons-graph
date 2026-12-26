@@ -12,6 +12,7 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     private val storage: IStorage,
     private val newNode: () -> N,
     private val newEdge: () -> E,
+    preserveNodeOrder: Boolean = false,
     private val isOwned: (Int) -> Boolean,
 ) {
     class NodeEntry<N>(
@@ -22,14 +23,14 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
 
     // A cached edge wrapper with the storage IDs of its endpoints. A storage never changes the endpoints of an edge
     // ID and gives the ID to no other edge until a clear. An IRevertibleStorage clear sends a notice that evicts the
-    // removed wrappers; another storage's clear sends none. An entry stays until evictEdge, onRevert or clear.
+    // removed wrappers. Other storage implementations send no notice. Entries stay until evictEdge or onRevert.
     private class EdgeRef<E>(
         edge: E,
         val src: Int,
         val dst: Int,
     ) : SoftReference<E>(edge)
 
-    private var nodeEntries: MutableMap<NodeID, NodeEntry<N>> = HashMap()
+    private val nodeEntries: MutableMap<NodeID, NodeEntry<N>> = if (preserveNodeOrder) LinkedHashMap() else HashMap()
     private val nodeByStorageId = HashMap<Int, NodeEntry<N>>()
     private val edgeCache = HashMap<Int, EdgeRef<E>>()
 
@@ -132,31 +133,10 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
         return registered
     }
 
-    private fun registerRestored(storageId: Int): Boolean {
+    fun registerRestored(storageId: Int): Boolean {
         if (!isOwned(storageId)) return false
         val nodeId = storage.getNodeProperty(storageId, AbcMultipleGraph.PROP_NODE_ID) as? StrVal ?: return false
         register(nodeId.core, storageId)
         return true
-    }
-
-    /** Replaces every entry by the rows of storage that hold this graph's owner mark. */
-    fun rebuild() {
-        clear()
-        for (storageId in storage.nodeIDs) registerRestored(storageId)
-    }
-
-    fun rebuildInNodeOrder(storageIds: List<Int>) {
-        clear()
-        nodeEntries = LinkedHashMap()
-        for (storageId in storageIds) registerRestored(storageId)
-        for (storageId in storage.nodeIDs) {
-            if (!containsStorageId(storageId)) registerRestored(storageId)
-        }
-    }
-
-    fun clear() {
-        nodeEntries.clear()
-        nodeByStorageId.clear()
-        edgeCache.clear()
     }
 }

@@ -179,9 +179,7 @@ The `labels` property of an edge takes this law through `edgePropertyLaw("labels
 Use `ExampleNode` and `ExampleEdge` from the [Graph example](design-graph.md#caller-examples) and its imports, including `GraphWrite.Companion.atomic`. Import `Label`, `PosetDftImpl` and `PosetTrait` from `edu.jhu.cobra.commons.graph.poset`.
 
 ```kotlin
-class LabeledGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>(), PosetTrait<ExampleNode, ExampleEdge> {
-    override val storage = NativeStorageImpl()
-    override val graphId = "labeled"
+class LabeledGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>(NativeStorageImpl(), "labeled"), PosetTrait<ExampleNode, ExampleEdge> {
     override val poset = PosetDftImpl(NativeStorageImpl())
     override fun newNodeObj() = ExampleNode()
     override fun newEdgeObj() = ExampleEdge()

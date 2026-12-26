@@ -71,11 +71,10 @@ internal class ImpliedEdge(
 }
 
 internal class ImpliedGraph(
-    override val storage: IStorage = NativeStorageImpl(),
-) : AbcSimpleGraph<TestNode, ImpliedEdge>(),
+    storage: IStorage = NativeStorageImpl(),
+) : AbcSimpleGraph<TestNode, ImpliedEdge>(storage, "ImpliedPoset"),
     PosetTrait<TestNode, ImpliedEdge> {
     val implied = HashMap<String, Set<Label>>()
-    override val graphId: String = "ImpliedPoset"
     override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
 
     override fun newNodeObj() = TestNode()

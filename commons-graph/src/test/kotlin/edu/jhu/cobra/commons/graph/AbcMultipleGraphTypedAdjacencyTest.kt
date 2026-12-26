@@ -36,10 +36,10 @@ import kotlin.test.assertSame
  */
 internal class AbcMultipleGraphTypedAdjacencyTest {
     private class TaggedGraph(
-        override val storage: IStorage,
-        override val graphId: String,
+        storage: IStorage,
+        graphId: String,
         private val ownTags: Set<String>,
-    ) : AbcMultipleGraph<TestNode, TestEdge>() {
+    ) : AbcMultipleGraph<TestNode, TestEdge>(storage, graphId) {
         var restoredTags: Set<String> = emptySet()
             private set
 
@@ -100,15 +100,15 @@ internal class AbcMultipleGraphTypedAdjacencyTest {
                 graph.addNode("s$it")
                 graph.addEdge("s$it", "t", "x")
             }
-            graph.doRebuild()
+            val reopened = GraphFixtures.TestMultipleGraph(graph.storage)
             val inspected = ArrayList<TestEdge>()
-            val result = graph.getIncomingEdges("t", "x", limit = 1) {
+            val result = reopened.getIncomingEdges("t", "x", limit = 1) {
                 inspected.add(it)
                 false
             }
             assertEquals(emptyList(), result.toList())
             assertEquals(size, inspected.size)
-            for (edge in inspected) assertSame(edge, graph.getEdge(edge.srcNid, "t", "x"))
+            for (edge in inspected) assertSame(edge, reopened.getEdge(edge.srcNid, "t", "x"))
         }
     }
 

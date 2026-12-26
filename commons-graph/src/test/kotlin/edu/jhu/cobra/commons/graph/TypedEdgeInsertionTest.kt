@@ -30,10 +30,7 @@ internal class TypedEdgeInsertionTest {
     }
 
     private fun newGraph(storage: IStorage = NativeStorageImpl()) =
-        object : AbcMultipleGraph<TypeNode, LinkEdge>() {
-            override val storage = storage
-            override val graphId = "insertion"
-
+        object : AbcMultipleGraph<TypeNode, LinkEdge>(storage, "insertion") {
             override fun newNodeObj() = TypeNode()
 
             override fun newEdgeObj() = LinkEdge()

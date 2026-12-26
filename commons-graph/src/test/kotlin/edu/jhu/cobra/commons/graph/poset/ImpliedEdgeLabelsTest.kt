@@ -175,10 +175,9 @@ internal class ImpliedEdgeLabelsTest {
     private class ImpliedLabelGraph(
         override val storage: LayeredContentStorage = createGraphStorage(),
         val log: ParentLog = ParentLog(),
-    ) : AbcSimpleGraph<TestNode, ImpliedLabelGraph.Edge>(),
+    ) : AbcSimpleGraph<TestNode, ImpliedLabelGraph.Edge>(storage, "ImpliedLabelGraph"),
         PosetTrait<TestNode, ImpliedLabelGraph.Edge> {
         val implied = ImpliedEdgeLabels(storage, LabelEntriesCodec<String>("e_", "cut", "entries"), log) { it == "implied" }
-        override val graphId: String = "ImpliedLabelGraph"
         override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
 
         inner class Edge : AbcEdge() {

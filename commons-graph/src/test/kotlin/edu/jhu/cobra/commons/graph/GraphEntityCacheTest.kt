@@ -33,7 +33,6 @@ import kotlin.test.assertTrue
  * - `registeredEdge is null while an endpoint is unregistered, with and without a cached wrapper` -- registry check
  * - `evictEdge drops the cached wrapper so the next call rebinds` -- edge eviction
  * - `removeNode drops both index entries` -- node removal
- * - `clear empties indexes and edge cache` -- reset
  * - `onRevert drops removed nodes and ignores storage IDs of other graphs` -- revert eviction
  * - `onRevert drops removed edge wrappers so the next call rebinds` -- revert edge eviction
  * - `onRevert drops a restored node whose row lost the owner mark` -- registry follows a dropped mark
@@ -184,24 +183,6 @@ internal class GraphEntityCacheTest {
         assertFalse(cache.containsNode(NODE_ID_1))
         assertFalse(cache.containsStorageId(sid))
         assertTrue(cache.entries.isEmpty())
-    }
-
-    @Test
-    fun `clear empties indexes and edge cache`() {
-        val src = storage.addNode()
-        val dst = storage.addNode()
-        cache.register(NODE_ID_1, src)
-        cache.register(NODE_ID_2, dst)
-        val eid = storage.addEdge(src, dst, EDGE_TAG_1)
-        val before = cache.edge(eid)
-
-        cache.clear()
-
-        assertTrue(cache.nodeIds.isEmpty())
-        assertFalse(cache.containsStorageId(src))
-        cache.register(NODE_ID_1, src)
-        cache.register(NODE_ID_2, dst)
-        assertNotSame(before, cache.edge(eid))
     }
 
     @Test

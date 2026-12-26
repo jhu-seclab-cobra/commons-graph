@@ -20,10 +20,7 @@ import kotlin.test.assertSame
 internal class TypedClaimTest {
     private val storage = NativeConcurStorageImpl()
     private val source = GraphFixtures.TestMultipleGraph(storage).addNode("a")
-    private val graph = object : AbcMultipleGraph<TypeNode, GraphFixtures.TestEdge>() {
-        override val storage = this@TypedClaimTest.storage
-        override val graphId = "target"
-
+    private val graph = object : AbcMultipleGraph<TypeNode, GraphFixtures.TestEdge>(storage, "target") {
         override fun newNodeObj() = TypeNode()
 
         override fun newEdgeObj() = GraphFixtures.TestEdge()

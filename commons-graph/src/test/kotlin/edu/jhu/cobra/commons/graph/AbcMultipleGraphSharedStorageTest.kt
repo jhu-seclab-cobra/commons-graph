@@ -7,9 +7,11 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_2
 import edu.jhu.cobra.commons.graph.GraphFixtures.NODE_ID_3
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.graph.storage.IRevertibleStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeConcurStorageImpl
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
+import edu.jhu.cobra.commons.graph.storage.RevertListener
 import edu.jhu.cobra.commons.value.IValue
 import edu.jhu.cobra.commons.value.SetVal
 import edu.jhu.cobra.commons.value.StrVal
@@ -17,6 +19,7 @@ import edu.jhu.cobra.commons.value.strVal
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,11 +49,14 @@ import kotlin.test.assertTrue
  * - `claimNode of a node whose row was deleted raises EntityNotExistException` — verifies a claim needs an existing row
  * - `claimNode of an owned node leaves the owner set unchanged` — verifies a repeated claim adds no second mark
  * - `claimNode of a layered frozen node marks the claimer` — verifies the mark lands in the active layer
- * - `rebuild restores nodes owned by this graph` — verifies selective restoration without any flush
- * - `rebuild skips a row with no owner set` — verifies an unmarked row belongs to no graph
- * - `rebuild restores a claimed node in both owners` — verifies a shared row loads in every owner
+ * - `an incomplete import lists owned rows first then the other owned rows` — checks partial order and ownership
+ * - `the first add rejects an existing owned id` — checks uniqueness before any lookup
+ * - `concurrent first lookups share one restoration and listener` — checks construction and lookup costs
+ * - `reopening restores nodes owned by this graph` — verifies selective restoration without any flush
+ * - `reopening skips a row with no owner set` — verifies an unmarked row belongs to no graph
+ * - `reopening restores a claimed node in both owners` — verifies a shared row loads in every owner
  * - `a graph built over another graph's nodes loads only its own` — verifies order independence
- * - `rebuild clears stale node entries` — verifies clean rebuild
+ * - `reopening skips deleted rows` — verifies clean rebuild
  * - `getAllEdges excludes edges with foreign endpoints` — verifies edge isolation
  * - `getOutgoingEdges excludes edges to unclaimed nodes` — verifies outgoing isolation
  * - `getIncomingEdges excludes edges from unclaimed nodes` — verifies incoming isolation
@@ -259,7 +265,7 @@ internal class AbcMultipleGraphSharedStorageTest {
 
         assertEquals(setOf("GraphA", "GraphB", "GraphC"), ownersOf(original.storageId))
         for (id in listOf("GraphA", "GraphB", "GraphC")) {
-            val fresh = TestMultipleGraph(storage, id).apply { doRebuild() }
+            val fresh = TestMultipleGraph(storage, id)
             assertEquals(setOf(NODE_ID_1), fresh.nodeIDs, id)
         }
     }
@@ -292,7 +298,7 @@ internal class AbcMultipleGraphSharedStorageTest {
         claimer.storage.atomic { claimer.claimNode(original) }
         assertTrue(claimer.containNode(NODE_ID_1))
         assertEquals(setOf("GraphA", "GraphB"), layeredOwnersOf(layered, original.storageId))
-        assertEquals(setOf(NODE_ID_1), TestMultipleGraph(layered, "GraphB").apply { doRebuild() }.nodeIDs)
+        assertEquals(setOf(NODE_ID_1), TestMultipleGraph(layered, "GraphB").nodeIDs)
     }
 
     @Test
@@ -325,7 +331,7 @@ internal class AbcMultipleGraphSharedStorageTest {
 
         assertTrue(owner.containNode(NODE_ID_1))
         assertEquals(setOf("GraphA"), layeredOwnersOf(layered, node.storageId))
-        assertEquals(setOf(NODE_ID_1), TestMultipleGraph(layered, "GraphA").apply { doRebuild() }.nodeIDs)
+        assertEquals(setOf(NODE_ID_1), TestMultipleGraph(layered, "GraphA").nodeIDs)
     }
 
     @Test
@@ -372,7 +378,7 @@ internal class AbcMultipleGraphSharedStorageTest {
         }
         val expected = originals.map { it.id }.toSet()
         for (id in listOf("GraphO", "GraphA", "GraphB")) {
-            assertEquals(expected, TestMultipleGraph(concur, id).apply { doRebuild() }.nodeIDs, id)
+            assertEquals(expected, TestMultipleGraph(concur, id).nodeIDs, id)
         }
     }
 
@@ -411,43 +417,120 @@ internal class AbcMultipleGraphSharedStorageTest {
         concur.atomic { TestMultipleGraph(concur, "GraphB").claimNode(original) }
 
         assertEquals(setOf("GraphA", "GraphB"), concurrentOwnersOf(concur, original.storageId))
-        assertEquals(setOf(NODE_ID_1), TestMultipleGraph(concur, "GraphA").apply { doRebuild() }.nodeIDs)
+        assertEquals(setOf(NODE_ID_1), TestMultipleGraph(concur, "GraphA").nodeIDs)
     }
 
     // endregion
 
-    // region rebuild
+    // region Reopening
 
     @Test
-    fun `rebuild restores nodes owned by this graph`() {
+    fun `an incomplete import lists owned rows first then the other owned rows`() {
+        LayeredStorageImpl().use { layers ->
+            val builder = GraphFixtures.TestSimpleGraph(layers)
+            val first = builder.addNode("a")
+            val second = builder.addNode("b")
+            val third = builder.addNode("c")
+            val foreign = TestMultipleGraph(layers).addNode("other")
+            val counted = RestorationCounts(layers)
+            val order = listOf(third.storageId, foreign.storageId, first.storageId)
+            val graph = GraphFixtures.TestSimpleGraph(counted, importedNodeOrder = order)
+            assertEquals(listOf(third.id, first.id, second.id), graph.nodeIDs.toList())
+            assertEquals(1, counted.scans)
+            assertEquals(1, counted.listeners)
+        }
+    }
+
+    @Test
+    fun `the first add rejects an existing owned id`() {
+        val original = graphA.addNode(NODE_ID_1)
+        val fresh = TestMultipleGraph(storage, "GraphA")
+        assertFailsWith<EntityAlreadyExistException> { fresh.addNode(NODE_ID_1) }
+        assertEquals(setOf(original.storageId), storage.nodeIDs)
+    }
+
+    @Test
+    fun `concurrent first lookups share one restoration and listener`() {
+        LayeredStorageImpl().use { layers ->
+            val original = TestMultipleGraph(layers).addNode(NODE_ID_1)
+            val counted = RestorationCounts(layers)
+            val reopened = TestMultipleGraph(counted)
+            assertEquals(1, counted.scans)
+            assertEquals(1, counted.listeners)
+            assertEquals(2, counted.properties)
+            val start = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(2)
+            try {
+                val reads = List(2) {
+                    pool.submit<Int?> {
+                        start.await()
+                        reopened.getNode(NODE_ID_1)?.storageId
+                    }
+                }
+                start.countDown()
+                val rows = reads.map { it.get(CONCURRENT_TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+                assertEquals(List(2) { original.storageId }, rows)
+            } finally {
+                pool.shutdownNow()
+            }
+            assertEquals(1, counted.scans)
+            assertEquals(1, counted.listeners)
+            assertEquals(2, counted.properties)
+        }
+    }
+
+    private class RestorationCounts(private val layers: LayeredStorageImpl) : IRevertibleStorage by layers {
+        var scans = 0
+        var listeners = 0
+        var properties = 0
+
+        override val nodeIDs: Set<Int>
+            get() {
+                check((criticalSectionLock as ReentrantReadWriteLock.WriteLock).isHeldByCurrentThread)
+                scans++
+                return layers.nodeIDs
+            }
+
+        override fun getNodeProperty(id: Int, name: String): IValue? {
+            properties++
+            return layers.getNodeProperty(id, name)
+        }
+
+        override fun addRevertListener(listener: RevertListener) {
+            check((criticalSectionLock as ReentrantReadWriteLock.WriteLock).isHeldByCurrentThread)
+            listeners++
+            layers.addRevertListener(listener)
+        }
+    }
+
+    @Test
+    fun `reopening restores nodes owned by this graph`() {
         graphA.addNode(NODE_ID_1)
         graphA.addNode(NODE_ID_2)
         graphB.addNode(NODE_ID_3)
 
         val freshA = TestMultipleGraph(storage, "GraphA")
-        freshA.doRebuild()
 
         assertEquals(setOf(NODE_ID_1, NODE_ID_2), freshA.nodeIDs)
     }
 
     @Test
-    fun `rebuild skips a row with no owner set`() {
+    fun `reopening skips a row with no owner set`() {
         graphA.addNode(NODE_ID_1)
         storage.addNode(mapOf(AbcMultipleGraph.PROP_NODE_ID to NODE_ID_2.strVal))
 
         val fresh = TestMultipleGraph(storage, "GraphA")
-        fresh.doRebuild()
 
         assertEquals(setOf(NODE_ID_1), fresh.nodeIDs)
     }
 
     @Test
-    fun `rebuild restores a claimed node in both owners`() {
+    fun `reopening restores a claimed node in both owners`() {
         val original = graphA.addNode(NODE_ID_1)
         graphB.storage.atomic { graphB.claimNode(original) }
 
-        val freshA = TestMultipleGraph(storage, "GraphA").apply { doRebuild() }
-        val freshB = TestMultipleGraph(storage, "GraphB").apply { doRebuild() }
+        val freshA = TestMultipleGraph(storage, "GraphA")
+        val freshB = TestMultipleGraph(storage, "GraphB")
 
         assertEquals(setOf(NODE_ID_1), freshA.nodeIDs)
         assertEquals(setOf(NODE_ID_1), freshB.nodeIDs)
@@ -459,21 +542,19 @@ internal class AbcMultipleGraphSharedStorageTest {
         graphA.addNode(NODE_ID_2)
 
         val other = TestMultipleGraph(storage, "GraphC")
-        other.doRebuild()
         other.addNode(NODE_ID_3)
 
         assertEquals(setOf(NODE_ID_3), other.nodeIDs)
-        assertEquals(setOf(NODE_ID_3), TestMultipleGraph(storage, "GraphC").apply { doRebuild() }.nodeIDs)
+        assertEquals(setOf(NODE_ID_3), TestMultipleGraph(storage, "GraphC").nodeIDs)
     }
 
     @Test
-    fun `rebuild clears stale node entries`() {
+    fun `reopening skips deleted rows`() {
         graphA.addNode(NODE_ID_1)
         graphA.addNode(NODE_ID_2)
         graphA.storage.atomic { graphA.delNode(NODE_ID_2) }
 
         val fresh = TestMultipleGraph(storage, "GraphA")
-        fresh.doRebuild()
 
         assertTrue(fresh.containNode(NODE_ID_1))
         assertFalse(fresh.containNode(NODE_ID_2))

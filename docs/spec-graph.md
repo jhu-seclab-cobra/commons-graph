@@ -124,8 +124,8 @@ Claim a node:
 
 ### Steps — Rebuild
 
-1. Clear the Node registries and cached Edge wrappers.
-2. For each node in storage:
+1. Start with empty registries when constructing the Graph inside the Storage critical section.
+2. Visit the supplied import rows first, if any. Then enumerate Storage once, skipping rows already registered. At each visit:
    a. Read the owners property. Skip unless it holds this Graph's ID.
    b. Read the Node ID property. Skip if absent.
    c. Register the node in this graph's registry.
@@ -138,9 +138,9 @@ Claim a node:
 
 ### Termination
 
-Mark takes a constant number of storage calls. Rebuild iterates once over nodes in storage.
+Mark takes a constant number of storage calls. Rebuild visits the finite import list and enumerates Storage once.
 
 ### Complexity
 
 - Add writes one extra owner property in the row-creation call. A bound claim walks both Storage delegate chains once in constant space. A bare identity needs one ID read on a registry miss. A first claim reads one owner property and writes it at most once. An absent owner requires a single ordered copy of G existing members into the new row value, costing O(G + 1) time and space plus backend property access. Testing membership reuses the graph’s immutable name.
-- Rebuild clears C allocated slots in the registries and wrapper cache, examines S Storage Nodes and registers R owned Nodes. Let T include ID enumeration, property reads, owner tests and text processing, and B their peak temporary space. Expected time is O(1 + C + S + R + T) with amortized hash insertion. Auxiliary space is O(1 + B) excluding the rebuilt registry, which uses O(R) entries and can retain O(C + R) slots.
+- Rebuild visits I import entries, examines S Storage Nodes and registers R owned Nodes. Let T include ID enumeration, property reads, owner tests and text processing, and B their peak temporary space. Expected time is O(1 + I + S + R + T) with amortized hash insertion. Auxiliary space is O(1 + B) excluding the rebuilt registry, which uses O(R) entries.

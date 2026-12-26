@@ -169,9 +169,7 @@ class NamedEdge : AbcEdge() {
     enum class Kind : AbcEdge.Type { DEFAULT }
     override val type = Kind.DEFAULT
 }
-class NamedGraph : AbcMultipleGraph<NamedNode, NamedEdge>() {
-    override val storage = NativeStorageImpl()
-    override val graphId = "named"
+class NamedGraph : AbcMultipleGraph<NamedNode, NamedEdge>(NativeStorageImpl(), "named") {
     override fun newNodeObj() = NamedNode()
     override fun newEdgeObj() = NamedEdge()
 }

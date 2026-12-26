@@ -25,10 +25,9 @@ internal class TestEdge : AbcEdge() {
 }
 
 internal class TestGraph(
-    override val storage: IStorage = NativeStorageImpl(),
-) : AbcSimpleGraph<TestNode, TestEdge>(),
+    storage: IStorage = NativeStorageImpl(),
+) : AbcSimpleGraph<TestNode, TestEdge>(storage, "TestPoset"),
     PosetTrait<TestNode, TestEdge> {
-    override val graphId: String = "TestPoset"
     val posetStorage = NativeStorageImpl()
     override val poset: IPoset = PosetDftImpl(posetStorage)
 
