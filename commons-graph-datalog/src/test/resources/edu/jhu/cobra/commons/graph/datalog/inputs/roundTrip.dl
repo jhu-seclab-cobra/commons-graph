@@ -1,0 +1,5 @@
+.decl result(id: number, text: symbol)
+result(N, S) :- data(N, S).
+result(2, "\t"). result(2, "
+"). result(2, "😀"). result(2, "\\"). result(2, "\"").
+// All supplied rows, in numeric then text order, once each.

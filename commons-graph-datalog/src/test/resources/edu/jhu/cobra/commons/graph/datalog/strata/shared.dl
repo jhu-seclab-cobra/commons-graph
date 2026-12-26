@@ -1,0 +1,6 @@
+.decl data(k: number, v: number)
+.decl result(n: number, s: number, lo: number, hi: number)
+data(1, 2). data(1, 5). data(2, 8).
+result(N, S, L, H) :- N = count : { data(1, _) }, N > 0,
+    S = sum V : { data(1, V) }, L = min X : { data(1, X) }, H = max Y : { data(1, Y) }.
+// result(2, 7, 2, 5).

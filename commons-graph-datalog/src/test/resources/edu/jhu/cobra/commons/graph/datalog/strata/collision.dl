@@ -1,0 +1,3 @@
+.decl result(k: symbol, n: number, s: number)
+result(K, N, S) :- requests(K, _), N = count : { data(K, A, A) }, S = sum V : { data(K, V, V) }.
+// "Aa" and "BB" have the same hash. Only "Aa" has matching values. The other groups are empty.

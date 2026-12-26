@@ -1,0 +1,3 @@
+.decl result(x:number)
+result(1) :- a(X), a(Y), r(X,Y).
+// Decimal strings never match the letter pairs. The result is empty.

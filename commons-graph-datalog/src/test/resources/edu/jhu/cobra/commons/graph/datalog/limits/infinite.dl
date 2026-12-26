@@ -1,0 +1,4 @@
+.decl result(n: number)
+result(0).
+result(X + 1) :- result(X).
+// Continue until the time limit or interrupt.

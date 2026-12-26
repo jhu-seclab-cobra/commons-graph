@@ -1,0 +1,4 @@
+.decl result(n: number, s: number, m: number)
+result(N, S, M) :- requests(K, _), N = count : { data(K, _) }, S = sum V : { data(K, V) },
+    M = max V : { data(_, V) }.
+// Repeated requests for one key give one row with its count and sum and the overall maximum.

@@ -1,0 +1,5 @@
+.decl result(x:number)
+result(0). result(32).
+result(16) :- result(0).
+result(1) :- result(X), result(16), X = 16.
+// The first round misses 16. The next finds it and adds 1 to 0, 16 and 32.

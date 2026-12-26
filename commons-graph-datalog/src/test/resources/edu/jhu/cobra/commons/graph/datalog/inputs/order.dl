@@ -1,0 +1,5 @@
+.decl result(n: number)
+result(N) :- x(N), x(N), !z(N), C = count : { y(N) }, C > 0.
+unused(N) :- y(N).
+.decl unused(n: number)
+// Read x, z, y then any output-only names. No result survives z.

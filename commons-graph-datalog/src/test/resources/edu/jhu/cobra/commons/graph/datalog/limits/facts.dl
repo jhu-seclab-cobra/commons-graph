@@ -1,0 +1,3 @@
+.decl result(n: number)
+result(2). result(2). result(1).
+// Two distinct facts.

@@ -1,0 +1,4 @@
+.decl result(a: number, b: number)
+result(1, 2). result(2, 1).
+result(X, Y) :- result(X, Z), result(Z, Y).
+// The cycle reaches all four pairs.

@@ -1,0 +1,5 @@
+.decl data(k: number, v: number)
+.decl result(s: number)
+data(1, 9223372036854775807). data(1, 1).
+result(S) :- N = count : { data(1, _) }, N = 1, S = sum V : { data(1, V) }.
+// No output and no error.

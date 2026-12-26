@@ -1,0 +1,5 @@
+.decl result(x:number)
+result(0).
+result(X+1) :- result(X), X < 4096.
+result(0) :- result(X), result(X).
+// Each new X probes one key in the other scan. The result is 0 through 4096.

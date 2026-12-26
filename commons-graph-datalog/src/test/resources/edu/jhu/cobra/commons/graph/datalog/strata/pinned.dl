@@ -1,0 +1,5 @@
+.decl result(x:number,y:number)
+result(0,1). result(3,4).
+result(1,2) :- result(0,1).
+result(X,Z) :- result(X,Y), result(Y,Z).
+// A new second atom must match the earlier Y. Only (0,2) joins successfully.

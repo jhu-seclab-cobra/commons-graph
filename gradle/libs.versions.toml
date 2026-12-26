@@ -1,4 +1,5 @@
 [versions]
+formulog = "0.8.0"
 logback-classic = "1.5.13"
 slf4j-api = "2.0.15"
 kotlin-logging = "8.0.4"
@@ -14,6 +15,7 @@ jgrapht = "1.5.3"
 neo4j = "2026.08.0"
 
 [libraries]
+formulog = { module = "edu.harvard.seas.pl:formulog", version.ref = "formulog" }
 kotlin-logging = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlin-logging" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j-api" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback-classic" }

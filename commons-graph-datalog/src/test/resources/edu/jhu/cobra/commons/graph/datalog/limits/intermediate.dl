@@ -1,0 +1,5 @@
+.decl tmp(n: number)
+.decl result(n: number)
+tmp(1) :- data(1).
+result(X) :- tmp(X).
+// Two distinct derived tuples across both Relations.

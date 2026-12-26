@@ -1,0 +1,4 @@
+.decl result(n:number, s:number)
+result(1,V) :- data(0,V,"key").
+result(N,S) :- !data(0,_,"key"), N=count:{data(0,_,"key")}, S=sum V:{data(0,V,"key")}.
+// The numeric key is outside its range. result(0,0).

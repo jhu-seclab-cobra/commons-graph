@@ -1,0 +1,5 @@
+.decl result(x:number)
+.decl unrelated(x:number)
+result(7).
+unrelated(X) :- onlyUnused(X), onlyUnused(X).
+// Ask for onlyUnused once. Return 7 without evaluating unrelated.
