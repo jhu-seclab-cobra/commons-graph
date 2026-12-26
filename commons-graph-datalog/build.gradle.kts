@@ -37,5 +37,8 @@ tasks.register<JavaExec>("measure") {
     dependsOn(verifyQueries)
     classpath = measure.runtimeClasspath
     mainClass.set("edu.jhu.cobra.commons.graph.datalog.MeasurementKt")
-    args("measure", providers.gradleProperty("samplesDir").orElse(layout.buildDirectory.get().asFile.path).get())
+    args(
+        providers.gradleProperty("measurement").orElse("measure").get(),
+        providers.gradleProperty("samplesDir").orElse(layout.buildDirectory.get().asFile.path).get(),
+    )
 }

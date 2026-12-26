@@ -21,6 +21,13 @@ internal data class Summary(val median: Double, val peak: Long, val rows: Int, v
 internal fun main(args: Array<String>) {
     when (args.first()) {
         "verify" -> verify()
+        "group" -> {
+            val directory = Path.of(args[1]).createDirectories()
+            val current = collect(directory, 1_000_000, Shape.CHAIN, "group").getValue("GROUP-0")
+            val comparison = collect(directory, 1_000_000, Shape.CHAIN, "group-formulog").getValue("GROUP-0")
+            check(current.rows == comparison.rows && current.hash == comparison.hash)
+            println("group=$current formulog=$comparison ratio=${current.median / comparison.median}")
+        }
         "measure" -> {
             val directory = requireNotNull(System.getenv("PROBE_DIR")) { "PROBE_DIR must contain measurements.csv" }
             measure(readBaseline(Path.of(directory)), Path.of(args[1]).createDirectories())
@@ -105,7 +112,10 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
     println("# query-start,ns,peakBytes,rows,hash,fork,round")
     val trials = when (mode) {
         "growth" -> growthTrials(graph)
-        "formulog" -> graph.queries().map { query ->
+        "group" -> listOf(datalogTrial("GROUP-0", Query(Kind.GROUP, start = 0).getRequest(), graph.toSource()))
+        "group-formulog", "formulog" -> graph.queries().filter {
+            mode == "formulog" || it.kind == Kind.GROUP && it.start == 0
+        }.map { query ->
             Trial("${query.kind}-${query.start}") { time({ evaluateFormulog(graph, query) }) { it.hashCode() } }
         }
         "datalog" -> queries(graph)
