@@ -15,12 +15,18 @@ private const val WARMUPS = 5
 private const val REPETITIONS = 10
 
 internal data class Trial(val id: String, val run: () -> Sample)
-internal data class Sample(val elapsed: Long, val rows: Int, val hash: Int)
+internal data class Sample(
+    val elapsed: Long,
+    val rows: Int,
+    val hash: Int,
+    val phases: Map<String, Long> = emptyMap(),
+)
 internal data class Summary(val median: Double, val peak: Long, val rows: Int, val hash: Int)
 
 internal fun main(args: Array<String>) {
     when (args.first()) {
         "verify" -> verify()
+        "growth" -> check(checkGrowth(collect(Path.of(args[1]).createDirectories(), 100_000, Shape.CHAIN, "growth")))
         "group" -> {
             val directory = Path.of(args[1]).createDirectories()
             val current = collect(directory, 1_000_000, Shape.CHAIN, "group").getValue("GROUP-0")
@@ -33,7 +39,7 @@ internal fun main(args: Array<String>) {
             measure(readBaseline(Path.of(directory)), Path.of(args[1]).createDirectories())
         }
         "sample" -> sample(generateGraph(args[1].toInt(), Shape.valueOf(args[2])), args[3], args[4].toInt())
-        else -> error("Expected verify, measure or sample")
+        else -> error("Expected verify, measure, group, growth or sample")
     }
 }
 
@@ -43,25 +49,20 @@ private fun measure(reference: Map<Case, Baseline>, directory: Path) {
     for ((workload, group) in workloads.toSortedMap(compareBy({ it.first }, { it.second }))) {
         val (size, shape) = workload
         val current = collect(directory, size, shape, "datalog")
-        val comparison = if (shape == Shape.CHAIN) collect(directory, size, shape, "formulog") else emptyMap()
         for (case in group) {
             val key = "${case.query}-${case.start}"
             val actual = current.getValue(key)
-            val previous = reference.getValue(case)
-            val baseline = comparison[key]?.let { Baseline(it.median, it.peak, it.rows, it.hash) } ?: previous
-            check(actual.rows == previous.rows && actual.hash == previous.hash) { "Wrong Datalog result for $case" }
-            check(baseline.rows == previous.rows && baseline.hash == previous.hash) { "Wrong Formulog result for $case" }
+            val baseline = reference.getValue(case)
+            check(actual.rows == baseline.rows && actual.hash == baseline.hash) { "Wrong Datalog result for $case" }
             results[case] = actual to baseline
         }
     }
-    val growth = collect(directory, 100_000, Shape.CHAIN, "growth")
     val failures = results.filter { (case, pair) ->
         val (result, baseline) = pair
         println("case=$case measured=$result baseline=$baseline")
         result.median >= baseline.median || case.edges == 1_000_000 && result.peak >= baseline.peak
     }
-    val growthPassed = checkGrowth(growth)
-    check(failures.isEmpty() && growthPassed) { "Cost check failed for ${failures.size} cases, growth=$growthPassed" }
+    check(failures.isEmpty()) { "Cost check failed for ${failures.size} cases" }
 }
 
 private fun collect(directory: Path, size: Int, shape: Shape, mode: String): Map<String, Summary> {
@@ -113,9 +114,7 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
     val trials = when (mode) {
         "growth" -> growthTrials(graph)
         "group" -> listOf(datalogTrial("GROUP-0", Query(Kind.GROUP, start = 0).getRequest(), graph.toSource()))
-        "group-formulog", "formulog" -> graph.queries().filter {
-            mode == "formulog" || it.kind == Kind.GROUP && it.start == 0
-        }.map { query ->
+        "group-formulog" -> listOf(Query(Kind.GROUP, start = 0)).map { query ->
             Trial("${query.kind}-${query.start}") { time({ evaluateFormulog(graph, query) }) { it.hashCode() } }
         }
         "datalog" -> queries(graph)
@@ -130,7 +129,9 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
             val result = trial.run()
             if (round == WARMUPS + REPETITIONS) ManagementFactory.getMemoryMXBean().gc()
             val peak = pools.sumOf { it.peakUsage.used }
-            println("${trial.id},${result.elapsed},$peak,${result.rows},${result.hash},$fork,$round")
+            val fields = "$peak,${result.rows},${result.hash},$fork,$round"
+            println("${trial.id},${result.elapsed},$fields")
+            for ((phase, nanos) in result.phases) println("$phase-${trial.id},$nanos,$fields")
         }
     }
 }

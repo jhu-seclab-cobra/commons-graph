@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 repositories {
     exclusiveContent {
         forRepository {
@@ -21,6 +23,11 @@ val measure = sourceSets.create("measure") {
     runtimeClasspath += main.output
 }
 configurations[measure.implementationConfigurationName].extendsFrom(configurations["implementation"])
+
+// The measurement source set times the production phases without making them public.
+tasks.named<KotlinCompile>("compileMeasureKotlin") {
+    friendPaths.from(tasks.named<KotlinCompile>("compileKotlin").flatMap { it.destinationDirectory })
+}
 
 dependencies {
     add(measure.implementationConfigurationName, libs.formulog)
