@@ -9,6 +9,7 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
     private var tails: IntArray? = null
     private var links = IntArray(0)
     private var indexed = 0
+    private val matches = HashMap<List<Any>, Int>()
 
     val isExact: Boolean get() = dense != null
     val groupCapacity: Int get() = dense?.size ?: table.visible
@@ -23,6 +24,7 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
     }
 
     private fun address(values: Values, slots: IntArray): Int {
+        if (dense == null && fields.indices.any { !fields[it].covers(values.numbers[slots[it]]) }) return -1
         val exact = dense?.lookup(values, slots) ?: 0
         if (exact < 0) return -1
         if (indexed < table.visible) extend()
@@ -31,13 +33,19 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
 
     fun first(values: Values, slots: IntArray): Int {
         val address = address(values, slots)
-        return if (address < 0) -1 else heads[address] - 1
+        if (address < 0) return -1
+        val first = heads[address] - 1
+        if (dense != null || first < 0) return first
+        val key = List(slots.size) { values.texts[slots[it]] ?: values.numbers[slots[it]] }
+        return matches.getOrPut(key) { findMatch(first, values, slots) }
     }
 
     // A completed table has a stable first row per key. A hash bucket alone can name several keys.
-    fun findGroup(values: Values, slots: IntArray): Int {
-        if (dense != null) return address(values, slots)
-        var row = first(values, slots)
+    fun findGroup(values: Values, slots: IntArray): Int =
+        if (dense != null) address(values, slots) else first(values, slots)
+
+    private fun findMatch(first: Int, values: Values, slots: IntArray): Int {
+        var row = first
         while (row >= 0) {
             table.budget.step()
             if (fields.indices.all { fields[it].matches(row, values, slots[it]) }) return row
@@ -67,6 +75,8 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
 
     // Each input key is indexed once. Geometric expansion bounds reindexing for a growing table.
     private fun extend() {
+        // A new row can turn a cached miss into a hit.
+        matches.clear()
         if (table.visible > links.size) {
             val capacity = maxOf(table.visible, minOf(links.size * 2, MAX_DERIVED_TUPLES.toInt()), 16)
             heads = IntArray(dense?.size ?: Integer.highestOneBit(capacity - 1) * 2)

@@ -1,0 +1,3 @@
+.decl result(n:number)
+result(N) :- N=count:{data("a",_)}.
+// Return one for the only requested key.

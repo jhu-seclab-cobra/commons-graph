@@ -30,7 +30,7 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
     private val scan = Scan(table, atom, binding, bound.toMutableSet(), Range.VISIBLE)
     private val operands = ArrayList<(Int) -> Reduction>()
     private var aggregateCount = 0
-    private var pages = emptyArray<GroupPage?>()
+    private val pages = HashMap<Int, GroupPage>()
     private var page: GroupPage? = null
     private var offset = 0
 
@@ -64,9 +64,9 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
         if (group < 0) return null
         val number = group / PAGE_SIZE
         offset = group % PAGE_SIZE
-        if (pages.isEmpty()) pages = arrayOfNulls((scan.groupCapacity - 1) / PAGE_SIZE + 1)
-        val current = pages[number] ?: GroupPage(minOf(scan.groupCapacity, PAGE_SIZE), operands)
-            .also { pages[number] = it }
+        val current = page?.takeIf { it.number == number } ?: pages.getOrPut(number) {
+            GroupPage(number, minOf(scan.groupCapacity, PAGE_SIZE), operands)
+        }
         if (current.counts[offset] >= 0) return current
         var count = 0
         while (scan.next(values)) {
@@ -78,7 +78,7 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
     }
 }
 
-private class GroupPage(size: Int, factories: List<(Int) -> Reduction>) {
+private class GroupPage(val number: Int, size: Int, factories: List<(Int) -> Reduction>) {
     // A repeated local variable can reject every candidate. Zero is a cached answer.
     val counts = IntArray(size) { -1 }
     val reductions = Array(factories.size) { factories[it](size) }

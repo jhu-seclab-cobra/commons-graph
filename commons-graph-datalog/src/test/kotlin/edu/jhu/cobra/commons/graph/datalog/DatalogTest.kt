@@ -8,4 +8,11 @@ internal abstract class DatalogTest {
 
     protected fun rows(text: String, source: RelationSource = empty): List<List<Any>> =
         evaluateDatalog(text, listOf("result"), source).single().rows
+
+    protected fun allocatedBytes(operation: () -> Unit): Long {
+        val counters = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val before = counters.currentThreadAllocatedBytes
+        operation()
+        return counters.currentThreadAllocatedBytes - before
+    }
 }

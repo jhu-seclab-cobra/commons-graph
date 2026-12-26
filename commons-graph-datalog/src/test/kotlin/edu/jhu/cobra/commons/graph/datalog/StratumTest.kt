@@ -109,4 +109,55 @@ internal class StratumTest : DatalogTest() {
         val result = parsed.plan(outputs, tables, budget).evaluate().single()
         return result.rows to checks
     }
+
+    @Test
+    fun `missingCollisionIsCached`() {
+        val columns = listOf(Column("k", ColumnType.SYMBOL), Column("v", ColumnType.NUMBER))
+        val data = Relation("data", columns, List(4_096) { listOf("BB", it.toLong()) })
+        fun requests(size: Int): Relation = Relation("requests", columns, List(size) { listOf("Aa", it.toLong()) })
+        val once = measure("missingKey", data, requests(1))
+        assertEquals(listOf(listOf(0L)), once.first)
+        assertEquals(once, measure("missingKey", data, requests(8)))
+    }
+
+    @Test
+    fun `outsideSparseAndMixedKeys`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        fun probe(size: Int, mixed: Boolean): Pair<List<Row>, Int> {
+            val schema = if (mixed) columns + Column("s", ColumnType.SYMBOL) else columns
+            val tuples = List(size) { i ->
+                val row = listOf(3L * i + 1L, i.toLong())
+                if (mixed) row + "key" else row
+            }
+            val query = if (mixed) "outsideMixed" else "outside"
+            return measure(query, Relation("data", schema, tuples))
+        }
+        for (mixed in listOf(false, true)) {
+            val once = probe(2, mixed)
+            assertEquals(listOf(listOf(0L, 0L)), once.first)
+            assertEquals(once, probe(4_096, mixed))
+        }
+    }
+
+    @Test
+    fun `oneGroupDirectory`() {
+        fun allocation(size: Int): Long {
+            val columns = listOf(Column("k", ColumnType.SYMBOL), Column("v", ColumnType.NUMBER))
+            val data = Relation("data", columns, List(size) { listOf(if (it == 0) "a" else "b", it.toLong()) })
+            val outputs = listOf("result")
+            val parsed = parse(program("strata/singleKey"), outputs)
+            val budget = Budget(DatalogLimits())
+            val tables = parsed.check(outputs, RelationSource { data }, budget)
+            val first = parsed.plan(outputs, tables, budget)
+            val result = DerivedTable(tables.getValue("result").columns, budget)
+            val second = parsed.plan(outputs, tables + ("result" to result), budget)
+            // The first plan builds the shared index. Only the second plan's group storage is new.
+            first.evaluate()
+            return allocatedBytes { assertEquals(listOf(listOf(1L)), second.evaluate().single().rows) }
+        }
+        allocation(256)
+        val small = allocation(256)
+        val large = allocation(262_144)
+        kotlin.test.assertTrue(large <= small + 1_024, "one page allocated $small then $large bytes")
+    }
 }

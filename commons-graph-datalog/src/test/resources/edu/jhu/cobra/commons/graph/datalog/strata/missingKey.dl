@@ -1,0 +1,3 @@
+.decl result(n:number)
+result(N) :- requests(K,_), N=count:{data(K,_)}.
+// Every request for a missing key contributes zero.

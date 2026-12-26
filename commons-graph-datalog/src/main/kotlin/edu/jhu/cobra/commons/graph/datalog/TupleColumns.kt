@@ -24,6 +24,8 @@ internal class Vector(type: ColumnType, capacity: Int) {
         private set
     private var maximum = Long.MIN_VALUE
 
+    fun covers(number: Long): Boolean = numbers == null || number in minimum..maximum
+
     // Reject a difference that overflowed or a range too wide for the remaining address space.
     fun getWidth(limit: Int): Int? {
         if (numbers == null || minimum > maximum) return null
