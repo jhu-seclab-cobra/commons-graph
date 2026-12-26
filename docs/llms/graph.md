@@ -22,7 +22,8 @@ fun connect(graph: IGraph<*, *>): String {
 
 - **`val nodeIDs: Set<NodeID>`** -- All node IDs in the graph.
 - **`addNode(withID: NodeID): N`** — Registers a Node under `StrVal(withID).core`. Raises `EntityAlreadyExistException` for a duplicate [identifier](#gotchas).
-- **`claimNode(from: NodeIdentity): N`** — Registers an existing row. A mismatched Storage, row or ID raises `IllegalArgumentException`. A missing row on first claim raises `EntityNotExistException`.
+- Keep a bare `NodeIdentity` on its original Storage. [A copied row and ID cannot distinguish stores](../design-graph.md#open-gaps).
+- **`claimNode(from: NodeIdentity): N`** — Registers an existing row. A bound Node from another Storage or a mismatched row or ID raises `IllegalArgumentException`. A missing row on first claim raises `EntityNotExistException`.
 - **`readNode(from: NodeIdentity): N`** — Reads an existing row without claiming it; raises `IllegalArgumentException` for absent or mismatched identity.
 - **`resolveNodeId(storageId: Int): NodeID?`** — Returns a registered application identifier or null.
 - **`getNode(whoseID: NodeID): N?`** -- Retrieve a node by ID. Returns `null` if absent.

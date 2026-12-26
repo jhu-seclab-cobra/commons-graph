@@ -195,4 +195,5 @@ graph.storage.atomic { graph.delEdge("a", "b", "calls") }
 
 ## Open Gaps
 
-[Open questions](design-gaps-graph.md).
+- **Origin of a copied identity.** [Claiming a Node](spec-graph.md#steps--mark) must reject a different Storage. A bare `NodeIdentity` carries only the ID and row. If two independent stores each have `"same"` at row 0, `claimNode` accepts a copy from the other store and can mark the local row. `readNode` and `claimTyped` share this check. Each Storage must give its identities a stable origin that copies retain and row-preserving decorators forward, checked before lookup or mutation.
+- [Other open questions](design-gaps-graph.md).
