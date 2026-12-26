@@ -1,5 +1,7 @@
 package edu.jhu.cobra.commons.graph.storage
 
+import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.PROP_OWNERS
+
 // Design: docs/design-storage-retirement.md#design-overview
 
 /** Removes the writes of superseded buffers that no root reaches, keeping what the reached allocations need. */
@@ -21,14 +23,14 @@ internal class Retirement(
         val segments = RetiredSegments(stack, buffers, index)
         val ordered = segments.ordered
         val allocations = RetirementImages(index, stack.work)
-        val (marked, kept) = mark(allocations, roots, index, segments)
-        val droppedNodes = segments.addedNodes - marked
-        val droppedEdges = segments.addedEdges - kept
+        val closure = mark(allocations, roots, index, segments)
+        val droppedNodes = segments.addedNodes - closure.marked
+        val droppedEdges = segments.addedEdges - closure.kept
         checkOutsideReferences(index.references, segments.touched, droppedNodes, droppedEdges)
         val audit = DiscardAudit(view, ordered)
         val restored = RetiredEdgeImages(audit.touchedEdges, LinkedHashMap())
-        val keptNodes = marked.filterTo(HashSet()) { it in segments.addedNodes }
-        ordered.forEach { it.keepOnly(keptNodes, kept) }
+        closure.marked.retainAll(segments.addedNodes)
+        ordered.forEach { it.keepOnly(closure, index.rows) }
         keepMetadata(buffers, droppedNodes)
         index.refresh(ordered)
         val emptied = ArrayList<WriteBuffer>()
@@ -76,7 +78,7 @@ internal class Retirement(
         roots: Collection<Int>,
         index: RetirementIndex,
         segments: RetiredSegments,
-    ): Pair<Set<Int>, Set<Int>> {
+    ): Closure {
         val touched = segments.touched
         val indexed = roots as? RetirementRoots
         check(indexed == null || indexed.excluded == touched) { "Indexed roots belong to another superseded subset" }
@@ -98,7 +100,7 @@ internal class Retirement(
             pending.removeAll { it.edgeId in closure.kept }
             selectRequiredContent(closure, pending)
         }
-        return closure.marked to closure.kept
+        return closure
     }
 
     private fun selectRequiredContent(closure: Closure, pending: MutableList<Candidate>) {
@@ -216,6 +218,7 @@ private class Closure(
 ) {
     val marked = HashSet<Int>()
     val kept = HashSet<Int>()
+    val endpoints = HashSet<Int>()
     private val reached = HashSet<Int>()
     val retained: Set<Int> = RetainedAllocations(listOf(outside, roots, reached))
     private val queue = ArrayDeque<Int>()
@@ -248,8 +251,13 @@ private class Closure(
             reachProperty(name, write)
         }
         enumeration?.inTag(edge.structure.tag)?.let { reachReferences(edge.owner, it) }
-        reach(edge.structure.src)
-        reach(edge.structure.dst)
+        reachEndpoint(edge.structure.src)
+        reachEndpoint(edge.structure.dst)
+    }
+
+    private fun reachEndpoint(id: Int) {
+        endpoints += id
+        reach(id)
     }
 
     private fun reachProperty(
@@ -280,17 +288,23 @@ private class Candidate(
     val keep: () -> Unit,
 )
 
-// Keeps the marked allocations and the kept edges, with the changes to them, and drops every deletion.
-private fun Segment.keepOnly(
-    marked: Set<Int>,
-    kept: Set<Int>,
-) {
-    nodes.added.keys.retainAll(marked)
-    nodes.changed.keys.retainAll(marked)
+private fun Segment.keepOnly(closure: Closure, rows: RetirementRows) {
+    nodes.added.keys.retainAll(closure.marked)
+    nodes.changed.entries.removeIf { (id, changes) ->
+        if (id in closure.marked) return@removeIf false
+        if (id !in closure.endpoints || changes[PROP_OWNERS] == null) return@removeIf true
+        // A partial row must stop hiding earlier writers in the next retirement's selected image.
+        if (changes.keys.removeIf { it != PROP_OWNERS }) {
+            val key = EntityKey(edge = false, id)
+            rows.removeRow(this, key)
+            rows.record(this, key, changes.keys)
+        }
+        false
+    }
     nodes.deleted.clear()
-    edges.added.keys.retainAll(kept)
-    edges.changed.keys.retainAll(kept)
+    edges.added.keys.retainAll(closure.kept)
+    edges.changed.keys.retainAll(closure.kept)
     edges.deleted.clear()
-    structures.keys.retainAll(kept)
+    structures.keys.retainAll(closure.kept)
     relationMembership.keys.retainAll(edges.added.keys + edges.deleted)
 }
