@@ -117,7 +117,7 @@ Add a node:
 
 Claim a node:
 
-1. Reject a bound node from outside this storage's delegate chain. If the ID is registered, require the registered row and return the registered node. Otherwise check a bare identity against the stored ID before marking the row.
+1. Reject a bound node when no storage in the delegate chain matches its binding under the [row ownership rule](spec-row-ownership.md). If the ID is registered, require the registered row and return the registered node. Otherwise check a bare identity against the stored ID before marking the row.
 2. Read the owners property of the row. Default to the empty set if absent; a row absent from storage raises `EntityNotExistException` and registers nothing.
 3. If this graph's ID is not in the set, add it and write back.
 4. Register the node in this graph's registry.

@@ -101,6 +101,7 @@ abstract class AbcNode : AbcEntity() {
 - `nodeId` -- the user-provided `NodeID`, injected via `bind()`
 - `id` -- returns `nodeId`
 - `bind()` -- post-construction injection of storage reference, storage ID, and node ID
+- `doUseStorage(target)` recognizes the bound storage and its decorators. Two content views share rows when they have the same interpretation, or the same registered access when both lack an interpretation.
 - Property access filters the reserved graph-layer properties (`PROP_NODE_ID`, `PROP_OWNERS`) from all user-facing APIs
 
 ---

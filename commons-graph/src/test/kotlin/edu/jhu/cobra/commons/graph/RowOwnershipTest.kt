@@ -1,6 +1,8 @@
 /*
  * Tests of the row ownership test (design-row-ownership.md).
  *
+ * - `an interpretation decorator may count registered reads` -- two content access objects on one view
+ * - `a node from a decorator shares the registered storage` -- acquire and claim in the underlying graph
  * - `a row of a delegate in the storage chain is held` -- the node uses the delegate of the graph's storage
  * - `a row of a storage outside the chain is refused` -- another storage, role test skipped
  * - `a deleted row is refused` -- the row no longer exists, role test skipped
@@ -16,10 +18,13 @@ import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.PROP_NODE_ID
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestMultipleGraph
 import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.graph.storage.ContentAccess
 import edu.jhu.cobra.commons.graph.storage.ContentStorage
+import edu.jhu.cobra.commons.graph.storage.InterpretationStorage
 import edu.jhu.cobra.commons.graph.storage.LayeredContentStorage
 import edu.jhu.cobra.commons.graph.storage.StorageDelegate
 import edu.jhu.cobra.commons.graph.storage.createGraphStorage
+import edu.jhu.cobra.commons.graph.storage.graphWriteMerge
 import edu.jhu.cobra.commons.value.StrVal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,6 +51,30 @@ internal class RowOwnershipTest {
     ) = holdsRow(node, requireClaim) { row ->
         probed += row
         role
+    }
+
+    @Test
+    fun `a node from a decorator shares the registered storage`() {
+        val decorator = object : ContentStorage by real {}
+        val node = TestMultipleGraph(decorator, "decorated").addNode("a")
+        assertEquals(node.storageId, receiver.readNode(node).storageId)
+        assertTrue(receiver.holds(node, requireClaim = false))
+        real.atomic { receiver.claimNode(node) }
+        assertTrue(receiver.holds(node, requireClaim = true))
+    }
+
+    @Test
+    fun `an interpretation decorator may count registered reads`() {
+        val view = InterpretationStorage(real, ::graphWriteMerge)
+        val decorator = object : ContentStorage by view {
+            override val registered = object : ContentAccess by view.registered {}
+        }
+        val node = TestMultipleGraph(view, "source").addNode("a")
+        val wrapped = TestMultipleGraph(decorator, "wrapped")
+        assertEquals(node.storageId, view.atomic { wrapped.claimNode(node) }.storageId)
+        assertTrue(wrapped.holds(node, requireClaim = true))
+        assertFalse(node.doUseStorage(real))
+        assertFalse(node.doUseStorage(InterpretationStorage(real, ::graphWriteMerge)))
     }
 
     @Test

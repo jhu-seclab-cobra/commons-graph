@@ -7,7 +7,7 @@
 - **Exceptions:** None of its own; an exception of the role test propagates.
 - **Dependency roles:** The role test is a function of the caller that reads the row; the function holds no property name and no node type of an application.
 
-`StorageDelegate` (public interface) is a storage decorator that preserves its delegate's row identities; `holdsRow` follows `StorageDelegate.delegate` towards the graph's storage.
+`StorageDelegate` (public interface) is a storage decorator that preserves its delegate's row identities; `holdsRow` follows `StorageDelegate.delegate` towards the graph's storage. At each step, [the node](design-entity.md#abcnode) recognizes both the same storage instance and content views with the same row owner (`interpretation ?: registered`).
 
 Code: `storage/StorageDelegate.kt`
 

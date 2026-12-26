@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.RESERVED_NODE_PROPS
+import edu.jhu.cobra.commons.graph.storage.ContentStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.value.IValue
 
@@ -56,12 +57,17 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
     abstract override val type: Type
 
     /**
-     * Returns true if the target storage matches this node's storage.
+     * Checks whether the storage or its decorated content view owns this node's row.
      *
      * @param target The storage to compare.
      * @return True if storage matches, false otherwise.
      */
-    public fun doUseStorage(target: IStorage): Boolean = target == storage
+    public fun doUseStorage(target: IStorage): Boolean {
+        val bound = storage
+        if (target === bound) return true
+        if (bound !is ContentStorage || target !is ContentStorage) return false
+        return (bound.interpretation ?: bound.registered) === (target.interpretation ?: target.registered)
+    }
 
     override fun get(name: String): IValue? {
         if (name in RESERVED_NODE_PROPS) return null

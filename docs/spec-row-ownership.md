@@ -10,7 +10,7 @@ Decide whether the storage row a node object names is a row of the graph's stora
 
 ### Steps
 
-1. Follow the chain from the storage of the graph through `StorageDelegate.delegate`; stop with false when no storage of the chain is the storage the node uses.
+1. Follow the chain from the storage of the graph through `StorageDelegate.delegate`; stop with false when no storage in the chain matches the node's binding. A match requires the same storage instance or, for two content views, the same `interpretation ?: registered` object.
 2. Stop with false when the storage of the graph has no row `node.storageId`.
 3. Stop with false when the text ID on that row is not `node.id`.
 4. Look up the node of ID `node.id` in the graph. When it exists, stop with false unless it is at the row. When it does not exist, stop with false when `requireClaim` holds.
