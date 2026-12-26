@@ -419,7 +419,8 @@ fun connect(graph: IGraph<*, *>): String {
 - `AbcSimpleGraph` enforces one visible edge per direction per node pair. The `tag` distinguishes the edge but the constraint is on `(src, dst)`.
 - The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
 - Pass imported Storage IDs in `importedNodeOrder` to list owned Nodes in that order, followed by all remaining owned Nodes in Storage order.
-- `AbcMultipleGraph` queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
+- `AbcMultipleGraph` member queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
+- Import `edu.jhu.cobra.commons.graph.storage.readExactOutgoing`. The [extension](../design-adjacency-reads.md#exactoutgoingread) selects Edge IDs at the call but reads destinations during iteration. Consume it inside the same critical section, as in `graph.storage.atomic { graph.readExactOutgoing(projection, source, kinds, key)?.toList() }`. An observer that captures each Edge itself takes only `edgeIds` from the result.
 - On thread-safe Storage, individual Graph and Label hierarchy operations are atomic. A lazy labeled traversal can span several operations. Keep each check and its action together as in `graph.storage.atomic { if (!graph.containNode(id)) graph.addNode(id) }`.
 - Entities in a snapshot read storage live. On an entity that another thread has deleted, property access raises `EntityNotExistException`.
 - Share a graph across threads only when its storage is thread-safe (`graph.storage.criticalSectionLock != null`); its Label hierarchy Storage must be thread-safe or externally synchronized. Concurrent-use constraints: [Storage Gotchas](storage.md#gotchas).
