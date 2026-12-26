@@ -3,66 +3,81 @@ package edu.jhu.cobra.commons.graph.datalog
 import java.lang.management.ManagementFactory
 import java.lang.management.MemoryType
 import java.nio.file.Path
-import java.util.concurrent.CompletableFuture
-import kotlin.random.Random
+import java.util.Collections
+import java.util.Random
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createFile
+import kotlin.io.path.readLines
 
-// The reference uses three JVMs with five warmups and ten timed repetitions per JVM.
+// Each fork discards the first five passes over the shuffled queries.
 private const val FORKS = 3
 private const val WARMUPS = 5
 private const val REPETITIONS = 10
 
-internal data class Trial(val id: String, val request: Request, val source: RelationSource)
+internal data class Trial(val id: String, val run: () -> Sample)
+internal data class Sample(val elapsed: Long, val rows: Int, val hash: Int)
 internal data class Summary(val median: Double, val peak: Long, val rows: Int, val hash: Int)
 
 internal fun main(args: Array<String>) {
-    val directory = System.getenv("PROBE_DIR")?.let { Path.of(it) }
     when (args.first()) {
-        "verify" -> verify(directory)
-        "measure" -> measure(requireNotNull(directory) { "PROBE_DIR must contain the reference data and CSV" })
-        "sample" -> sample(requireNotNull(directory), args)
+        "verify" -> verify()
+        "measure" -> {
+            val directory = requireNotNull(System.getenv("PROBE_DIR")) { "PROBE_DIR must contain measurements.csv" }
+            measure(readBaseline(Path.of(directory)), Path.of(args[1]).createDirectories())
+        }
+        "sample" -> sample(generateGraph(args[1].toInt(), Shape.valueOf(args[2])), args[3], args[4].toInt())
         else -> error("Expected verify, measure or sample")
     }
 }
 
-private fun measure(directory: Path) {
-    val reference = readBaseline(directory)
-    val failures = mutableListOf<Case>()
-    for ((workload, group) in reference.keys.groupBy { it.edges to it.shape }) {
-        val results = collect(workload.first, workload.second, "queries")
+private fun measure(reference: Map<Case, Baseline>, directory: Path) {
+    val results = linkedMapOf<Case, Pair<Summary, Baseline>>()
+    val workloads = reference.keys.groupBy { it.edges to it.shape }
+    for ((workload, group) in workloads.toSortedMap(compareBy({ it.first }, { it.second }))) {
+        val (size, shape) = workload
+        val current = collect(directory, size, shape, "datalog")
+        val comparison = if (shape == Shape.CHAIN) collect(directory, size, shape, "formulog") else emptyMap()
         for (case in group) {
-            val result = results.getValue("${case.query}-${case.start}")
-            val baseline = reference.getValue(case)
-            println("case=$case measured=$result baseline=$baseline")
-            check(result.rows == baseline.rows && result.hash == baseline.hash) { "Input or answer differs for $case" }
-            if (result.median >= baseline.median || case.edges == 1_000_000 && result.peak >= baseline.peak) {
-                failures.add(case)
-            }
+            val key = "${case.query}-${case.start}"
+            val actual = current.getValue(key)
+            val previous = reference.getValue(case)
+            val baseline = comparison[key]?.let { Baseline(it.median, it.peak, it.rows, it.hash) } ?: previous
+            check(actual.rows == previous.rows && actual.hash == previous.hash) { "Wrong Datalog result for $case" }
+            check(baseline.rows == previous.rows && baseline.hash == previous.hash) { "Wrong Formulog result for $case" }
+            results[case] = actual to baseline
         }
     }
-    check(failures.isEmpty()) { "Cost check failed for $failures" }
-    checkGrowth(collect(100_000, Shape.CHAIN, "growth"))
+    val growth = collect(directory, 100_000, Shape.CHAIN, "growth")
+    val failures = results.filter { (case, pair) ->
+        val (result, baseline) = pair
+        println("case=$case measured=$result baseline=$baseline")
+        result.median >= baseline.median || case.edges == 1_000_000 && result.peak >= baseline.peak
+    }
+    val growthPassed = checkGrowth(growth)
+    check(failures.isEmpty() && growthPassed) { "Cost check failed for ${failures.size} cases, growth=$growthPassed" }
 }
 
-private fun collect(size: Int, shape: Shape, mode: String): Map<String, Summary> {
-    val children = ArrayList<Process>(FORKS)
+private fun collect(directory: Path, size: Int, shape: Shape, mode: String): Map<String, Summary> {
+    val children = mutableMapOf<Path, Process>()
     try {
-        val output = List(FORKS) { fork ->
-            val child = launch(size, shape, mode, fork)
-            children.add(child)
-            CompletableFuture.supplyAsync {
-                child.inputStream.bufferedReader(Charsets.UTF_8).use { it.readLines() }
-            }
+        for (fork in 1..FORKS) {
+            val file = directory.resolve("$mode-$size-$shape-$fork.csv").createFile()
+            children[file] = launch(size, shape, mode, fork).redirectOutput(file.toFile()).start()
         }
-        val lines = output.flatMap { it.get() }
-        for (child in children) check(child.waitFor() == 0) { "Measurement process failed" }
-        for (line in lines) println("edges=$size shape=$shape sample=$line")
-        return lines.map { it.split(',') }.groupBy { it.first() }.mapValues { summarize(it.value) }
+        val lines = children.flatMap { (file, child) ->
+            val status = child.waitFor()
+            println("file=$file exit=$status")
+            check(status == 0) { "Measurement process failed for $file" }
+            file.readLines().filterNot { it.startsWith("#") }.map { it.split(',') }
+                .filter { it.last().toInt() > WARMUPS }
+        }
+        return lines.groupBy { it.first() }.mapValues { summarize(it.value) }
     } finally {
-        for (child in children) if (child.isAlive) child.destroy()
+        for (child in children.values) if (child.isAlive) child.destroy()
     }
 }
 
-private fun launch(size: Int, shape: Shape, mode: String, fork: Int): Process =
+private fun launch(size: Int, shape: Shape, mode: String, fork: Int): ProcessBuilder =
     ProcessBuilder(
         Path.of(System.getProperty("java.home"), "bin", "java").toString(),
         "-Xmx8g", "-XX:+UseG1GC", "-XX:ActiveProcessorCount=2", "-Dparallelism=1", "-Dsequential=true",
@@ -70,7 +85,7 @@ private fun launch(size: Int, shape: Shape, mode: String, fork: Int): Process =
         "-Duser.country", "-Duser.language=en", "-Duser.variant",
         "-cp", System.getProperty("java.class.path"), "edu.jhu.cobra.commons.graph.datalog.MeasurementKt",
         "sample", size.toString(), shape.name, mode, fork.toString(),
-    ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+    ).redirectError(ProcessBuilder.Redirect.INHERIT)
 
 private fun summarize(samples: List<List<String>>): Summary {
     check(samples.size == FORKS * REPETITIONS) { "Incomplete samples" }
@@ -84,27 +99,45 @@ private fun summarize(samples: List<List<String>>): Summary {
     )
 }
 
-private fun sample(directory: Path, args: Array<String>) {
-    val workload = Workload.from(directory, Shape.valueOf(args[2]), args[1].toInt())
-    val trials = if (args[3] == "growth") growthTrials(workload) else queries(workload)
-    val random = Random(122623 + args[4].toInt())
+private fun sample(graph: Workload, mode: String, fork: Int) {
+    val vm = ManagementFactory.getRuntimeMXBean()
+    println("# pid=${vm.pid} flags=${vm.inputArguments.joinToString(" ")}")
+    println("# query-start,ns,peakBytes,rows,hash,fork,round")
+    val trials = when (mode) {
+        "growth" -> growthTrials(graph)
+        "formulog" -> graph.queries().map { query ->
+            Trial("${query.kind}-${query.start}") { time({ evaluateFormulog(graph, query) }) { it.hashCode() } }
+        }
+        "datalog" -> queries(graph)
+        else -> error("Unknown measurement $mode")
+    }.toMutableList()
+    val random = Random(SEED + fork)
     val pools = ManagementFactory.getMemoryPoolMXBeans().filter { it.type == MemoryType.HEAP }
-    repeat(WARMUPS + REPETITIONS) { round ->
-        for (trial in trials.shuffled(random)) {
+    for (round in 1..WARMUPS + REPETITIONS) {
+        Collections.shuffle(trials, random)
+        for (trial in trials) {
             for (pool in pools) pool.resetPeakUsage()
-            val start = System.nanoTime()
-            val rows = trial.request.evaluate(trial.source)
-            val elapsed = System.nanoTime() - start
+            val result = trial.run()
+            if (round == WARMUPS + REPETITIONS) ManagementFactory.getMemoryMXBean().gc()
             val peak = pools.sumOf { it.peakUsage.used }
-            val hash = getResultHash(rows)
-            if (round >= WARMUPS) println("${trial.id},$elapsed,$peak,${rows.size},$hash,${args[4]},$round")
+            println("${trial.id},${result.elapsed},$peak,${result.rows},${result.hash},$fork,$round")
         }
     }
 }
 
 private fun queries(input: Workload): List<Trial> {
     val source = input.toSource()
-    return input.starts.flatMap { start ->
-        Query.entries.map { query -> Trial("$query-$start", query.getRequest(start), source) }
+    return input.queries().map { query ->
+        datalogTrial("${query.kind}-${query.start}", query.getRequest(), source)
     }
+}
+
+internal fun datalogTrial(id: String, request: Request, source: RelationSource): Trial =
+    Trial(id) { time({ request.evaluate(source) }, ::getResultHash) }
+
+private inline fun <T> time(evaluate: () -> List<T>, hash: (List<T>) -> Int): Sample {
+    val start = System.nanoTime()
+    val rows = evaluate()
+    val elapsed = System.nanoTime() - start
+    return Sample(elapsed, rows.size, hash(rows))
 }

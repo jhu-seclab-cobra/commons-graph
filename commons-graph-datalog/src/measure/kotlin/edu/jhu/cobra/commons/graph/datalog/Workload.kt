@@ -1,76 +1,117 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-import java.nio.file.Path
-import kotlin.io.path.useLines
+import java.util.Random
 
-// The workload has one traversed type and three other types included only in the groups.
+// The seed and four kinds are fixed across engines and forks.
+internal const val SEED = 122623L
 internal const val KINDS = 4
 
 internal enum class Shape { CHAIN, DENSE, SKEW }
 
-internal data class InputEdge(
-    val source: Int,
-    val destination: Int,
-    val kind: Int,
-    val value: Long,
-    val text: String,
-)
+internal enum class Kind(val excludedPercent: Int = 0) {
+    REACH, EXCLUDE_ONE(1), EXCLUDE_TWENTY(20), GROUP,
+}
 
-internal class Workload(
-    val shape: Shape,
-    val edges: List<InputEdge>,
-    private val one: Set<Int>,
-    private val twenty: Set<Int>,
-) {
-    val vertices = edges.size / 10
-    val starts = listOf(0, vertices - vertices / 10, vertices - maxOf(1, vertices / 1_000))
-        .mapIndexed { i, start -> if (i > 0 && shape == Shape.CHAIN) start - 1 else start }
+internal data class Query(val kind: Kind, val start: Int)
 
-    fun getExcluded(query: Query): Set<Int> = when (query) {
-        Query.EXCLUDE_ONE -> one
-        Query.EXCLUDE_TWENTY -> twenty
-        else -> emptySet()
+internal class Workload(val size: Int, val shape: Shape) {
+    val nodes = size / 10
+    val sources = IntArray(size)
+    val targets = IntArray(size)
+    val kinds = ByteArray(size)
+    val numbers = IntArray(size)
+    val strings = Array(size) { "" }
+    val starts = intArrayOf(0, nodes - nodes / 10, nodes - maxOf(1, nodes / 1_000))
+    val exclusionOrder = IntArray(nodes) { it }
+
+    fun queries(): List<Query> = starts.flatMap { start -> Kind.entries.map { Query(it, start) } }
+
+    fun exclusions(query: Query): BooleanArray {
+        val excluded = BooleanArray(nodes)
+        for (i in 0..<nodes * query.kind.excludedPercent / 100) excluded[exclusionOrder[i]] = true
+        return excluded
     }
+}
 
-    fun toSource(): RelationSource {
-        val columns = listOf("id", "src", "dst", "kind", "value").map { Column(it, ColumnType.NUMBER) }
-        val rows = object : AbstractList<List<Any>>() {
-            override val size: Int = edges.size
+internal fun generateGraph(size: Int, shape: Shape): Workload {
+    val graph = Workload(size, shape)
+    val random = Random(SEED)
+    val labels = arrayOf("red", "a\tb", "雪\n\"\\", "", "a\u0000b")
+    for (i in 0..<size) {
+        graph.numbers[i] = random.nextInt(101) - 50
+        graph.strings[i] = labels[random.nextInt(labels.size)]
+    }
+    for (i in graph.nodes - 1 downTo 1) {
+        val other = random.nextInt(i + 1)
+        graph.exclusionOrder[i] = graph.exclusionOrder[other]
+        graph.exclusionOrder[other] = i
+    }
+    val used = graph.connect()
+    for (i in used..<size) {
+        val hub = shape == Shape.SKEW && random.nextBoolean()
+        graph.sources[i] = if (hub) graph.starts[random.nextInt(graph.starts.size)] else random.nextInt(graph.nodes)
+        graph.targets[i] = random.nextInt(graph.nodes)
+        graph.kinds[i] = (1 + random.nextInt(KINDS - 1)).toByte()
+    }
+    return graph
+}
 
-            override fun get(index: Int): List<Any> {
-                val edge = edges[index]
-                return listOf(
-                    index.toLong(), edge.source.toLong(), edge.destination.toLong(),
-                    edge.kind.toLong(), edge.value, edge.text,
-                )
-            }
+// Successive segments have one-way links so the same graph admits all three reach shares.
+private fun Workload.connect(): Int {
+    for (i in 0..<nodes - 1) {
+        sources[i] = i
+        targets[i] = i + 1
+    }
+    if (shape == Shape.CHAIN) {
+        for (i in 1..<starts.size) starts[i]--
+        return nodes - 1
+    }
+    var row = nodes - 1
+    for ((index, start) in starts.withIndex()) {
+        val end = starts.getOrElse(index + 1) { nodes }
+        row = connectSegment(start, end, row)
+    }
+    return row
+}
+
+private fun Workload.connectSegment(start: Int, end: Int, offset: Int): Int {
+    var row = offset
+    for (node in start..<end) {
+        if (shape == Shape.SKEW) {
+            sources[row] = start
+            targets[row++] = node
+            continue
         }
-        return RelationSource.of(
-            listOf(
-                Relation("edge", columns + Column("text", ColumnType.SYMBOL), rows),
-                numbers("kind", 0..<KINDS),
-                numbers("excludedOne", one),
-                numbers("excludedTwenty", twenty),
-            ),
+        // Eight-vertex cliques leave room for all other kinds even at the smallest size.
+        val first = node - (node - start) % 8
+        for (target in first..<minOf(first + 8, end)) {
+            if (target == node + 1) continue
+            sources[row] = node
+            targets[row++] = target
+        }
+    }
+    return row
+}
+
+// Supply the same column values to the text evaluator. Row IDs keep parallel edges distinct.
+internal fun Workload.toSource(): RelationSource {
+    val columns = listOf("id", "src", "dst", "kind", "value").map { Column(it, ColumnType.NUMBER) }
+    val rows = object : AbstractList<List<Any>>() {
+        override val size: Int = sources.size
+
+        override fun get(index: Int): List<Any> = listOf(
+            index.toLong(), sources[index].toLong(), targets[index].toLong(),
+            kinds[index].toLong(), numbers[index].toLong(), strings[index],
         )
     }
-
-    companion object {
-        // The generator's tab-separated columns are source, destination, type, numeric and text properties.
-        fun from(directory: Path, shape: Shape, size: Int): Workload {
-            val stem = directory.resolve("${shape.name}-$size")
-            val edges = Path.of("$stem.tsv").useLines { lines ->
-                lines.map { line ->
-                    val fields = line.split('\t', limit = 5)
-                    InputEdge(fields[0].toInt(), fields[1].toInt(), fields[2].toInt(), fields[3].toLong(), fields[4])
-                }.toList()
-            }
-            check(edges.size == size)
-            return Workload(shape, edges, readSet(Path.of("$stem.one")), readSet(Path.of("$stem.twenty")))
-        }
-
-        private fun readSet(path: Path): Set<Int> = path.useLines { it.map(String::toInt).toSet() }
-    }
+    return RelationSource.of(
+        listOf(
+            Relation("edge", columns + Column("text", ColumnType.SYMBOL), rows),
+            numbers("kind", 0..<KINDS),
+            numbers("excludedOne", exclusionOrder.take(nodes * Kind.EXCLUDE_ONE.excludedPercent / 100)),
+            numbers("excludedTwenty", exclusionOrder.take(nodes * Kind.EXCLUDE_TWENTY.excludedPercent / 100)),
+        ),
+    )
 }
 
 internal fun numbers(name: String, values: Iterable<Int>): Relation =

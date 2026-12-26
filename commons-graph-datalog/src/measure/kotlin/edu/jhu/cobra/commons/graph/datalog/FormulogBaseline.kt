@@ -3,7 +3,7 @@ package edu.jhu.cobra.commons.graph.datalog
 import java.nio.file.Path
 import kotlin.io.path.readLines
 
-internal data class Case(val edges: Int, val shape: Shape, val query: Query, val start: Int)
+internal data class Case(val edges: Int, val shape: Shape, val query: Kind, val start: Int)
 
 internal data class Baseline(
     val median: Double,
@@ -12,7 +12,7 @@ internal data class Baseline(
     val hash: Int,
 )
 
-// Read the Formulog 0.8.0 measurements without putting an engine on the library classpath.
+// Use the same combinations for which every engine completed all three forks.
 internal fun readBaseline(directory: Path): Map<Case, Baseline> {
     val lines = directory.resolve("measurements.csv").readLines()
     val headers = lines.first().split(",").withIndex().associate { it.value to it.index }
@@ -23,7 +23,7 @@ internal fun readBaseline(directory: Path): Map<Case, Baseline> {
         if (field("status") != "complete" || field("n") != "30") continue
         val case = Case(
             field("edges").toInt(), Shape.valueOf(field("shape")),
-            Query.valueOf(field("query")), field("start").toInt(),
+            Kind.valueOf(field("query")), field("start").toInt(),
         )
         entries.getOrPut(case) { HashMap() }[field("engine")] = Baseline(
             field("total_p50_ns").toDouble(), field("max_pool_bytes").toLong(),

@@ -1,45 +1,29 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-// Independent Breadth-first search followed by one scan of the edge rows per grouping query.
-internal class Reference(private val input: Workload) {
-    private val outgoing = Array(input.vertices) { ArrayList<Int>() }
-
-    init {
-        for (edge in input.edges) {
-            if (edge.kind == 0) outgoing[edge.source].add(edge.destination)
+// A queue over lists of destinations is independent of the candidate indexes and delta rounds.
+internal fun reference(graph: Workload, query: Query): List<Answer> {
+    val banned = graph.exclusionOrder.take(graph.nodes * query.kind.excludedPercent / 100).toSet()
+    if (query.start in banned) return emptyList()
+    val outgoing = Array(graph.nodes) { mutableListOf<Int>() }
+    for (row in graph.sources.indices) {
+        if (graph.kinds[row].toInt() == 0) outgoing[graph.sources[row]].add(graph.targets[row])
+    }
+    val pending = ArrayDeque<Int>()
+    val reached = sortedSetOf<Int>()
+    pending.add(query.start)
+    while (pending.isNotEmpty()) {
+        for (target in outgoing[pending.removeFirst()]) {
+            if (target !in banned && reached.add(target)) pending.add(target)
         }
     }
-
-    fun getRows(query: Query, start: Int): List<List<Any>> {
-        val reached = BooleanArray(input.vertices)
-        val pending = ArrayDeque<Int>()
-        val excluded = input.getExcluded(query)
-        if (start !in excluded) pending.addLast(start)
-        while (pending.isNotEmpty()) {
-            val source = pending.removeFirst()
-            for (target in outgoing[source]) {
-                if (reached[target] || target in excluded) continue
-                reached[target] = true
-                pending.addLast(target)
-            }
-        }
-        if (query == Query.GROUP) return getGroups(reached)
-        return reached.indices.filter { reached[it] }.map { listOf(it.toLong()) }
-    }
-
-    private fun getGroups(reached: BooleanArray): List<List<Any>> {
-        val counts = LongArray(input.vertices * KINDS)
-        val sums = LongArray(counts.size)
-        for (edge in input.edges) {
-            if (!reached[edge.source]) continue
-            val index = edge.source * KINDS + edge.kind
-            counts[index]++
-            sums[index] = Math.addExact(sums[index], edge.value)
-        }
-        return buildList {
-            for (i in counts.indices) {
-                if (counts[i] <= 1) continue
-                add(listOf((i / KINDS).toLong(), (i % KINDS).toLong(), counts[i], sums[i]))
+    if (query.kind != Kind.GROUP) return reached.map { Answer(it) }
+    val bySource = Array(graph.nodes) { mutableListOf<Int>() }
+    for (row in graph.sources.indices) bySource[graph.sources[row]].add(row)
+    return buildList {
+        for (source in reached) {
+            for (kind in 0..<KINDS) {
+                val rows = bySource[source].filter { graph.kinds[it].toInt() == kind }
+                if (rows.size > 1) add(Answer(source, kind, rows.size.toLong(), rows.sumOf { graph.numbers[it].toLong() }))
             }
         }
     }

@@ -1,15 +1,32 @@
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = uri("https://github.com/HarvardPL/formulog/releases/download")
+                patternLayout { artifact("v[revision]/[artifact]-[revision].[ext]") }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule("edu.harvard.seas.pl", "formulog") }
+    }
+}
+
 dependencies {
     api(project(":jhu-seclab-cobra-commons-graph"))
 }
 
-val main by sourceSets.getting
-val measure by sourceSets.creating {
+val main = sourceSets.getByName("main")
+val measure = sourceSets.create("measure") {
     compileClasspath += main.output
     runtimeClasspath += main.output
 }
 configurations[measure.implementationConfigurationName].extendsFrom(configurations["implementation"])
 
-val verifyQueries by tasks.registering(JavaExec::class) {
+dependencies {
+    add(measure.implementationConfigurationName, libs.formulog)
+}
+
+val verifyQueries = tasks.register<JavaExec>("verifyQueries") {
     classpath = measure.runtimeClasspath
     mainClass.set("edu.jhu.cobra.commons.graph.datalog.MeasurementKt")
     args("verify")
@@ -20,5 +37,5 @@ tasks.register<JavaExec>("measure") {
     dependsOn(verifyQueries)
     classpath = measure.runtimeClasspath
     mainClass.set("edu.jhu.cobra.commons.graph.datalog.MeasurementKt")
-    args("measure")
+    args("measure", providers.gradleProperty("samplesDir").orElse(layout.buildDirectory.get().asFile.path).get())
 }

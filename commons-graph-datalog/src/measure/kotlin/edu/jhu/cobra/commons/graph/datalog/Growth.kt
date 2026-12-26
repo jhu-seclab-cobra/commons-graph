@@ -9,7 +9,7 @@ internal fun growthTrials(workload: Workload): List<Trial> {
     fun trial(extra: Relation, rules: Int): Trial {
         val relations = RelationSource.of(listOf(empty, extra))
         val input = RelationSource { relations.lookupRelation(it) ?: source.lookupRelation(it) }
-        val request = Query.REACH.getRequest(start = 0)
+        val request = Query(Kind.REACH, start = 0).getRequest()
         val text = buildString {
             appendLine(request.text)
             appendLine(".decl other(x: number)")
@@ -17,18 +17,19 @@ internal fun growthTrials(workload: Workload): List<Trial> {
             appendLine(".decl separate(x: number)")
             repeat(rules) { appendLine("separate($it) :- !other($it).") }
         }
-        return Trial("growth-${extra.rows.size}-$rules", Request(text, request.output), input)
+        return datalogTrial("growth-${extra.rows.size}-$rules", Request(text, request.output), input)
     }
     return listOf(trial(small, 1), trial(large, 1), trial(small, 64))
 }
 
-internal fun checkGrowth(results: Map<String, Summary>) {
+internal fun checkGrowth(results: Map<String, Summary>): Boolean {
     val base = results.getValue("growth-10000-1")
-    for ((name, result) in results) {
+    val checks = results.map { (name, result) ->
         val time = result.median / base.median
         // The only relation of the fixed query is reach. Every distinct derived tuple is also an output row.
         val tuples = result.rows.toDouble() / base.rows
-        println("trial=$name timeRatio=$time tupleRatio=$tuples")
-        check(result.hash == base.hash && time <= 1.2 && tuples <= 1.2) { "Growth check failed for $name" }
+        println("trial=$name result=$result timeRatio=$time tupleRatio=$tuples")
+        result.hash == base.hash && time <= 1.2 && tuples <= 1.2
     }
+    return checks.all { it }
 }
