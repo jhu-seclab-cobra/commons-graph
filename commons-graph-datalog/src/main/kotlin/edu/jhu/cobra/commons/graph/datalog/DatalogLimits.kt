@@ -1,0 +1,67 @@
+package edu.jhu.cobra.commons.graph.datalog
+
+import java.util.concurrent.TimeUnit
+
+/**
+ * Cooperative evaluation bounds. Both must be positive.
+ *
+ * @property maxDerivedTuples Maximum number of distinct derived rows, including program facts.
+ * @property maxSeconds Maximum elapsed seconds from call entry through output sorting.
+ * @throws IllegalArgumentException if either bound is below one.
+ */
+public data class DatalogLimits(
+    public val maxDerivedTuples: Long = 1_000_000,
+    public val maxSeconds: Int = 60,
+) {
+    init {
+        require(maxDerivedTuples > 0 && maxSeconds > 0) { "Datalog limits must be positive" }
+    }
+}
+
+/**
+ * A program error with [message] at one-based [line], or no line for an unknown output-only name.
+ */
+public class DatalogProgramException(message: String, public val line: Int?) : IllegalArgumentException(message)
+
+/**
+ * Evaluation stopped without returning rows.
+ *
+ * @property limit The exceeded bound, `maxDerivedTuples` or `maxSeconds`.
+ * @property derivedTuples Number of distinct derived tuples admitted before stopping.
+ * @property elapsedSeconds Whole seconds elapsed since entry.
+ */
+public class DatalogLimitExceededException(
+    public val limit: String,
+    public val derivedTuples: Long,
+    public val elapsedSeconds: Long,
+) : RuntimeException("Datalog evaluation passed $limit after $derivedTuples derived tuples and $elapsedSeconds seconds")
+
+// The cooperative check must run at least once per 1,024 join or index steps.
+private const val CHECK_INTERVAL = 1_024
+
+internal class Budget(private val limits: DatalogLimits) {
+    private val start = System.nanoTime()
+    private var remaining = CHECK_INTERVAL
+    private var derived = 0L
+
+    fun step() {
+        if (--remaining == 0) {
+            remaining = CHECK_INTERVAL
+            checkTime()
+        }
+    }
+
+    fun admit() {
+        if (derived == limits.maxDerivedTuples) fail("maxDerivedTuples")
+        derived++
+    }
+
+    fun checkTime() {
+        if (elapsedSeconds() >= limits.maxSeconds) fail("maxSeconds")
+        if (Thread.interrupted()) throw InterruptedException()
+    }
+
+    private fun fail(limit: String): Nothing = throw DatalogLimitExceededException(limit, derived, elapsedSeconds())
+
+    private fun elapsedSeconds(): Long = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start)
+}

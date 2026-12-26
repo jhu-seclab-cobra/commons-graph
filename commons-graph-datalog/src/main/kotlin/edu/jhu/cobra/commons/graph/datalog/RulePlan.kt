@@ -1,0 +1,66 @@
+package edu.jhu.cobra.commons.graph.datalog
+
+// A recursive variant starts with its delta. Other atoms before that occurrence read only the previous
+// round, so a match with several new rows belongs to the variant at its first new occurrence.
+internal class RulePlan(
+    rule: Rule,
+    tables: Map<String, Table>,
+    private val output: DerivedTable,
+    delta: Int?,
+) {
+    private val steps: Array<Step>
+    private val values: Values
+    private val head: IntArray
+
+    init {
+        val binding = Binding(rule.head.line)
+        val bound = HashSet<Term>()
+        val plan = ArrayList<Step>()
+        val order = rule.body.indices.sortedBy { if (it == delta) -1 else it }
+        for (i in order) {
+            val item = rule.body[i]
+            val range = when {
+                delta == null -> Range.VISIBLE
+                i == delta -> Range.DELTA
+                i < delta -> Range.PREVIOUS
+                else -> Range.VISIBLE
+            }
+            plan.add(compile(item, tables, binding, bound, range, rule.head.line))
+        }
+        steps = plan.toTypedArray()
+        head = IntArray(rule.head.terms.size) { binding.requireSlot(rule.head.terms[it], bound) }
+        values = binding.initialValues()
+    }
+
+    private fun compile(
+        item: Literal,
+        tables: Map<String, Table>,
+        binding: Binding,
+        bound: MutableSet<Term>,
+        range: Range,
+        line: Int,
+    ): Step = when (item) {
+        is Atom -> Scan(tables.getValue(item.name), item, binding, bound, range)
+        is Negation -> Absence(
+            Scan(tables.getValue(item.atom.name), item.atom, binding, bound.toMutableSet(), Range.VISIBLE),
+        )
+        is Comparison -> TestComparison(item, binding, bound)
+        is Aggregate -> Reduction(item, tables.getValue(item.atom.name), binding, bound, line)
+    }
+
+    fun apply() {
+        output.budget.checkTime()
+        var depth = 0
+        while (depth >= 0) {
+            if (depth == steps.size) {
+                output.derive(buildList(head.size) { for (slot in head) add(checkNotNull(values[slot])) })
+            } else if (steps[depth].first(values)) {
+                depth++
+                continue
+            }
+            depth--
+            while (depth >= 0 && !steps[depth].next(values)) depth--
+            if (depth >= 0) depth++
+        }
+    }
+}

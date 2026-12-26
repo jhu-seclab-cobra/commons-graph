@@ -6,11 +6,13 @@ rootProject.name = "commons-graph"
 
 include(
     "jhu-seclab-cobra-commons-graph",
+    "jhu-seclab-cobra-commons-graph-datalog",
     "jhu-seclab-cobra-commons-graph-impl-jgrapht",
     "jhu-seclab-cobra-commons-graph-impl-mapdb",
     "jhu-seclab-cobra-commons-graph-impl-neo4j",
 )
 project(":jhu-seclab-cobra-commons-graph").projectDir = file("commons-graph")
+project(":jhu-seclab-cobra-commons-graph-datalog").projectDir = file("commons-graph-datalog")
 project(":jhu-seclab-cobra-commons-graph-impl-jgrapht").projectDir = file("commons-graph-impl-jgrapht")
 project(":jhu-seclab-cobra-commons-graph-impl-mapdb").projectDir = file("commons-graph-impl-mapdb")
 project(":jhu-seclab-cobra-commons-graph-impl-neo4j").projectDir = file("commons-graph-impl-neo4j")
