@@ -105,4 +105,17 @@ internal class InputTest : DatalogTest() {
         }.message
         assertEquals(error(rows), error(rows + listOf(listOf(5L, ""))))
     }
+
+    @Test
+    fun `outputSnapshot`() {
+        for (replacement in listOf(listOf("other"), emptyList())) {
+            val names = mutableListOf("p")
+            val source = RelationSource {
+                names.clear()
+                names.addAll(replacement)
+                input(it)
+            }
+            assertEquals(listOf("p"), evaluateDatalog("", names, source).map { it.name })
+        }
+    }
 }

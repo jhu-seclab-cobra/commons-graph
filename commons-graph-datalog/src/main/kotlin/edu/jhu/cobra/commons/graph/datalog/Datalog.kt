@@ -9,8 +9,10 @@ package edu.jhu.cobra.commons.graph.datalog
  * @throws DatalogProgramException for malformed text.
  * @throws IllegalArgumentException for an empty or repeated request.
  */
-public fun getInputRelationNames(program: String, outputRelations: List<String>): List<String> =
-    parse(program, outputRelations).getInputs(outputRelations).keys.toList()
+public fun getInputRelationNames(program: String, outputRelations: List<String>): List<String> {
+    val outputs = outputRelations.toList()
+    return parse(program, outputs).getInputs(outputs).keys.toList()
+}
 
 /**
  * Computes the requested Relations on the calling thread, with distinct rows in lexicographic order.
@@ -33,9 +35,10 @@ public fun evaluateDatalog(
     limits: DatalogLimits = DatalogLimits(),
 ): List<Relation> {
     val budget = Budget(limits)
-    val parsed = parse(program, outputRelations)
-    val tables = parsed.check(outputRelations, inputRelations, budget)
-    return parsed.plan(outputRelations, tables, budget).evaluate()
+    val outputs = outputRelations.toList()
+    val parsed = parse(program, outputs)
+    val tables = parsed.check(outputs, inputRelations, budget)
+    return parsed.plan(outputs, tables, budget).evaluate()
 }
 
 internal fun Program.check(outputs: List<String>, source: RelationSource, budget: Budget): Map<String, Table> {
