@@ -34,8 +34,9 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
     fun first(values: Values, slots: IntArray): Int {
         val address = address(values, slots)
         if (address < 0) return -1
+        if (dense != null) return firstInGroup(address)
         val first = heads[address] - 1
-        if (dense != null || first < 0) return first
+        if (first < 0) return first
         val key = List(slots.size) { values.texts[slots[it]] ?: values.numbers[slots[it]] }
         return matches.getOrPut(key) { findMatch(first, values, slots) }
     }
@@ -54,7 +55,10 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         return -1
     }
 
-    fun firstInGroup(group: Int): Int = if (dense == null) group else heads[group] - 1
+    // A dense bucket stores its first two rows together to avoid a dependent read for short groups.
+    fun firstInGroup(group: Int): Int = if (dense == null) group else heads[group * 2] - 1
+
+    fun secondInGroup(group: Int): Int = heads[group * 2 + 1] - 1
 
     fun next(row: Int): Int = links[row] - 1
 
@@ -79,34 +83,45 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         matches.clear()
         if (table.visible > links.size) {
             val capacity = maxOf(table.visible, minOf(links.size * 2, MAX_DERIVED_TUPLES.toInt()), 16)
-            heads = IntArray(dense?.size ?: Integer.highestOneBit(capacity - 1) * 2)
+            heads = IntArray((dense?.size ?: Integer.highestOneBit(capacity - 1)) * 2)
             if (table is DerivedTable) tails = IntArray(heads.size)
             links = IntArray(capacity)
             indexed = 0
         }
         val filter = checkNotNull(constants).indexOfFirst { it?.value is Long }
         val required = if (filter < 0) null else constants?.get(filter)?.value as Long
+        val last = tails
+        if (last == null) {
+            buildInput(filter, required)
+            indexed = table.visible
+            return
+        }
         while (indexed < table.visible) {
             table.budget.step()
-            // A fixed input can prepend in reverse. Growing inputs append across rounds.
-            val row = if (tails == null) table.visible - 1 - indexed else indexed
-            indexed++
+            val row = indexed++
             if (required != null && fields[filter].getNumber(row) != required) continue
-            val address = dense?.address(row) ?: bucket(row)
-            link(address, row)
+            val address = bucket(row)
+            val tail = last[address]
+            if (tail == 0) heads[address] = row + 1 else links[tail - 1] = row + 1
+            last[address] = row + 1
         }
     }
 
-    private fun link(address: Int, row: Int) {
-        val last = tails
-        if (last == null) {
+    // Only a fixed input can prepend in reverse. Growing tables append across rounds.
+    private fun buildInput(filter: Int, required: Long?) {
+        val field = if (filter < 0) null else fields[filter]
+        val expected = required ?: 0L
+        val budget = table.budget
+        val heads = this.heads
+        val links = this.links
+        for (row in table.visible - 1 downTo 0) {
+            budget.step()
+            if (field != null && field.getNumber(row) != expected) continue
+            val address = if (dense == null) bucket(row) else dense.address(row) * 2
+            if (dense != null) heads[address + 1] = heads[address]
             links[row] = heads[address]
             heads[address] = row + 1
-            return
         }
-        val tail = last[address]
-        if (tail == 0) heads[address] = row + 1 else links[tail - 1] = row + 1
-        last[address] = row + 1
     }
 }
 
@@ -116,9 +131,15 @@ private class DenseKey(
     private val widths: IntArray,
     val size: Int,
 ) {
+    // Scalar and pair keys can be addressed without iterating over the columns on every row.
+    private val first = fields.first()
+    private val second = fields.getOrNull(1)
+
     fun address(row: Int): Int {
-        var offset = 0
-        for (i in fields.indices) {
+        var offset = (first.getNumber(row) - first.minimum).toInt()
+        if (second == null) return offset
+        offset = offset * widths[1] + (second.getNumber(row) - second.minimum).toInt()
+        for (i in 2..<fields.size) {
             val field = fields[i]
             offset = offset * widths[i] + (field.getNumber(row) - field.minimum).toInt()
         }

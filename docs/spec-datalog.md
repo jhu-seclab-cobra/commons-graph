@@ -81,7 +81,8 @@ Find the rows satisfying a binding and compute all aggregates sharing the same a
 1. Share an index by table and bound column positions. Reject any numeric key outside its column range before
    building the index. For a fixed numeric rectangle no larger than the row count, use mixed-radix addressing.
    Otherwise hash the bound columns and check full key equality. Link candidates in row order within each bucket
-   so that index selection cannot change which failing row is visited first. Extend the index
+   so that index selection cannot change which failing row is visited first. A dense bucket stores its first
+   two row numbers together. For longer groups continue along the chain from the second row. Extend the index
    as rows become visible, rebuilding on geometric growth. Omit only rows excluded by every registered lookup.
 2. For aggregates, use the dense address or resolve the complete key to a matching row or a miss. Remember hash
    lookups on the completed table. With no bound columns use one group for the entire input.
@@ -95,7 +96,9 @@ Find the rows satisfying a binding and compute all aggregates sharing the same a
 - Equal bound keys select the same group. Hash collisions never establish equality. Completed inputs cannot grow.
 - Each distinct matching row contributes once. The exact sum is independent of row order. At its literal, report
   arithmetic error on the rule's line exactly when the mathematical sum lies outside the signed 64-bit range.
-  An intermediate sum outside that range is valid.
+  An intermediate sum outside that range is valid. A signed low word and a carry count represent the sum
+  exactly. If all values in a column fit in 32 signed bits, every prefix fits in 64 signed bits because
+  the number of rows is at most 2³¹ − 1. In that case the sum needs only the low word.
 - A page holds at most 256 addresses. Only requested pages have directory entries.
 
 ### Termination

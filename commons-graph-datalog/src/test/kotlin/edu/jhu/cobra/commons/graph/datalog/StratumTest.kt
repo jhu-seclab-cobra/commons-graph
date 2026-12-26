@@ -248,4 +248,18 @@ internal class StratumTest : DatalogTest() {
         val actual = rows(program("strata/differentKeys"), RelationSource.of(listOf(data)))
         assertEquals(listOf(listOf(1L, 1L), listOf(2L, 2L)), actual)
     }
+
+    @Test
+    fun `denseCompositeKeysUseEveryColumn`() {
+        val columns = listOf("a", "b", "c", "v").map { Column(it, ColumnType.NUMBER) }
+        val tuples = List(8) { n ->
+            listOf(-2L + n / 4, 5L + (n / 2) % 2, Long.MIN_VALUE + n % 2, n.toLong())
+        }
+        val source = RelationSource.of(listOf(Relation("data", columns, tuples)))
+        for (tuple in tuples) {
+            val key = tuple.dropLast(1).joinToString()
+            val text = ".decl result(x:number) result(S) :- S=sum V:{data($key,V)}."
+            assertEquals(listOf(listOf(tuple.last())), rows(text, source))
+        }
+    }
 }

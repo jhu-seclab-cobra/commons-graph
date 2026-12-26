@@ -181,4 +181,18 @@ internal class ProgramTest : DatalogTest() {
             assertEquals(accepted.map { listOf(it) }, rows(text, source), operator)
         }
     }
+
+    @Test
+    fun `sumWithExtremaUsesFinalRange`() {
+        val text = ".decl result(t:number)\nresult(S) :- L=min X:{data(X)}, S=sum Y:{data(Y)}."
+        val columns = listOf(Column("n", ColumnType.NUMBER))
+        fun sum(vararg values: Long): List<Row> {
+            val input = Relation("data", columns, values.map { listOf(it) })
+            return rows(text, RelationSource.of(listOf(input)))
+        }
+        assertEquals(listOf(listOf(Long.MAX_VALUE)), sum(Long.MAX_VALUE, 1, -1))
+        assertEquals(listOf(listOf(Long.MIN_VALUE)), sum(Long.MIN_VALUE, -1, 1))
+        assertEquals(2, assertFailsWith<DatalogProgramException> { sum(Long.MAX_VALUE, 1) }.line)
+        assertEquals(2, assertFailsWith<DatalogProgramException> { sum(Long.MIN_VALUE, -1) }.line)
+    }
 }

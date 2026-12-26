@@ -18,6 +18,7 @@ internal class RulePlan(
     private val groups = HashMap<GroupKey, AggregateGroup>()
     private val occurrences = ArrayList<Occurrence>()
     private val steps: Array<Step>
+    private val previousScan: IntArray
     private val values: Values
     private val head: IntArray
     private val pinned: BooleanArray
@@ -41,6 +42,14 @@ internal class RulePlan(
         compileAtoms(run, members, tables, binding, bound)
         head = IntArray(rule.head.terms.size) { binding.requireSlot(rule.head.terms[it], bound) }
         steps = binding.steps.toTypedArray()
+        occurrences.singleOrNull()?.let { steps[it.start] = it.delta }
+        // Only scans can offer another row. A delta rotation permutes scans within the same positions.
+        var last = -1
+        previousScan = IntArray(steps.size + 1) { depth ->
+            output.budget.step()
+            if (depth > 0 && steps[depth - 1] is Scan) last = depth - 1
+            last
+        }
         values = binding.initialValues()
         pinned = BooleanArray(values.numbers.size)
     }
@@ -96,11 +105,7 @@ internal class RulePlan(
         for (index in occurrences.indices) {
             val selected = occurrences[index]
             if (selected.table.previous == selected.table.visible) continue
-            if (occurrences.size == 1) {
-                steps[selected.start] = selected.delta
-            } else {
-                select(selected)
-            }
+            if (occurrences.size > 1) select(selected)
             apply()
         }
     }
@@ -133,8 +138,8 @@ internal class RulePlan(
                 depth++
                 continue
             }
-            depth--
-            while (depth >= 0 && !steps[depth].next(values)) depth--
+            depth = previousScan[depth]
+            while (depth >= 0 && !(steps[depth] as Scan).next(values)) depth = previousScan[depth]
             if (depth >= 0) depth++
         }
     }

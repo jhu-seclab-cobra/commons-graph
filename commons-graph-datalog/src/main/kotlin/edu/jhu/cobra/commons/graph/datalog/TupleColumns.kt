@@ -24,6 +24,9 @@ internal class Vector(type: ColumnType, capacity: Int) {
         private set
     private var maximum = Long.MIN_VALUE
 
+    // At most Int.MAX_VALUE rows contribute, so even every prefix of such a sum fits a Long.
+    val fitsInt: Boolean get() = numbers != null && minimum >= Int.MIN_VALUE && maximum <= Int.MAX_VALUE
+
     fun covers(number: Long): Boolean = numbers == null || number in minimum..maximum
 
     // Reject a difference that overflowed or a range too wide for the remaining address space.

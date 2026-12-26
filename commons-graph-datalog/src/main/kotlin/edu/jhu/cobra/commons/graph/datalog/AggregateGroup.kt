@@ -68,12 +68,7 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
             GroupPage(number, minOf(scan.groupCapacity, PAGE_SIZE), operands)
         }
         if (current.counts[offset] >= 0) return current
-        var count = 0
-        while (scan.next(values)) {
-            for (reduction in current.reductions) reduction.accept(offset, scan.row, first = count == 0)
-            count++
-        }
-        current.counts[offset] = count
+        current.collect(offset, scan, values)
         return current
     }
 }
@@ -82,6 +77,28 @@ private class GroupPage(val number: Int, size: Int, factories: List<(Int) -> Red
     // A repeated local variable can reject every candidate. Zero is a cached answer.
     val counts = IntArray(size) { -1 }
     val reductions = Array(factories.size) { factories[it](size) }
+
+    fun collect(offset: Int, scan: Scan, values: Values) {
+        val reduction = reductions.singleOrNull()
+        val column = reduction?.narrowSummand
+        if (column != null) {
+            var total = 0L
+            var count = 0
+            scan.forEachInGroup(values) { row ->
+                total += column.getNumber(row)
+                count++
+            }
+            counts[offset] = count
+            reduction.storeSum(offset, total)
+            return
+        }
+        var count = 0
+        scan.forEachInGroup(values) { row ->
+            for (reduction in reductions) reduction.accept(offset, row, first = count == 0)
+            count++
+        }
+        counts[offset] = count
+    }
 }
 
 private class Reduction(
@@ -92,9 +109,14 @@ private class Reduction(
 ) {
     private val operation = item.operation
     private val constant = (item.operand as? Constant)?.value as? Long
+    val narrowSummand = column?.takeIf { operation == Operation.SUM && constant == null && it.fitsInt }
     private val results = LongArray(size)
     // Exact sum = signed low word + carry * 2^64. At most Int.MAX_VALUE rows can contribute.
     private val carries = if (operation == Operation.SUM) IntArray(size) else null
+
+    fun storeSum(bucket: Int, total: Long) {
+        results[bucket] = total
+    }
 
     fun accept(bucket: Int, row: Int, first: Boolean) {
         val value = constant ?: checkNotNull(column).getNumber(row)

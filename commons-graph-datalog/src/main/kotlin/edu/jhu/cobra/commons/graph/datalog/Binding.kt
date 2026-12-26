@@ -50,8 +50,6 @@ internal fun Atom.localBindings(bound: Set<Term>): MutableSet<Term> = terms.filt
 
 internal interface Step {
     fun first(values: Values): Boolean
-
-    fun next(values: Values): Boolean = false
 }
 
 internal class Scan(
@@ -75,6 +73,7 @@ internal class Scan(
     private val keys: IntArray
     private val isExact: Boolean
     private var position = -1
+    private var groupKey = -1
     private var end = 0
 
     init {
@@ -106,23 +105,45 @@ internal class Scan(
         if (end == 0) return -1
         val group = index?.findGroup(values, keys) ?: 0
         if (group < 0) return -1
+        groupKey = group
         position = index?.firstInGroup(group) ?: 0
         return if (position < 0) -1 else group
     }
 
-    override fun first(values: Values): Boolean {
+    // An exact group has no local equalities to check. Its operands read the columns directly.
+    inline fun forEachInGroup(values: Values, consume: (Int) -> Unit) {
+        if (!isExact) {
+            while (next(values)) consume(row)
+            return
+        }
+        val chain = checkNotNull(index)
         table.budget.step()
+        consume(position)
+        var current = chain.secondInGroup(groupKey)
+        while (current >= 0) {
+            table.budget.step()
+            val row = current
+            current = chain.next(current)
+            consume(row)
+        }
+    }
+
+    override fun first(values: Values): Boolean {
         end = if (range == Range.PREVIOUS) table.previous else table.visible
-        if (end == 0) return false
+        if (end == 0) {
+            table.budget.step()
+            return false
+        }
         position = when {
             range == Range.DELTA -> table.previous
             index != null -> index.first(values, keys)
             else -> 0
         }
+        if (position < 0) table.budget.step()
         return next(values)
     }
 
-    override fun next(values: Values): Boolean {
+    fun next(values: Values): Boolean {
         while (position >= 0) {
             val current = position
             table.budget.step()
