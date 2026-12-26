@@ -23,26 +23,35 @@ internal data class GroupKey(val name: String, val terms: List<Term>) {
     }
 }
 
+// A page covers 256 adjacent group keys so a sparse request allocates at most 256 results per aggregate.
+private const val PAGE_SIZE = 256
+
 internal class AggregateGroup(atom: Atom, private val table: Table, binding: Binding, bound: Set<Term>) {
     private val scan = Scan(table, atom, binding, bound.toMutableSet(), Range.VISIBLE)
-    private val buckets = scan.register(this)
-    private val counts = IntArray(maxOf(1, buckets))
-    private val reductions = ArrayList<Reduction>()
-    private var address = 0
+    private val operands = ArrayList<(Int) -> Reduction>()
+    private var aggregateCount = 0
+    private var pages = emptyArray<GroupPage?>()
+    private var page: GroupPage? = null
+    private var offset = 0
 
     fun add(item: Aggregate, binding: Binding, bound: MutableSet<Term>, line: Int): Step {
-        val column = item.atom.terms.indexOf(item.operand)
-        val reduction = Reduction(item, table.tuples.fields.getOrNull(column), counts.size, line)
-        val first = reductions.isEmpty()
-        reductions.add(reduction)
+        val first = aggregateCount++ == 0
+        val ordinal = operands.size
+        if (item.operation != Operation.COUNT) {
+            val column = table.tuples.fields.getOrNull(item.atom.terms.indexOf(item.operand))
+            operands.add { size -> Reduction(item, column, size, line) }
+        }
+        val requiresRow = item.operation == Operation.MIN || item.operation == Operation.MAX
         val target = binding.slot(item.target)
         val isNew = bound.add(item.target)
         return object : Step {
             override fun first(values: Values): Boolean {
-                if (first) collect(values)
-                val count = if (address < 0) 0 else counts[address]
-                if (count == 0 && reduction.requiresRow) return false
-                val result = reduction.getResult(address, count)
+                if (first) page = collect(values)
+                val current = page
+                val count = current?.counts?.get(offset) ?: 0
+                if (count == 0 && requiresRow) return false
+                val result = if (count == 0 || item.operation == Operation.COUNT) count.toLong()
+                else checkNotNull(current).reductions[ordinal].getResult(offset)
                 if (!isNew) return values.numbers[target] == result
                 values.numbers[target] = result
                 return true
@@ -50,24 +59,29 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
         }
     }
 
-    // An exact input index accumulates each bucket while building it. Other scans reuse one set of counters.
-    private fun collect(values: Values) {
-        if (buckets > 0) {
-            address = scan.address(values)
-            return
+    private fun collect(values: Values): GroupPage? {
+        val group = scan.selectGroup(values)
+        if (group < 0) return null
+        val number = group / PAGE_SIZE
+        offset = group % PAGE_SIZE
+        if (pages.isEmpty()) pages = arrayOfNulls((scan.groupCapacity - 1) / PAGE_SIZE + 1)
+        val current = pages[number] ?: GroupPage(minOf(scan.groupCapacity, PAGE_SIZE), operands)
+            .also { pages[number] = it }
+        if (current.counts[offset] >= 0) return current
+        var count = 0
+        while (scan.next(values)) {
+            for (reduction in current.reductions) reduction.accept(offset, scan.row, first = count == 0)
+            count++
         }
-        counts[0] = 0
-        if (scan.first(values)) {
-            do {
-                accept(0, scan.row)
-            } while (scan.next(values))
-        }
+        current.counts[offset] = count
+        return current
     }
+}
 
-    fun accept(bucket: Int, row: Int) {
-        val first = counts[bucket]++ == 0
-        for (i in reductions.indices) reductions[i].accept(bucket, row, first)
-    }
+private class GroupPage(size: Int, factories: List<(Int) -> Reduction>) {
+    // A repeated local variable can reject every candidate. Zero is a cached answer.
+    val counts = IntArray(size) { -1 }
+    val reductions = Array(factories.size) { factories[it](size) }
 }
 
 private class Reduction(
@@ -78,16 +92,13 @@ private class Reduction(
 ) {
     private val operation = item.operation
     private val constant = (item.operand as? Constant)?.value as? Long
-    private val results = if (operation == Operation.COUNT) LongArray(0) else LongArray(size)
+    private val results = LongArray(size)
     private val overflow = if (operation == Operation.SUM) BooleanArray(size) else null
-    val requiresRow = operation == Operation.MIN || operation == Operation.MAX
 
     fun accept(bucket: Int, row: Int, first: Boolean) {
-        if (operation == Operation.COUNT) return
         val value = constant ?: checkNotNull(column).getNumber(row)
         if (first) {
             results[bucket] = value
-            overflow?.set(bucket, false)
             return
         }
         val current = results[bucket]
@@ -106,8 +117,7 @@ private class Reduction(
         return result
     }
 
-    fun getResult(bucket: Int, count: Int): Long {
-        if (count == 0 || operation == Operation.COUNT) return count.toLong()
+    fun getResult(bucket: Int): Long {
         if (overflow?.get(bucket) == true) throw DatalogProgramException("Aggregate overflow", line)
         return results[bucket]
     }

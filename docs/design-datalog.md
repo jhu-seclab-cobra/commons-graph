@@ -76,6 +76,14 @@ Positive atoms bind variables. Comparisons require like types. An equality with 
 - The module defines `count` and `sum` of no rows as zero. Empty `min` and `max` produce no binding, so the rule derives no row for that group.
 - `cat` joins two texts. `strlen` and `substr` count Unicode code points. Soufflé counts bytes. A supplementary character counts once and a letter plus one combining mark counts twice. The zero-based start and length must be nonnegative. A zero-length slice at the end returns empty text. A start beyond the end or a slice extending past the end fails.
 
+## Complexity
+
+A `RowIndex` checks a dense numeric key against the column ranges before building the index. An out-of-range key has no matches. The first lookup that needs the index inspects the bound columns of the visible rows once and links candidates by key. For an unsorted input of n rows and fixed arity this takes O(n) time and space. A growing table extends the index as rows become visible and rebuilds it only when the rows exceed its capacity. Index construction uses only keys and performs no aggregation.
+
+An aggregate reads a completed input. Within a rule plan, the first request for a particular binding of the aggregate's bound columns scans that group once for all aggregates sharing the body and equality constraints. With no bound columns, the first request makes one pass over the input. Later requests reuse the count, values and overflow status, including an empty result. A sum reports overflow only if evaluation reaches its literal.
+
+For c candidate rows and a total of k aggregates sharing a scan, the scan takes O(1 + c × k) time at fixed arity. A dense key identifies its group directly. A hash lookup checks the bound values to distinguish collisions and uses the first row with that key to identify the group. After lookup, reading a cached aggregate takes O(1) time. The plan allocates result arrays in pages of up to 256 keys on demand and releases them with the evaluation.
+
 ## Exception / Error Types
 
 - `IllegalArgumentException` reports invalid construction or output arguments.

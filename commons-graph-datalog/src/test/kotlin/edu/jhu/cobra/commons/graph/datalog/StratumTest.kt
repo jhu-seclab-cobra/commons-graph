@@ -52,4 +52,61 @@ internal class StratumTest : DatalogTest() {
         val actual = rows(program("strata/emptyGroups"), RelationSource.of(listOf(data)))
         assertEquals(listOf(listOf(0L, 0L, 0L), listOf(1L, 2L, 7L), listOf(3L, 0L, 0L)), actual)
     }
+
+    @Test
+    fun `out of range joins and aggregates do no work proportional to input size`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        fun input(size: Int): Relation = Relation("data", columns, List(size) { listOf(1L, it.toLong()) })
+        val small = measure("outside", input(1))
+        assertEquals(listOf(listOf(0L, 0L)), small.first)
+        assertEquals(small, measure("outside", input(4_096)))
+    }
+
+    @Test
+    fun `repeated requests reuse the keyed and unrestricted scans`() {
+        val columns = listOf(Column("k", ColumnType.SYMBOL), Column("v", ColumnType.NUMBER))
+        val data = Relation("data", columns, List(4_096) { listOf("key", it.toLong()) })
+        fun requests(size: Int): Relation = Relation("requests", columns, List(size) { listOf("key", it.toLong()) })
+        val once = measure("reuse", data, requests(1))
+        assertEquals(listOf(listOf(4_096L, 8_386_560L, 4_095L)), once.first)
+        assertEquals(once, measure("reuse", data, requests(8)))
+    }
+
+    @Test
+    fun `a dense scan visits only requested groups once for count and sum`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        val data = Relation("data", columns, List(4_096) { listOf(1L, it.toLong()) } + listOf(listOf(257L, 9L)))
+        fun requests(vararg keys: Long): Relation =
+            Relation("requests", columns, keys.mapIndexed { index, key -> listOf(key, index.toLong()) })
+
+        val small = measure("reuse", data, requests(257))
+        val both = measure("reuse", data, requests(1, 257))
+        assertEquals(listOf(listOf(1L, 9L, 4_095L), listOf(4_096L, 8_386_560L, 4_095L)), both.first)
+        // The additional group contributes exactly four intervals of 1,024 visits, shared by both aggregates.
+        assertEquals(4, both.second - small.second)
+        assertEquals(both, measure("reuse", data, requests(1, 257, 1, 257)))
+    }
+
+    @Test
+    fun `a cached empty group differs from a colliding key with a repeated local variable`() {
+        val columns = listOf(Column("k", ColumnType.SYMBOL), Column("v", ColumnType.NUMBER))
+        val requests = Relation("requests", columns, listOf(listOf("BB", 1L), listOf("Aa", 2L), listOf("BB", 3L)))
+        val data = Relation(
+            "data", columns + Column("w", ColumnType.NUMBER),
+            listOf(listOf("Aa", 3L, 3L), listOf("BB", 4L, 5L), listOf("Aa", 5L, 5L)),
+        )
+        val source = RelationSource.of(listOf(requests, data))
+        assertEquals(listOf(listOf("Aa", 2L, 8L), listOf("BB", 0L, 0L)), rows(program("strata/collision"), source))
+    }
+
+    // Each additional 1,024 candidate visits forces a clock check, independent of host speed.
+    private fun measure(name: String, vararg inputs: Relation): Pair<List<Row>, Int> {
+        var checks = 0
+        val budget = Budget(DatalogLimits()) { checks++.toLong() }
+        val outputs = listOf("result")
+        val parsed = parse(program("strata/$name"), outputs)
+        val tables = parsed.check(outputs, RelationSource.of(inputs.toList()), budget)
+        val result = parsed.plan(outputs, tables, budget).evaluate().single()
+        return result.rows to checks
+    }
 }

@@ -68,7 +68,8 @@ internal class ProgramTest : DatalogTest() {
     fun `sum overflow reports the rule even with a dense index`() {
         val data = Relation(
             "data", listOf(Column("key", ColumnType.NUMBER), Column("v", ColumnType.NUMBER)),
-            listOf(listOf(1L, Long.MAX_VALUE), listOf(1L, 1L)),
+            // The last value would cancel the overflow if the index returned the rows in reverse.
+            listOf(listOf(1L, Long.MAX_VALUE), listOf(1L, 1L), listOf(1L, -1L)),
         )
         val source = RelationSource.of(listOf(data))
         val error = assertFailsWith<DatalogProgramException> { rows(program("strata/overflow"), source) }

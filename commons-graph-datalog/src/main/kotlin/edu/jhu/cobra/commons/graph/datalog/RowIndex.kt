@@ -7,10 +7,10 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
     private var constants: List<Constant?>? = null
     private var heads = IntArray(0)
     private var links = IntArray(0)
-    private val groups = ArrayList<AggregateGroup>()
     private var indexed = 0
 
     val isExact: Boolean get() = dense != null
+    val groupCapacity: Int get() = dense?.size ?: table.visible
 
     // Plans register before evaluation. A shared index may omit only rows excluded by every probe.
     fun register(atom: Atom) {
@@ -21,21 +21,31 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         }
     }
 
-    fun register(group: AggregateGroup): Int {
-        groups.add(group)
-        return checkNotNull(dense).size
-    }
-
-    fun address(values: Values, slots: IntArray): Int {
+    private fun address(values: Values, slots: IntArray): Int {
+        val exact = dense?.lookup(values, slots) ?: 0
+        if (exact < 0) return -1
         if (indexed < table.visible) extend()
-        return checkNotNull(dense).lookup(values, slots)
+        return if (dense == null) bucket(values, slots) else exact
     }
 
     fun first(values: Values, slots: IntArray): Int {
-        if (indexed < table.visible) extend()
-        val address = dense?.lookup(values, slots) ?: bucket(values, slots)
+        val address = address(values, slots)
         return if (address < 0) -1 else heads[address] - 1
     }
+
+    // A completed table has a stable first row per key. A hash bucket alone can name several keys.
+    fun findGroup(values: Values, slots: IntArray): Int {
+        if (dense != null) return address(values, slots)
+        var row = first(values, slots)
+        while (row >= 0) {
+            table.budget.step()
+            if (fields.indices.all { fields[it].matches(row, values, slots[it]) }) return row
+            row = next(row)
+        }
+        return -1
+    }
+
+    fun firstInGroup(group: Int): Int = if (dense == null) group else heads[group] - 1
 
     fun next(row: Int): Int = links[row] - 1
 
@@ -66,12 +76,13 @@ internal class RowIndex(private val table: Table, private val columns: IntArray)
         val required = if (filter < 0) null else constants?.get(filter)?.value as Long
         while (indexed < table.visible) {
             table.budget.step()
-            val row = indexed++
+            // Prepending in reverse keeps dense sums in input order, including intermediate overflow.
+            val row = if (dense == null) indexed else table.visible - 1 - indexed
+            indexed++
             if (required != null && fields[filter].getNumber(row) != required) continue
             val address = dense?.address(row) ?: bucket(row)
             links[row] = heads[address]
             heads[address] = row + 1
-            for (i in groups.indices) groups[i].accept(address, row)
         }
     }
 }

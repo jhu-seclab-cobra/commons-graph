@@ -84,10 +84,17 @@ internal class Scan(
     var row: Int = 0
         private set
 
-    fun register(group: AggregateGroup): Int =
-        if (isExact) checkNotNull(index).register(group) else 0
+    val groupCapacity: Int get() = index?.groupCapacity ?: 1
 
-    fun address(values: Values): Int = checkNotNull(index).address(values, keys)
+    // Aggregate inputs are complete before this plan runs. Without a key the whole input is one group.
+    fun selectGroup(values: Values): Int {
+        end = table.visible
+        if (end == 0) return -1
+        val group = index?.findGroup(values, keys) ?: 0
+        if (group < 0) return -1
+        position = index?.firstInGroup(group) ?: 0
+        return if (position < 0) -1 else group
+    }
 
     override fun first(values: Values): Boolean {
         end = if (range == Range.PREVIOUS) table.previous else table.visible
