@@ -1,5 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
+import edu.jhu.cobra.commons.graph.poset.LabelEdgeIndex
 import edu.jhu.cobra.commons.graph.storage.EdgeDirection
 import edu.jhu.cobra.commons.graph.storage.IRevertibleStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
@@ -48,6 +49,11 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
     // Created on first use: the abstract storage and graph ID are not initialized during this constructor.
     private val owners by lazy { NodeOwners(storage, graphId) }
 
+    private val labels = lazy { LabelEdgeIndex<E>() }
+
+    /** Per-graph carrier index for label operations, created only on first use. */
+    public val labelIndex: LabelEdgeIndex<E> by labels
+
     private val cache by lazy {
         GraphEntityCache<N, E>(storage, ::newNodeObj, ::newEdgeObj, owners::holds).also { created ->
             (storage as? IRevertibleStorage)?.addRevertListener { notice -> repairAfterRevert(notice) }
@@ -87,7 +93,9 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge> :
     // Registry first, so edges whose endpoints this graph newly owns resolve; then the derived state.
     private fun repairAfterRevert(notice: RevertNotice) {
         val affected = notice.restored.edges + cache.incidentEdges(cache.onRevert(notice))
-        if (affected.isNotEmpty()) onRestoredEdges(affected)
+        if (affected.isEmpty()) return
+        if (labels.isInitialized()) labelIndex.restoreEdges(storage, affected, ::edgeByStorageId)
+        onRestoredEdges(affected)
     }
 
     private fun findEdge(

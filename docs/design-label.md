@@ -8,7 +8,7 @@
 - **Exceptions**: `EntityNotExistException` raised by `addEdge` on missing src/dst node and `MergeConflictException` raised by `mergeLabels` for opposing changes to one label
 - **Dependency roles**: Data holders: `Label`. Orchestrator: `PosetTrait` (bridges poset to graph). Helpers: `IStorage` (poset store for label DAG persistence), `PosetDftImpl` (default `IPoset` implementation), `LabelEdgeIndex` (label carrier index).
 
-The label system provides label-based edge visibility as an optional trait. Concrete graph classes opt in by mixing in `PosetTrait` and providing `override val poset: IPoset` and `override val labelIndex: LabelEdgeIndex<E>`; `AbcMultipleGraph.storage` supplies the trait's `storage`.
+The label system provides label-based edge visibility as an optional trait. Concrete graph classes opt in by mixing in `PosetTrait` and providing `override val poset: IPoset`. `AbcMultipleGraph` supplies `storage` and creates `labelIndex` on first use.
 
 See `model.md` for label ordering semantics, edge visibility rules, and invariants. See `spec-graph.md` for the visibility filtering algorithm and `spec-poset-label-index.md` for the label carrier index.
 
@@ -101,9 +101,9 @@ val storedLabels: Set<Label>
 
 ### LabelEdgeIndex
 
-**Responsibility:** Per-graph inverted index from a label to the edges that may carry it, keyed by edge storage ID. Owned by one graph instance; mutated only by `PosetTrait` default methods. Algorithm, invariants, and preconditions: `spec-poset-label-index.md`. Code: `poset/LabelEdgeIndex.kt`
+**Responsibility:** Per-graph inverted index from a label to the edges that may carry it, keyed by edge storage ID. The base graph owns the index. `PosetTrait` records label assignments. After a revert the base graph reindexes visible restored edges and edges incident to newly registered nodes if the index is built. Algorithm, invariants, and preconditions: `spec-poset-label-index.md`. Code: `poset/LabelEdgeIndex.kt`
 
-**Constructor:** `LabelEdgeIndex<E : AbcEdge>()` — public; every member is `internal`.
+**Constructor:** `LabelEdgeIndex<E : AbcEdge>()` — internal to the core module.
 
 | Member | Behavior |
 |--------|----------|
@@ -176,14 +176,13 @@ The `labels` property of an edge takes this law through `edgePropertyLaw("labels
 
 ## Caller Examples
 
-Use `ExampleNode` and `ExampleEdge` from the [Graph example](design-graph.md#caller-examples) and its imports, including `GraphWrite.Companion.atomic`. Import `Label`, `LabelEdgeIndex`, `PosetDftImpl` and `PosetTrait` from `edu.jhu.cobra.commons.graph.poset`.
+Use `ExampleNode` and `ExampleEdge` from the [Graph example](design-graph.md#caller-examples) and its imports, including `GraphWrite.Companion.atomic`. Import `Label`, `PosetDftImpl` and `PosetTrait` from `edu.jhu.cobra.commons.graph.poset`.
 
 ```kotlin
 class LabeledGraph : AbcMultipleGraph<ExampleNode, ExampleEdge>(), PosetTrait<ExampleNode, ExampleEdge> {
     override val storage = NativeStorageImpl()
     override val graphId = "labeled"
     override val poset = PosetDftImpl(NativeStorageImpl())
-    override val labelIndex = LabelEdgeIndex<ExampleEdge>()
     override fun newNodeObj() = ExampleNode()
     override fun newEdgeObj() = ExampleEdge()
 }

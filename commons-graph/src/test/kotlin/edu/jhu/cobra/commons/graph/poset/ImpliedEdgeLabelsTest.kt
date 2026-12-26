@@ -180,7 +180,6 @@ internal class ImpliedEdgeLabelsTest {
         val implied = ImpliedEdgeLabels(storage, LabelEntriesCodec<String>("e_", "cut", "entries"), log) { it == "implied" }
         override val graphId: String = "ImpliedLabelGraph"
         override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
-        override val labelIndex: LabelEdgeIndex<Edge> = LabelEdgeIndex()
 
         inner class Edge : AbcEdge() {
             override val type: AbcEdge.Type =
@@ -197,8 +196,6 @@ internal class ImpliedEdgeLabelsTest {
         override fun newNodeObj() = TestNode()
 
         override fun newEdgeObj() = Edge()
-
-        override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
 
         context(scope: GraphWrite<*>)
         override fun addEdge(

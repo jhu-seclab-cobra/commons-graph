@@ -142,7 +142,7 @@ fun connect(graph: IGraph<*, *>): String {
 
 - Supply a unique `graphId: String`, an `IStorage` and the two entity factories in an `AbcMultipleGraph` subclass; construction is shown in [Graph design](../design-graph.md#caller-examples).
 - Override `isEdgeVisible` to narrow full/grouped adjacency, all-edge reads and restored-edge resolution; read only fixed edge fields, introduce no side effect and never traverse adjacency. Whole-adjacency overrides do not declare visibility.
-- Supply `poset: IPoset` and `labelIndex: LabelEdgeIndex<E>` when implementing `PosetTrait`; construct them as shown in [Label design](../design-label.md).
+- Supply `poset: IPoset` when implementing `PosetTrait`. The base class owns the [label index](../design-label.md).
 
 ## Gotchas
 

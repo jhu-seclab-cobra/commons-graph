@@ -74,18 +74,20 @@ resolution per taken endpoint and one list; `onePerNode` adds one hash set of th
 
 ### Problem
 
-Given a storage, the projection a caller expects, a source row, destination kinds and a key, return the exact
-adjacency rows when the storage supports that projection, and tell the caller when it does not.
+Given a Graph, a projection, a source row, destination kinds and a key, return the registered destination IDs
+of matching Edges or report that the storage lacks the projection.
 
 ### Steps
 
 1. When the storage is not `ExactAdjacencyReads`, or its `adjacencyProjection` differs from `projection`, return null.
 2. Call `kinds()` once to get the kind values.
-3. Return `supplied(kinds)` when it is not null; otherwise return `getExactOutgoingEdges(source, kinds, key)`.
+3. Select the edge IDs from `supplied(kinds)` or, if null, from `getExactOutgoingEdges(source, kinds, key)`.
+4. Keep these IDs for observers. On iteration, read each edge structure and yield the result of
+   `resolveNodeId` for the destination when registered.
 
 ### Invariants
 
-- A null result means the storage has no such projection; an empty set means it has one and no row matches.
+- A null result means the storage has no such projection; an empty set of edge IDs means it has one and no row matches.
 - Run steps 2 and 3 only when the receiver supports the requested projection.
 
 ### Termination
@@ -94,4 +96,5 @@ One projection check, one call of `kinds`, at most one call of `supplied`, at mo
 
 ### Complexity
 
-The cost of the exact read; the function adds one comparison of two projections.
+One projection comparison and the exact read. Iteration adds one structure read and one registry lookup per
+selected Edge. Accessing the edge IDs alone performs neither operation.

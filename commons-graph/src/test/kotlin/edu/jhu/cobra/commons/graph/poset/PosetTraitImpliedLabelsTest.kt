@@ -77,11 +77,8 @@ internal class ImpliedGraph(
     val implied = HashMap<String, Set<Label>>()
     override val graphId: String = "ImpliedPoset"
     override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
-    override val labelIndex: LabelEdgeIndex<ImpliedEdge> = LabelEdgeIndex()
 
     override fun newNodeObj() = TestNode()
 
     override fun newEdgeObj() = ImpliedEdge(implied)
-
-    override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
 }

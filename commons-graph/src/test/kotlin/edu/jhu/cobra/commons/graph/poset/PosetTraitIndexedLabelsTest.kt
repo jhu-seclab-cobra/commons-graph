@@ -94,7 +94,6 @@ internal class IndexedGraph(
     val extra = HashMap<String, Set<Label>>()
     override val graphId: String = "IndexedPoset"
     override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
-    override val labelIndex: LabelEdgeIndex<IndexedEdge> = LabelEdgeIndex()
 
     init {
         rebuild()
@@ -103,6 +102,4 @@ internal class IndexedGraph(
     override fun newNodeObj() = TestNode()
 
     override fun newEdgeObj() = IndexedEdge(extra)
-
-    override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
 }

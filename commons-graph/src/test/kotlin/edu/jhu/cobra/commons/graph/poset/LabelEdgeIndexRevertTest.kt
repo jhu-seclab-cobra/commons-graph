@@ -228,11 +228,8 @@ internal class LabeledMultiGraph(
 ) : AbcMultipleGraph<TestNode, TestEdge>(),
     PosetTrait<TestNode, TestEdge> {
     override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
-    override val labelIndex: LabelEdgeIndex<TestEdge> = LabelEdgeIndex()
 
     override fun newNodeObj() = TestNode()
 
     override fun newEdgeObj() = TestEdge()
-
-    override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
 }
