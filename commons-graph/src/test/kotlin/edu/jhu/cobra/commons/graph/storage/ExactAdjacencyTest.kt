@@ -90,6 +90,9 @@ internal class ExactAdjacencyTest {
         assertFailsWith<NoSuchMethodException> {
             type.getConstructor(AdjacencyProjection::class.java, Function0::class.java)
         }
+        assertFailsWith<NoSuchMethodException> {
+            type.getConstructor(AdjacencyProjection::class.java, EdgePropertyFamilies::class.java, Function0::class.java)
+        }
         val configured = LayeredStorageImpl(PROJECTION, IDENTITY_TAG_GROUP, factory)
         assertEquals(PROJECTION, configured.adjacencyProjection)
         val originalRead = ExactAdjacencyStorage::class.java.getMethod(
