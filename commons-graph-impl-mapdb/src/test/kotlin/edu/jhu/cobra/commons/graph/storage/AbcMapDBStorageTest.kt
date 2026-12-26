@@ -256,3 +256,11 @@ internal class AbcMapDBStorageTest {
         )
     }
 }
+
+internal class MapDBClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = own(MapDBStorageImpl { memoryDB() })
+}
+
+internal class MapDBConcurClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = own(MapDBConcurStorageImpl { memoryDB() })
+}

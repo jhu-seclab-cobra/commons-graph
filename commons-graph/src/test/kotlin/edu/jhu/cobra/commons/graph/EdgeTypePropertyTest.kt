@@ -43,10 +43,7 @@ internal class EdgeTypePropertyTest {
         }
 
     private val graph =
-        object : AbcMultipleGraph<TypeNode, LinkEdge>() {
-            override val storage = counted
-            override val graphId = "edgeType"
-
+        object : AbcMultipleGraph<TypeNode, LinkEdge>(counted, "edgeType") {
             override fun newNodeObj() = TypeNode()
 
             override fun newEdgeObj() = LinkEdge()

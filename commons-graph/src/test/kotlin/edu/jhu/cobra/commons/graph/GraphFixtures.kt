@@ -1,7 +1,6 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.poset.IPoset
-import edu.jhu.cobra.commons.graph.poset.LabelEdgeIndex
 import edu.jhu.cobra.commons.graph.poset.PosetDftImpl
 import edu.jhu.cobra.commons.graph.poset.PosetTrait
 import edu.jhu.cobra.commons.graph.storage.IStorage
@@ -50,31 +49,22 @@ object GraphFixtures {
     class TestMultipleGraphWithPoset(
         graphStorage: IStorage,
         posetStorage: IStorage = NativeStorageImpl(),
-    ) : AbcMultipleGraph<TestNode, TestEdge>(),
+    ) : AbcMultipleGraph<TestNode, TestEdge>(graphStorage, "TestMultiplePoset"),
         PosetTrait<TestNode, TestEdge> {
-        override val storage: IStorage = graphStorage
-        override val graphId: String = "TestMultiplePoset"
         override val poset: IPoset = PosetDftImpl(posetStorage)
-        override val labelIndex: LabelEdgeIndex<TestEdge> = LabelEdgeIndex()
 
         override fun newNodeObj() = TestNode()
 
         override fun newEdgeObj() = TestEdge()
-
-        override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
     }
 
     class TestMultipleGraph(
         graphStorage: IStorage,
-        override val graphId: String = "TestMultiple",
-    ) : AbcMultipleGraph<TestNode, TestEdge>() {
-        override val storage: IStorage = graphStorage
-
+        graphId: String = "TestMultiple",
+    ) : AbcMultipleGraph<TestNode, TestEdge>(graphStorage, graphId) {
         override fun newNodeObj() = TestNode()
 
         override fun newEdgeObj() = TestEdge()
-
-        fun doRebuild() = rebuild()
     }
 
     fun createTestSimpleGraph(
@@ -85,26 +75,19 @@ object GraphFixtures {
     class TestSimpleGraphWithPoset(
         graphStorage: IStorage,
         posetStorage: IStorage = NativeStorageImpl(),
-    ) : AbcSimpleGraph<TestNode, TestEdge>(),
+    ) : AbcSimpleGraph<TestNode, TestEdge>(graphStorage, "TestSimplePoset"),
         PosetTrait<TestNode, TestEdge> {
-        override val storage: IStorage = graphStorage
-        override val graphId: String = "TestSimplePoset"
         override val poset: IPoset = PosetDftImpl(posetStorage)
-        override val labelIndex: LabelEdgeIndex<TestEdge> = LabelEdgeIndex()
 
         override fun newNodeObj() = TestNode()
 
         override fun newEdgeObj() = TestEdge()
-
-        override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
     }
 
     class TestSimpleGraph(
         graphStorage: IStorage,
-    ) : AbcSimpleGraph<TestNode, TestEdge>() {
-        override val storage: IStorage = graphStorage
-        override val graphId: String = "TestSimple"
-
+        importedNodeOrder: List<Int>? = null,
+    ) : AbcSimpleGraph<TestNode, TestEdge>(graphStorage, "TestSimple", importedNodeOrder) {
         override fun newNodeObj() = TestNode()
 
         override fun newEdgeObj() = TestEdge()

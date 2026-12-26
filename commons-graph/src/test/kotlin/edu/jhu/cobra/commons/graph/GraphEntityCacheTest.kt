@@ -33,12 +33,11 @@ import kotlin.test.assertTrue
  * - `registeredEdge is null while an endpoint is unregistered, with and without a cached wrapper` -- registry check
  * - `evictEdge drops the cached wrapper so the next call rebinds` -- edge eviction
  * - `removeNode drops both index entries` -- node removal
- * - `clear empties indexes and edge cache` -- reset
  * - `onRevert drops removed nodes and ignores storage IDs of other graphs` -- revert eviction
  * - `onRevert drops removed edge wrappers so the next call rebinds` -- revert edge eviction
  * - `onRevert drops a restored node whose row lost the owner mark` -- registry follows a dropped mark
  * - `onRevert registers an owned restored row that has no entry` -- registry follows a restored mark
- * - `onRevert returns only the storage IDs it newly registered` -- kept entries are not reported
+ * - `onRevert records incident edges only for newly registered nodes` -- kept entries are not reported
  * - `onRevert keeps the entry of an owned restored row` -- no re-registration
  */
 internal class GraphEntityCacheTest {
@@ -187,24 +186,6 @@ internal class GraphEntityCacheTest {
     }
 
     @Test
-    fun `clear empties indexes and edge cache`() {
-        val src = storage.addNode()
-        val dst = storage.addNode()
-        cache.register(NODE_ID_1, src)
-        cache.register(NODE_ID_2, dst)
-        val eid = storage.addEdge(src, dst, EDGE_TAG_1)
-        val before = cache.edge(eid)
-
-        cache.clear()
-
-        assertTrue(cache.nodeIds.isEmpty())
-        assertFalse(cache.containsStorageId(src))
-        cache.register(NODE_ID_1, src)
-        cache.register(NODE_ID_2, dst)
-        assertNotSame(before, cache.edge(eid))
-    }
-
-    @Test
     fun `onRevert drops removed nodes and ignores storage IDs of other graphs`() {
         val kept = storage.addNode()
         val removed = storage.addNode()
@@ -258,15 +239,20 @@ internal class GraphEntityCacheTest {
     }
 
     @Test
-    fun `onRevert returns only the storage IDs it newly registered`() {
+    fun `onRevert records incident edges only for newly registered nodes`() {
         val kept = storage.addNode(mapOf(AbcMultipleGraph.PROP_NODE_ID to NODE_ID_1.strVal))
         val added = storage.addNode(mapOf(AbcMultipleGraph.PROP_NODE_ID to NODE_ID_2.strVal))
         cache.register(NODE_ID_1, kept)
         ownedRows += listOf(kept, added)
 
-        val registered = cache.onRevert(notice(restoredNodes = setOf(kept, added)))
+        val incoming = storage.addEdge(kept, added, EDGE_TAG_1)
+        val outgoing = storage.addEdge(added, kept, EDGE_TAG_1)
+        storage.addEdge(kept, kept, EDGE_TAG_1)
 
-        assertEquals(setOf(added), registered)
+        cache.onRevert(notice(restoredNodes = setOf(kept, added)))
+
+        assertEquals(setOf(incoming, outgoing), cache.takeRestoredEdges().orEmpty())
+        assertNull(cache.takeRestoredEdges())
     }
 
     @Test

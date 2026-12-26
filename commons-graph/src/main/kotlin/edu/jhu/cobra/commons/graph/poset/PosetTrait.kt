@@ -36,8 +36,8 @@ import edu.jhu.cobra.commons.graph.storage.criticalSection
  * [storage]'s critical section. Lazy traversal filters run during iteration. For a consistent
  * traversal on thread-safe storage, create and consume the sequence in one critical section
  * and keep the Label hierarchy stable. A storage revert
- * repairs the index through [restoreLabelIndex], which the graph calls with the edges the revert
- * restored; the owning graph's endpoint membership, not the index, decides which candidates
+ * repairs the index in the base graph after endpoint registration. For direct carrier checks,
+ * the owning graph's endpoint membership, not the index, decides which candidates
  * [getLabeledEdges] and [copyLabel] read as carriers.
  *
  * @param N The node type.
@@ -134,23 +134,15 @@ public interface PosetTrait<N : AbcNode, E : AbcEdge> : IGraph<N, E> {
     }
 
     /**
-     * Re-records the final labels of the edges [ids] that [resolve] maps to an edge of this graph. A graph
-     * that implements this trait calls it from `onRestoredEdges`, so a storage revert that exposes an edge or
-     * its labels again leaves [labelIndex] complete. When [storage] has an interpretation view, one
+     * Records labels assigned outside the trait for each edge of [ids] that [resolve] returns.
+     * When [storage] has an interpretation view, one
      * restored-edge read scope covers all calls to [resolve] and the reads of the edges' indexed labels.
      */
     public fun restoreLabelIndex(
         ids: Set<Int>,
         resolve: (Int) -> E?,
     ): Unit =
-        storage.criticalSection {
-            val view = (storage as? edu.jhu.cobra.commons.graph.storage.ContentStorage)?.interpretation
-            if (view == null) {
-                labelIndex.restoreEdges(ids, resolve)
-            } else {
-                view.withRestoredEdges(ids) { labelIndex.restoreEdges(ids, resolve) }
-            }
-        }
+        storage.criticalSection { labelIndex.restoreEdges(storage, ids, resolve) }
 
     /** On every edge carrying [from] that satisfies [cond], replaces [from] by [to]. */
     context(scope: GraphWrite<*>)

@@ -10,7 +10,7 @@ import java.io.Serializable
 
 // Design: docs/design-storage-backends.md#mapdb-records
 
-public class MapDbIDSerializer :
+internal class MapDbIDSerializer :
     Serializer<Int>,
     Serializable {
     public companion object {

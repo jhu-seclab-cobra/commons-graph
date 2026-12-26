@@ -8,7 +8,7 @@ import edu.jhu.cobra.commons.value.IValue
  * Storage-generated opaque identifier for internal entities (nodes, edges).
  * External code should not parse or interpret these IDs.
  */
-public typealias InternalID = Int
+internal typealias InternalID = Int
 
 /**
  * Base interface for all graph entities, including nodes and edges.

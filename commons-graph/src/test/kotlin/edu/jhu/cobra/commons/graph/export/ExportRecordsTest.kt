@@ -39,10 +39,7 @@ internal class ExportRecordsTest {
 
     private class KindGraph(
         graphStorage: IStorage,
-    ) : AbcMultipleGraph<TestNode, KindEdge>() {
-        override val storage: IStorage = graphStorage
-        override val graphId: String = "kind"
-
+    ) : AbcMultipleGraph<TestNode, KindEdge>(graphStorage, "kind") {
         override fun newNodeObj() = TestNode()
 
         override fun newEdgeObj() = KindEdge()

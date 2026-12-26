@@ -2,17 +2,17 @@
 
 ## Design Overview
 
-- **Classes:** Public `EdgeDirection`.
+- **Classes:** Public `EdgeDirection` and `ExactOutgoingRead`.
 - **Functions:** Public `getIncidentEdges`, an extension of `IGraph<*, E>`; `collectEndpoints`, a top-level inline
   function; `getEndpoints`, an extension of `AbcMultipleGraph<N, E>`; and, in `storage`, `readExactOutgoing`, an
-  extension of `IStorage`.
+  extension of `AbcMultipleGraph`.
 - **Relationships:** `getIncidentEdges` calls the directional queries `getOutgoingEdges` and `getIncomingEdges` of
   [`IGraph`](design-graph.md#igraph) and no other operation. `getEndpoints` calls `getIncidentEdges`, `getNode` and one
   critical section of `storage`, around `collectEndpoints`. `readExactOutgoing` calls only the one read of
-  [`ExactAdjacencyReads`](design-exact-adjacency.md) that matches. None holds state of a Graph.
+  [`ExactAdjacencyReads`](design-exact-adjacency.md) that matches. `ExactOutgoingRead` resolves the destination of each selected Edge on iteration.
 - **Abstract:** None.
 - **Exceptions:** None of its own; whatever the called query raises.
-- **Dependency roles:** Data holder: `EdgeDirection`. Helpers: the four functions.
+- **Dependency roles:** Data holders: `EdgeDirection`, `ExactOutgoingRead`. Helpers: the four functions.
 
 The files live in `edu.jhu.cobra.commons.graph` (and `.storage` for `readExactOutgoing`) in the core `commons-graph`
 module, beside `TypedEdges.kt` and `ExactAdjacencyStorage.kt`. The reads name no type of any application: the caller
@@ -38,6 +38,13 @@ Code: `EdgeDirection.kt`
   destination. `INCOMING` takes the Edges whose destination is the Node, and their far endpoint is the source.
 - **Methods:** None.
 - **Threading:** Immutable.
+
+### `ExactOutgoingRead`
+
+- **Responsibility:** Expose the registered destination IDs of one exact read as a `Sequence<NodeID>`.
+- **State:** The Graph and the selected `edgeIds`. An observer uses the latter to capture each Edge itself.
+- **Methods:** `iterator()` reads one structure per Edge and skips unregistered destinations.
+- **Threading:** Consume the sequence within the caller's critical section for a consistent view.
 
 ## Function Specifications
 
@@ -78,15 +85,15 @@ Code: `GraphEndpoints.kt`
   adjacency.
 - **Notes:** The far end is the destination for `OUTGOING` and the source for `INCOMING`.
 
-### `IStorage.readExactOutgoing(projection, source, kinds, key, supplied)`
+### `AbcMultipleGraph.readExactOutgoing(projection, source, kinds, key, supplied)`
 
-- **Responsibility:** Read the exact adjacency rows of one source, or report that the storage does not support the
+- **Responsibility:** Read the registered destination IDs of one source, or report that the storage does not support the
   projection.
 - **Parameters:** `projection`, the projection the caller expects; `source`, the source row; `kinds`, a lambda that
   gives the destination kind values; `key`, the complete typed key; `supplied`, an optional read that takes precedence
   (default none). `kinds` is a lambda so that an unsupported storage encodes nothing.
-- **Returns:** The row IDs when the storage is `ExactAdjacencyReads` and its `adjacencyProjection` equals
-  `projection`; null otherwise. A null result is "unsupported"; an empty set is "supported, no row". A caller
+- **Returns:** An `ExactOutgoingRead` when the storage is `ExactAdjacencyReads` and its `adjacencyProjection` equals
+  `projection`; null otherwise. A null result is "unsupported"; an empty `edgeIds` means no row matched. A caller
   that gets null reads the adjacency by its own scan, which names its own edge tag and fields and stays with it.
 - **Notes:** `supplied` receives the encoded kinds once; a null from it falls through to
   `getExactOutgoingEdges(source, kinds, key)`.

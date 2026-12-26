@@ -20,13 +20,19 @@ import kotlin.test.assertSame
 internal class TypedClaimTest {
     private val storage = NativeConcurStorageImpl()
     private val source = GraphFixtures.TestMultipleGraph(storage).addNode("a")
-    private val graph = object : AbcMultipleGraph<TypeNode, GraphFixtures.TestEdge>() {
-        override val storage = this@TypedClaimTest.storage
-        override val graphId = "target"
-
+    private val graph = object : AbcMultipleGraph<TypeNode, GraphFixtures.TestEdge>(storage, "target") {
         override fun newNodeObj() = TypeNode()
 
         override fun newEdgeObj() = GraphFixtures.TestEdge()
+    }
+
+    @Test
+    fun `a matching type does not authorize a different row`() {
+        val other = GraphFixtures.TestMultipleGraph(storage, "other").addNode(source.id)
+        storage.atomic { graph.claimTyped(source, Kind.SINK, namedKind) }
+        assertFailsWith<IllegalArgumentException> {
+            storage.atomic { graph.claimTyped(other, Kind.SINK, namedKind) }
+        }
     }
 
     @Test

@@ -205,6 +205,21 @@ internal class LabelEdgeIndexRevertTest {
     }
 
     @Test
+    fun `the first label query on a reopened graph survives deletion and revert`() {
+        LayeredStorageImpl().use { storage ->
+            val original = labeledGraph(storage)
+            storage.freeze()
+            val reopened = LabeledMultiGraph(storage, original.graphId)
+            val expected = original.getLabeledEdges(label).single().storageId
+            assertEquals(expected, reopened.getLabeledEdges(label).single().storageId)
+            storage.atomic { reopened.delEdge("source", "destination", "relation") }
+            assertEquals(0, reopened.getLabeledEdges(label).count())
+            storage.atomic { storage.clearActiveLayer() }
+            assertEquals(expected, reopened.getLabeledEdges(label).single().storageId)
+        }
+    }
+
+    @Test
     fun `reverting before the first label operation keeps the carrier`() {
         val storage = LayeredStorageImpl()
         val graph = LabeledMultiGraph(storage, "labeled")
@@ -223,16 +238,13 @@ internal class LabelEdgeIndexRevertTest {
 
 /** A multi-edge graph with a label index, over [storage], whose revert restoration records the labels. */
 internal class LabeledMultiGraph(
-    override val storage: IStorage,
-    override val graphId: String,
-) : AbcMultipleGraph<TestNode, TestEdge>(),
+    storage: IStorage,
+    graphId: String,
+) : AbcMultipleGraph<TestNode, TestEdge>(storage, graphId),
     PosetTrait<TestNode, TestEdge> {
     override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
-    override val labelIndex: LabelEdgeIndex<TestEdge> = LabelEdgeIndex()
 
     override fun newNodeObj() = TestNode()
 
     override fun newEdgeObj() = TestEdge()
-
-    override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
 }

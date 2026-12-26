@@ -12,7 +12,7 @@ entity's set of property names, one each value under the key `<id>:<name>`.
 - `update` applies a change in place, writes no untouched property and stores the name set once.
 - Reading the value of an iterated entry whose property was removed fails with `NoSuchElementException`, so a lost value
   is never shown as `NullVal`.
-- Keys use `MapDbIDSerializer` (the ID as a serialized `IntVal`) and values use `MapDbValSerializer`, which bridges the
+- Keys use the internal `MapDbIDSerializer` (the ID as a serialized `IntVal`) and values use `MapDbValSerializer`, which bridges the
   byte-array `IValSerializer` of the value library to MapDB's `Serializer`.
 
 Code: `storage/EntityPropertyMap.kt`, `storage/MapDbIDSerializer.kt`, `storage/MapDbValSerializer.kt`

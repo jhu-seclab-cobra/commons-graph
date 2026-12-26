@@ -104,3 +104,17 @@ internal class AbcNeo4jStorageTest {
         }
     }
 }
+
+internal class Neo4jClaimIdentityTest : ClaimIdentity() {
+    @get:org.junit.Rule
+    val directory = org.junit.rules.TemporaryFolder()
+
+    override fun createStorage() = own(Neo4jStorageImpl(directory.newFolder().toPath()))
+}
+
+internal class Neo4jConcurClaimIdentityTest : ClaimIdentity() {
+    @get:org.junit.Rule
+    val directory = org.junit.rules.TemporaryFolder()
+
+    override fun createStorage() = own(Neo4jConcurStorageImpl(directory.newFolder().toPath()))
+}

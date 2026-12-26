@@ -32,10 +32,8 @@ import kotlin.test.assertNull
  */
 internal class PropertyMergeLawTest {
     private class DeclaringGraph(
-        override val storage: IStorage,
-    ) : AbcMultipleGraph<TestNode, TestEdge>() {
-        override val graphId: String = "Declaring"
-
+        storage: IStorage,
+    ) : AbcMultipleGraph<TestNode, TestEdge>(storage, "Declaring") {
         override fun newNodeObj() = TestNode()
 
         override fun newEdgeObj() = TestEdge()

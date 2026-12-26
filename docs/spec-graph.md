@@ -117,15 +117,15 @@ Add a node:
 
 Claim a node:
 
-1. If the node ID is registered, return the registered node.
-2. Read the owners property of the row. Default to the empty set if absent; a row absent from storage raises `EntityNotExistException` and registers nothing.
-3. If this graph's ID is not in the set, add it and write back.
-4. Register the node in this graph's registry.
+1. Reject a bound Node when its binding and the Graph have different row owners under the [row ownership rule](spec-row-ownership.md). If the ID is registered, require the registered row and return the registered Node.
+2. On first claim, check whether the requested row exists. If absent, raise `EntityNotExistException` with the requested row number and register nothing. For a bare identity, then require the stored ID to match.
+3. Read the owners property of the row, using the empty set if absent. If this Graph's ID is missing, add it and write back.
+4. Register the Node in this Graph's registry.
 
 ### Steps — Rebuild
 
-1. Clear the Node registries and cached Edge wrappers.
-2. For each node in storage:
+1. Start with empty registries when constructing the Graph inside the Storage critical section.
+2. Visit the supplied import rows first, if any. Then enumerate Storage once, skipping rows already registered. At each visit:
    a. Read the owners property. Skip unless it holds this Graph's ID.
    b. Read the Node ID property. Skip if absent.
    c. Register the node in this graph's registry.
@@ -138,9 +138,9 @@ Claim a node:
 
 ### Termination
 
-Mark takes a constant number of storage calls. Rebuild iterates once over nodes in storage.
+Mark takes a constant number of storage calls. Rebuild visits the finite import list and enumerates Storage once.
 
 ### Complexity
 
-- Add writes one extra owner property in the row-creation call. Claim reads one owner property and writes it at most once. An absent owner requires a single ordered copy of G existing members into the new row value, costing O(G + 1) time and space plus backend property access. Testing membership reuses the graph’s immutable name.
-- Rebuild clears C allocated slots in the registries and wrapper cache, examines S Storage Nodes and registers R owned Nodes. Let T include ID enumeration, property reads, owner tests and text processing, and B their peak temporary space. Expected time is O(1 + C + S + R + T) with amortized hash insertion. Auxiliary space is O(1 + B) excluding the rebuilt registry, which uses O(R) entries and can retain O(C + R) slots.
+- Add writes one extra owner property in the row-creation call. A bound claim walks both Storage delegate chains once in constant space. A first claim of either a bound Node or a bare identity makes one existence query. Only a bare identity reads the stored ID once if the row exists. A successful first claim reads one owner property and writes it at most once. A repeat makes no existence, ID or owner query. A typed claim also reads the type once and writes it at most once on first registration, then only reads it on a repeat. An absent owner requires a single ordered copy of G existing members into the new row value, costing O(G + 1) time and space plus backend property access. Testing membership reuses the graph’s immutable name.
+- Rebuild visits I import entries, examines S Storage Nodes and registers R owned Nodes. Let T include ID enumeration, property reads, owner tests and text processing, and B their peak temporary space. Expected time is O(1 + I + S + R + T) with amortized hash insertion. Auxiliary space is O(1 + B) excluding the rebuilt registry, which uses O(R) entries.

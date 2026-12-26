@@ -42,8 +42,8 @@ Before assigning labels, build if needed. After writing `stored(e)`, record each
 
 ## Steps — Restore (storage revert)
 
-1. Inside the storage critical section, if the storage is a `ContentStorage` with an interpretation view, open one `withRestoredEdges(ids)` scope for the remaining steps. Otherwise use ordinary reads.
-2. When not `built`, return without resolving any IDs. The first build reads the final storage.
+1. Inside the storage critical section, return immediately if the index is unbuilt. The first build reads the final storage.
+2. For a `ContentStorage` with an interpretation view, open one `withRestoredEdges(ids)` scope for resolution and label reads. Otherwise use ordinary reads.
 3. Resolve each ID once. During retirement the scope lets the resolver read the structure of a held Edge and the index read its labels. For each Edge `e` the Graph resolves after [registry repair](design-graph.md#abcmultiplegraph), record it under every label in `indexed(e)` without writing the Edge.
 
 ## Steps — Relabel `from → to` on edges satisfying `cond`

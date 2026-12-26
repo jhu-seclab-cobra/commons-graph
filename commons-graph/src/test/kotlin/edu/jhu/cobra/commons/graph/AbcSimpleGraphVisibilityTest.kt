@@ -13,9 +13,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 internal class AbcSimpleGraphVisibilityTest {
-    private class VisibleSimpleGraph(override val storage: IStorage) :
-        AbcSimpleGraph<GraphFixtures.TestNode, GraphFixtures.TestEdge>() {
-        override val graphId: String = "visible"
+    private class VisibleSimpleGraph(storage: IStorage) :
+        AbcSimpleGraph<GraphFixtures.TestNode, GraphFixtures.TestEdge>(storage, "visible") {
         override fun newNodeObj() = GraphFixtures.TestNode()
         override fun newEdgeObj() = GraphFixtures.TestEdge()
         override fun isEdgeVisible(edge: GraphFixtures.TestEdge): Boolean = edge.eTag == "own"

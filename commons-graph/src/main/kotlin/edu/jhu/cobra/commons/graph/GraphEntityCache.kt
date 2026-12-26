@@ -1,6 +1,7 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.storage.IStorage
+import edu.jhu.cobra.commons.graph.storage.RevertListener
 import edu.jhu.cobra.commons.graph.storage.RevertNotice
 import edu.jhu.cobra.commons.value.StrVal
 import java.lang.ref.SoftReference
@@ -12,8 +13,9 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     private val storage: IStorage,
     private val newNode: () -> N,
     private val newEdge: () -> E,
+    preserveNodeOrder: Boolean = false,
     private val isOwned: (Int) -> Boolean,
-) {
+) : RevertListener {
     class NodeEntry<N>(
         val nodeId: NodeID,
         val storageId: Int,
@@ -22,16 +24,17 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
 
     // A cached edge wrapper with the storage IDs of its endpoints. A storage never changes the endpoints of an edge
     // ID and gives the ID to no other edge until a clear. An IRevertibleStorage clear sends a notice that evicts the
-    // removed wrappers; another storage's clear sends none. An entry stays until evictEdge, onRevert or clear.
+    // removed wrappers. Other storage implementations send no notice. Entries stay until evictEdge or onRevert.
     private class EdgeRef<E>(
         edge: E,
         val src: Int,
         val dst: Int,
     ) : SoftReference<E>(edge)
 
-    private var nodeEntries: MutableMap<NodeID, NodeEntry<N>> = HashMap()
+    private val nodeEntries: MutableMap<NodeID, NodeEntry<N>> = if (preserveNodeOrder) LinkedHashMap() else HashMap()
     private val nodeByStorageId = HashMap<Int, NodeEntry<N>>()
     private val edgeCache = HashMap<Int, EdgeRef<E>>()
+    private var pendingEdges: LinkedHashSet<Int>? = null
 
     val nodeIds: Set<NodeID> get() = nodeEntries.keys
 
@@ -112,51 +115,40 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
         nodeByStorageId.remove(entry.storageId)
     }
 
-    /** Storage IDs of the edges, visible in storage, that touch any node of [storageIds]. */
-    fun incidentEdges(storageIds: Set<Int>): Set<Int> =
-        storageIds.flatMapTo(HashSet()) { storage.getIncomingEdges(it) + storage.getOutgoingEdges(it) }
-
-    /** Reconciles the registry with [notice] and returns the storage IDs of the nodes it newly registered. */
-    fun onRevert(notice: RevertNotice): Set<Int> {
+    // A notice can arrive before the Graph subclass has initialized its fields. Only touch cache state here.
+    override fun onRevert(notice: RevertNotice) {
         for (storageId in notice.removed.nodes) nodeByStorageId[storageId]?.let(::removeNode)
-        for (storageId in notice.removed.edges) edgeCache.remove(storageId)
-        val registered = HashSet<Int>()
+        for (storageId in notice.removed.edges) {
+            edgeCache.remove(storageId)
+            pendingEdges?.remove(storageId)
+        }
+        recordRestoredEdges(notice.restored.edges)
         for (storageId in notice.restored.nodes) {
             val entry = nodeByStorageId[storageId]
             // A restored row reads as at the last freeze, so a claim made since then has lost its mark.
             when {
                 entry != null && !isOwned(storageId) -> removeNode(entry)
-                entry == null && registerRestored(storageId) -> registered.add(storageId)
+                entry == null && registerRestored(storageId) -> {
+                    recordRestoredEdges(storage.getIncomingEdges(storageId))
+                    recordRestoredEdges(storage.getOutgoingEdges(storageId))
+                }
             }
         }
-        return registered
     }
 
-    private fun registerRestored(storageId: Int): Boolean {
+    private fun recordRestoredEdges(ids: Set<Int>) {
+        if (ids.isEmpty()) return
+        val pending = pendingEdges ?: LinkedHashSet<Int>().also { pendingEdges = it }
+        pending.addAll(ids)
+    }
+
+    // Transfer the set to the caller before edge resolution can reenter the Graph.
+    fun takeRestoredEdges(): MutableSet<Int>? = pendingEdges.also { pendingEdges = null }
+
+    fun registerRestored(storageId: Int): Boolean {
         if (!isOwned(storageId)) return false
         val nodeId = storage.getNodeProperty(storageId, AbcMultipleGraph.PROP_NODE_ID) as? StrVal ?: return false
         register(nodeId.core, storageId)
         return true
-    }
-
-    /** Replaces every entry by the rows of storage that hold this graph's owner mark. */
-    fun rebuild() {
-        clear()
-        for (storageId in storage.nodeIDs) registerRestored(storageId)
-    }
-
-    fun rebuildInNodeOrder(storageIds: List<Int>) {
-        clear()
-        nodeEntries = LinkedHashMap()
-        for (storageId in storageIds) registerRestored(storageId)
-        for (storageId in storage.nodeIDs) {
-            if (!containsStorageId(storageId)) registerRestored(storageId)
-        }
-    }
-
-    fun clear() {
-        nodeEntries.clear()
-        nodeByStorageId.clear()
-        edgeCache.clear()
     }
 }

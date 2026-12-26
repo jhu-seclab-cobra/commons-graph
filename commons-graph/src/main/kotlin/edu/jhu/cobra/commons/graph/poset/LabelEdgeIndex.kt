@@ -1,6 +1,8 @@
 package edu.jhu.cobra.commons.graph.poset
 
 import edu.jhu.cobra.commons.graph.AbcEdge
+import edu.jhu.cobra.commons.graph.storage.ContentStorage
+import edu.jhu.cobra.commons.graph.storage.IStorage
 import java.util.SequencedCollection
 
 // Design: docs/design-label.md#labeledgeindex
@@ -21,13 +23,12 @@ import java.util.SequencedCollection
  * candidates recorded after a count a caller kept. The algorithm and its preconditions
  * are specified in spec-poset-label-index.md.
  *
- * Owned by one graph instance and mutated only by [PosetTrait]; every member is
- * internal. Not synchronized: [PosetTrait] calls every member inside the owning
- * graph's storage critical section.
+ * The base graph owns this index and repairs it on revert. All access by the graph and [PosetTrait]
+ * takes place inside the graph's storage critical section.
  *
  * @param E The edge type.
  */
-public class LabelEdgeIndex<E : AbcEdge> {
+public class LabelEdgeIndex<E : AbcEdge> internal constructor() {
     // Per label, its candidates by storage ID, in the order of their latest record.
     private val candidateSets = HashMap<Label, LinkedHashMap<Int, Candidate<E>>>()
 
@@ -58,11 +59,18 @@ public class LabelEdgeIndex<E : AbcEdge> {
 
     /** Records the labels of each edge that [resolve] returns for [ids]; an index not yet built stays unbuilt. */
     internal fun restoreEdges(
+        storage: IStorage,
         ids: Set<Int>,
         resolve: (Int) -> E?,
     ) {
         if (!built) return
-        for (edge in ids.mapNotNull(resolve)) {
+        val view = (storage as? ContentStorage)?.interpretation
+        if (view == null) recordRestored(ids, resolve) else view.withRestoredEdges(ids) { recordRestored(ids, resolve) }
+    }
+
+    private fun recordRestored(ids: Set<Int>, resolve: (Int) -> E?) {
+        for (id in ids) {
+            val edge = resolve(id) ?: continue
             for (label in edge.indexedLabels) record(label, edge)
         }
     }

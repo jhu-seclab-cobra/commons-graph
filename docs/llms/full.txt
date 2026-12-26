@@ -239,16 +239,16 @@ fun setColor(storage: IStorage, entity: IEntity): StrVal? = storage.atomic {
 ### `AbcNode` (abstract class, extends `AbcEntity`)
 
 - **`val nodeId: NodeID`** -- User-provided node identifier (same as `id`).
-- **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
+- **`val storageId: Int`** -- Pass the Node as a `NodeIdentity` to `claimNode` or `readNode`. Use `graph.resolveNodeId(storageId)` to find a registered `NodeID` or get `null`.
 - **`abstract val type: AbcNode.Type`** -- Node type. Subclasses implement `AbcNode.Type` as an enum.
-- **`fun doUseStorage(target: IStorage): Boolean`** -- Check if node is bound to a specific storage.
+- **`fun doUseStorage(target: IStorage): Boolean`** -- Compare both row owners through row-preserving decorators. Distinct interpretation views use separate rows.
 
 ### `AbcEdge` (abstract class, extends `AbcEntity`)
 
 - **`val srcNid: NodeID`** -- Source node ID.
 - **`val dstNid: NodeID`** -- Destination node ID.
 - **`val eTag: String`** -- Edge tag.
-- **`val storageId: Int`** -- Internal storage ID. Do not use in graph-level code.
+- **`val storageId: Int`** -- The Edge row. For a Node row, use `graph.resolveNodeId(storageId)` to find its registered `NodeID`.
 - **`val storedLabels: Set<Label>`** — Read the assigned labels.
 - **`val labels: Set<Label>`** -- Visibility labels, including any implied labels. Add a stored label with `graph.storage.atomic { graph.setLabels(edge, edge.storedLabels + label) }`.
 - **`open val indexedLabels: Set<Label>`** -- Labels the graph's label index lists the edge under and checks a carrier by; the stored labels unless the edge type overrides it with labels its storage keeps beyond them.
@@ -292,7 +292,8 @@ fun connect(graph: IGraph<*, *>): String {
 
 - **`val nodeIDs: Set<NodeID>`** -- All node IDs in the graph.
 - **`addNode(withID: NodeID): N`** — Registers a Node under `StrVal(withID).core`. Raises `EntityAlreadyExistException` for a duplicate [identifier](#gotchas).
-- **`claimNode(from: NodeIdentity): N`** — Registers an existing storage row without allocating a row; raises `EntityNotExistException` for a missing row.
+- Keep a bare `NodeIdentity` on its original Storage. [A copied row and ID cannot distinguish stores](../design-graph.md#open-gaps).
+- **`claimNode(from: NodeIdentity): N`** — Registers an existing row. A bound Node from another Storage or a mismatched row or ID raises `IllegalArgumentException`. A missing row on first claim raises `EntityNotExistException`.
 - **`readNode(from: NodeIdentity): N`** — Reads an existing row without claiming it; raises `IllegalArgumentException` for absent or mismatched identity.
 - **`resolveNodeId(storageId: Int): NodeID?`** — Returns a registered application identifier or null.
 - **`getNode(whoseID: NodeID): N?`** -- Retrieve a node by ID. Returns `null` if absent.
@@ -324,11 +325,10 @@ fun connect(graph: IGraph<*, *>): String {
 
 - `graph.storage.atomic { graph.claimTyped(from, type, typeProperty) }` claims a Node and sets its type on first registration. A matching repeat returns the Node. A conflicting type raises `GraphStructureException`, an `IllegalStateException` carrying `graph`, `forNode` and `msg`.
 - `edgeTagsOf(types, unset)` in the Graph package collects the enum names except the supplied default.
-- **`abstract val storage: IStorage`** -- Graph data storage backend.
+- **`AbcMultipleGraph(storage: IStorage, graphId: String, importedNodeOrder: List<Int>? = null)`** — Each Graph object restores its own Node registry at construction. `AbcSimpleGraph` takes the same arguments.
 - **`protected abstract fun newNodeObj(): N`** -- Factory for an unbound node instance.
 - **`protected abstract fun newEdgeObj(): E`** -- Factory for an unbound edge instance.
 - **`protected open fun isEdgeVisible(edge: E): Boolean`** -- Declare enumerated edge visibility here; do not hide edges in whole-adjacency overrides.
-- **`protected fun rebuild()`** -- Restore graph caches from storage: registers the nodes whose owner set holds this graph's ID.
 
 ### Stored rows
 
@@ -412,7 +412,7 @@ fun connect(graph: IGraph<*, *>): String {
 
 - Supply a unique `graphId: String`, an `IStorage` and the two entity factories in an `AbcMultipleGraph` subclass; construction is shown in [Graph design](../design-graph.md#caller-examples).
 - Override `isEdgeVisible` to narrow full/grouped adjacency, all-edge reads and restored-edge resolution; read only fixed edge fields, introduce no side effect and never traverse adjacency. Whole-adjacency overrides do not declare visibility.
-- Supply `poset: IPoset` and `labelIndex: LabelEdgeIndex<E>` when implementing `PosetTrait`; construct them as shown in [Label design](../design-label.md).
+- Supply `poset: IPoset` when implementing `PosetTrait`. The base class owns the [label index](../design-label.md).
 
 ## Gotchas
 
@@ -422,8 +422,10 @@ fun connect(graph: IGraph<*, *>): String {
 - `delNode` cascades to all incident edges. No orphan edges remain.
 - `AbcSimpleGraph` enforces one visible edge per direction per node pair. The `tag` distinguishes the edge but the constraint is on `(src, dst)`.
 - The labeled `addEdge` overload on `PosetTrait` adds the Label to an existing Edge or creates the Edge.
-- `rebuild()` must be called after re-opening a previously populated storage to restore in-memory indexes.
-- `AbcMultipleGraph` queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
+- When two Graph objects share the same Storage and `graphId`, adding a Node through one leaves the other’s registry unchanged. To read the new Node, construct a new object with the same Storage and `graphId`.
+- Pass imported Storage IDs in `importedNodeOrder` to list owned Nodes in that order, followed by all remaining owned Nodes in Storage order.
+- `AbcMultipleGraph` member queries returning `Sequence` return a snapshot taken at the call. Later writes do not change which entities it yields. Label-filtered `PosetTrait` queries are lazy (see [Label API](label.md)).
+- Import `edu.jhu.cobra.commons.graph.storage.readExactOutgoing`. The [extension](../design-adjacency-reads.md#exactoutgoingread) selects Edge IDs at the call but reads destinations during iteration. Consume it inside the same critical section, as in `graph.storage.atomic { graph.readExactOutgoing(projection, source, kinds, key)?.toList() }`. An observer that captures each Edge itself takes only `edgeIds` from the result.
 - On thread-safe Storage, individual Graph and Label hierarchy operations are atomic. A lazy labeled traversal can span several operations. Keep each check and its action together as in `graph.storage.atomic { if (!graph.containNode(id)) graph.addNode(id) }`.
 - Entities in a snapshot read storage live. On an entity that another thread has deleted, property access raises `EntityNotExistException`.
 - Share a graph across threads only when its storage is thread-safe (`graph.storage.criticalSectionLock != null`); its Label hierarchy Storage must be thread-safe or externally synchronized. Concurrent-use constraints: [Storage Gotchas](storage.md#gotchas).
@@ -490,7 +492,7 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 - **`fun copyLabel(from: Label, to: Label, since: Long = 0L, cond: (E) -> Boolean = { true }): Long`** -- Add `to` beside `from` on every edge carrying `from` that satisfies `cond` and was recorded under `from` after record `since`; no label is removed. Returns the record count: pass it as `since` to the next copy of `from` so that copy reads only the edges recorded under `from` in between. No-op when `from == to`.
 - **`PosetTrait.mergeLabels(base: Set<Label>, changes: Collection<WriterChange<Set<Label>>>): Set<Label>`** -- Pure merge under the label merge law (`model.md` Merge Laws); `MergeConflictException` under that law's conflict rule.
 
-- **`fun restoreLabelIndex(ids: Set<Int>, resolve: (Int) -> E?): Unit`** — Call `restoreLabelIndex(ids, ::edgeByStorageId)` from `onRestoredEdges`. When Storage has an interpretation view, one read scope covers both ID resolution and label reads.
+- **`fun restoreLabelIndex(ids: Set<Int>, resolve: (Int) -> E?): Unit`** — Record externally assigned labels for the resolved edges. The base graph restores the index automatically on revert. When Storage has an interpretation view, one read scope covers both ID resolution and label reads.
 - **`fun setLabels(edge: E, labels: Set<Label>): Unit`** — Replaces stored labels; an empty set keeps the Edge without a label.
 - **`fun visitLabeledEdgesSince(label: Label, since: Long = 0L, visit: (E) -> Label?): Long`** — Visits current carriers recorded after the cursor. A non-null result adds the label if absent and records it even when present. Returns the final cursor.
 
@@ -537,7 +539,7 @@ fun directEdges(graph: PosetTrait<*, *>, label: Label): List<AbcEdge> =
 
 - Construct `Label(core: String)` with the required identifier.
 - Construct `PosetDftImpl(storage: IStorage)` with separate Storage for the Label hierarchy.
-- Supply `poset` and `labelIndex` on a Graph implementing `PosetTrait`; the operation above accepts that configured Graph.
+- Supply `poset` on a Graph implementing `PosetTrait`. The base graph provides `labelIndex`.
 
 ## Gotchas
 
@@ -691,7 +693,6 @@ storage.atomic { storage.setEdgeProperties(edgeId, mapOf("weight" to IntVal(5)))
 - **`NativeStorageImpl(projection: AdjacencyProjection? = null, tagGroup: (String) -> String = { it })`** -- In-memory, single-threaded; omit the projection for ordinary storage.
 - **`NativeConcurStorageImpl(tagGroup: (String) -> String = { it })`** -- In-memory, thread-safe.
 - **`LayeredStorageImpl(frozenLayerFactory: () -> IStorage = { NativeStorageImpl() })`** -- Freeze-and-stack for phased pipelines. Thread-safe. The Frozen layer is read-only, so the default single-threaded factory stays safe.
-- **`LayeredStorageImpl(projection: AdjacencyProjection?, frozenLayerFactory: () -> IStorage = { NativeStorageImpl() })`** -- Construct with one fixed projection; the factory-only constructor remains available to Kotlin and Java callers.
 - **`LayeredStorageImpl(projection: AdjacencyProjection?, tagGroup: (String) -> String, frozenLayerFactory: () -> IStorage = { NativeStorageImpl(tagGroup = tagGroup) })`** -- Construct with fixed Tag group selection and the same default frozen grouping.
 - **`AdjacencyProjection(edgeTag: String, kindProperty: String, keyProperty: String)`** -- Select exact adjacency by an edge tag and two fixed destination fields; configure it before creating rows.
 - **`ExactAdjacencyStorage.getExactOutgoingEdges(source: Int, kind: IValue, key: IValue): Set<Int>`** -- Return matching physical edge IDs; requires a configured projection.

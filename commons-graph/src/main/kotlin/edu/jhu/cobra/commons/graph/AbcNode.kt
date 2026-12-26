@@ -1,7 +1,9 @@
 package edu.jhu.cobra.commons.graph
 
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.RESERVED_NODE_PROPS
+import edu.jhu.cobra.commons.graph.storage.ContentStorage
 import edu.jhu.cobra.commons.graph.storage.IStorage
+import edu.jhu.cobra.commons.graph.storage.StorageDelegate
 import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-entity.md#abcnode
@@ -56,12 +58,29 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
     abstract override val type: Type
 
     /**
-     * Returns true if the target storage matches this node's storage.
+     * Checks whether the storage or its decorated content view owns this node's row.
      *
      * @param target The storage to compare.
      * @return True if storage matches, false otherwise.
      */
-    public fun doUseStorage(target: IStorage): Boolean = target == storage
+    public fun doUseStorage(target: IStorage): Boolean {
+        if (target === storage) return true
+        val bound = storage.resolveRowOwner()
+        val other = target.resolveRowOwner()
+        if (bound === other) return true
+        if (bound !is ContentStorage || other !is ContentStorage) return false
+        return (bound.interpretation ?: bound.registered) === (other.interpretation ?: other.registered)
+    }
+
+    private fun IStorage.resolveRowOwner(): IStorage {
+        var current = this
+        while (current is StorageDelegate) {
+            // Logical rows belong to the interpretation, even when its base is shared.
+            (current as? ContentStorage)?.interpretation?.let { return it }
+            current = current.delegate
+        }
+        return current
+    }
 
     override fun get(name: String): IValue? {
         if (name in RESERVED_NODE_PROPS) return null

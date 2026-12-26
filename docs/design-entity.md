@@ -21,7 +21,7 @@ See `model.md` for entity identity rules, edge identity semantics, and existence
 **Responsibility:** Storage-internal opaque identifier.
 
 ```kotlin
-typealias InternalID = Int
+internal typealias InternalID = Int
 ```
 
 ### NodeID
@@ -101,6 +101,7 @@ abstract class AbcNode : AbcEntity() {
 - `nodeId` -- the user-provided `NodeID`, injected via `bind()`
 - `id` -- returns `nodeId`
 - `bind()` -- post-construction injection of storage reference, storage ID, and node ID
+- `doUseStorage(target)` recognizes the bound storage and its decorators. It compares the [row owners](spec-row-ownership.md#steps) of both bindings, preserving the logical rows of each interpretation view.
 - Property access filters the reserved graph-layer properties (`PROP_NODE_ID`, `PROP_OWNERS`) from all user-facing APIs
 
 ---
@@ -168,9 +169,7 @@ class NamedEdge : AbcEdge() {
     enum class Kind : AbcEdge.Type { DEFAULT }
     override val type = Kind.DEFAULT
 }
-class NamedGraph : AbcMultipleGraph<NamedNode, NamedEdge>() {
-    override val storage = NativeStorageImpl()
-    override val graphId = "named"
+class NamedGraph : AbcMultipleGraph<NamedNode, NamedEdge>(NativeStorageImpl(), "named") {
     override fun newNodeObj() = NamedNode()
     override fun newEdgeObj() = NamedEdge()
 }

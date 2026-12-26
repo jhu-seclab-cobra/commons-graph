@@ -1,5 +1,6 @@
 /**
  * Existing node identities are read without claiming their rows.
+ * - `a copied identity from another storage cannot claim the matching local row` — requires a stable origin.
  * - `reading a foreign identity preserves graph membership and owners`: read only the persisted source row.
  * - `reading a registered identity requires its row`: reuse the wrapper only at the registered row.
  * - `reading an identity rejects a different persisted id`: a supplied row cannot name another node.
@@ -10,6 +11,7 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.storage.NativeStorageImpl
 import edu.jhu.cobra.commons.value.strVal
+import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -19,6 +21,19 @@ internal class NodeAcquisitionTest {
     private val storage = NativeStorageImpl()
     private val source = GraphFixtures.TestMultipleGraph(storage, "source")
     private val receiver = GraphFixtures.TestMultipleGraph(storage, "receiver")
+
+    @Ignore("A copied NodeIdentity lacks a stable origin supplied by its storage")
+    @Test
+    fun `a copied identity from another storage cannot claim the matching local row`() {
+        val local = source.addNode("same")
+        val foreign = GraphFixtures.TestMultipleGraph(NativeStorageImpl()).addNode(local.id)
+        assertEquals(local.storageId, foreign.storageId)
+        val copy = identityOf(foreign)
+        val before = storage.getNodeProperties(local.storageId)
+        assertFailsWith<IllegalArgumentException> { storage.atomic { receiver.claimNode(copy) } }
+        assertEquals(emptySet(), receiver.nodeIDs)
+        assertEquals(before, storage.getNodeProperties(local.storageId))
+    }
 
     @Test
     fun `reading a foreign identity preserves graph membership and owners`() {
@@ -39,6 +54,7 @@ internal class NodeAcquisitionTest {
         val other = source.addNode(node.id)
         val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identityOf(other)) }
         assertEquals("Node node is not registered at row ${other.storageId}", failure.message)
+        assertFailsWith<IllegalArgumentException> { storage.atomic { receiver.claimNode(identityOf(other)) } }
     }
 
     @Test
@@ -50,6 +66,8 @@ internal class NodeAcquisitionTest {
         }
         val failure = assertFailsWith<IllegalArgumentException> { receiver.readNode(identity) }
         assertEquals("Node other does not exist at row ${identity.storageId}", failure.message)
+        assertFailsWith<IllegalArgumentException> { storage.atomic { receiver.claimNode(identity) } }
+        assertEquals(emptySet(), receiver.nodeIDs)
     }
 
     @Test

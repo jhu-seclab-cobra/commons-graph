@@ -212,3 +212,11 @@ internal class AbcJgraphtStorageTest {
         assertTrue(props["null"] is NullVal)
     }
 }
+
+internal class JgraphtClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = JgraphtStorageImpl()
+}
+
+internal class JgraphtConcurClaimIdentityTest : ClaimIdentity() {
+    override fun createStorage() = JgraphtConcurStorageImpl()
+}

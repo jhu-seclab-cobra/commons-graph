@@ -88,21 +88,13 @@ internal class IndexedEdge(
 }
 
 internal class IndexedGraph(
-    override val storage: IStorage = NativeStorageImpl(),
-) : AbcSimpleGraph<TestNode, IndexedEdge>(),
+    storage: IStorage = NativeStorageImpl(),
+) : AbcSimpleGraph<TestNode, IndexedEdge>(storage, "IndexedPoset"),
     PosetTrait<TestNode, IndexedEdge> {
     val extra = HashMap<String, Set<Label>>()
-    override val graphId: String = "IndexedPoset"
     override val poset: IPoset = PosetDftImpl(NativeStorageImpl())
-    override val labelIndex: LabelEdgeIndex<IndexedEdge> = LabelEdgeIndex()
-
-    init {
-        rebuild()
-    }
 
     override fun newNodeObj() = TestNode()
 
     override fun newEdgeObj() = IndexedEdge(extra)
-
-    override fun onRestoredEdges(ids: Set<Int>) = restoreLabelIndex(ids, ::edgeByStorageId)
 }
