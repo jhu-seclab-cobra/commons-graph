@@ -7,7 +7,7 @@
 [![Last commit](https://img.shields.io/github/last-commit/jhu-seclab-cobra/commons-graph/main)](https://github.com/jhu-seclab-cobra/commons-graph/commits/main)
 [![JitPack](https://jitpack.io/v/jhu-seclab-cobra/commons-graph.svg)](https://jitpack.io/#jhu-seclab-cobra/commons-graph)
 ![Repository size](https://img.shields.io/github/repo-size/jhu-seclab-cobra/commons-graph)
-[![License](https://img.shields.io/github/license/jhu-seclab-cobra/commons-graph)](./LICENSE)
+[![GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](LICENSE)
 
 > commons-graph names the graph abstractions shared by consuming projects.
 
@@ -91,4 +91,8 @@ Agent-consumable documentation index at [docs/llms.txt](docs/llms.txt) (llmstxt.
 
 ## License
 
-GPL-2.0; see [LICENSE](LICENSE).
+[GPL-2.0-or-later](LICENSE)
+
+Copyright (C) 2025-2026 samhsu-dev and JHU-SecLab
+
+This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.
