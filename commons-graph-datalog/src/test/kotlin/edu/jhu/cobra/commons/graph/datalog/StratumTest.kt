@@ -196,4 +196,56 @@ internal class StratumTest : DatalogTest() {
             kotlin.test.assertTrue(large <= 6 * small, "$output allocation grew from $small to $large bytes")
         }
     }
+
+    @Test
+    fun `indirectNegativeCycle`() {
+        assertEquals(4, assertFailsWith<DatalogProgramException> { rows(program("strata/indirect")) }.line)
+    }
+
+    @Test
+    fun `negationReadsCompletedRecursion`() {
+        val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L), listOf(2L)))
+        assertEquals(listOf(listOf(2L)), rows(program("strata/completed"), RelationSource.of(listOf(data))))
+    }
+
+    @Test
+    fun `aggregatesReadCompletedRecursionAcrossRounds`() {
+        assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), rows(program("strata/rounds")))
+    }
+
+    @Test
+    fun `recursiveIndexGrows`() {
+        assertEquals((0L..32L).map { listOf(it) }, rows(program("strata/growing")))
+    }
+
+    @Test
+    fun `leadingDeltaPreservesSharedVariable`() {
+        val expected = listOf(listOf(0L, 1L), listOf(0L, 2L), listOf(1L, 2L), listOf(3L, 4L))
+        assertEquals(expected, rows(program("strata/pinned")))
+    }
+
+    @Test
+    fun `aggregatesUseDistinctRows`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        val data = Relation("data", columns, listOf(listOf(1L, 2L), listOf(1L, 2L), listOf(1L, 5L)))
+        val actual = rows(program("strata/duplicates"), RelationSource.of(listOf(data)))
+        assertEquals(listOf(listOf(2L, 7L, 2L, 5L)), actual)
+    }
+
+    @Test
+    fun `constantOperandsAndBoundTargets`() {
+        val columns = listOf(Column("v", ColumnType.NUMBER))
+        val data = Relation("data", columns, listOf(listOf(5L), listOf(6L)))
+        val candidates = Relation("candidates", columns, listOf(listOf(1L), listOf(2L)))
+        val actual = rows(program("strata/constants"), RelationSource.of(listOf(data, candidates)))
+        assertEquals(listOf(listOf(2L, -6L, 4L, 5L)), actual)
+    }
+
+    @Test
+    fun `differentConstantsShareIndex`() {
+        val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
+        val data = Relation("data", columns, listOf(listOf(1L, 0L), listOf(2L, 0L), listOf(2L, 1L)))
+        val actual = rows(program("strata/differentKeys"), RelationSource.of(listOf(data)))
+        assertEquals(listOf(listOf(1L, 1L), listOf(2L, 2L)), actual)
+    }
 }

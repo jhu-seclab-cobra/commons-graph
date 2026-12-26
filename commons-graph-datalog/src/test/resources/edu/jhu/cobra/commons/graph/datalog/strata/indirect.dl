@@ -1,0 +1,5 @@
+.decl result()
+.decl other()
+other() :- result().
+result() :- !other().
+// The negative edge closes a cycle at line 4.

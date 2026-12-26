@@ -1,0 +1,4 @@
+.decl result(k:number,n:number)
+result(1,N) :- N=count:{data(1,_)}.
+result(2,N) :- N=count:{data(2,_)}.
+// The same indexed column must serve keys 1 and 2. Return (1,1) and (2,2).

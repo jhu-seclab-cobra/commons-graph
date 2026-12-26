@@ -1,0 +1,6 @@
+.decl low(x:number)
+.decl result(x:number)
+low(0).
+low(X+1) :- low(X), X<1.
+result(X) :- data(X), !low(X).
+// For input 1 and 2, only 2 remains after low completes.

@@ -1,0 +1,4 @@
+.decl result(x:number)
+result(0).
+result(X+1) :- result(X), result(X), X<32.
+// Repeated lookup of the new row must still work beyond 16 and 32 visible rows.
