@@ -3,8 +3,10 @@ package edu.jhu.cobra.commons.graph.storage
 import edu.jhu.cobra.commons.graph.AbcEdge
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph
 import edu.jhu.cobra.commons.graph.AbcNode
+import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.graph.GraphMergeLaws
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
+import edu.jhu.cobra.commons.graph.NodeIdentity
 import edu.jhu.cobra.commons.graph.TypeProperty
 import edu.jhu.cobra.commons.graph.holdsRow
 import kotlin.test.AfterTest
@@ -37,6 +39,81 @@ internal abstract class ClaimIdentity {
         assertEquals(first.storageId, second.storageId)
         reject(left, first, second)
         reject(right, second, first)
+    }
+
+    @Test
+    fun `reject a native node before and after an untyped local claim`() {
+        val storage = createStorage()
+        val graph = ClaimGraph(storage, "target")
+        val foreign = ClaimGraph(NativeStorageImpl(), "target").addNode("same")
+        val local = ClaimGraph(storage, "source").addNode(foreign.id)
+        graph.rejectForeign(foreign)
+        assertEquals(emptySet(), graph.nodeIDs)
+        val registered = storage.atomic { graph.claimNode(local) }
+        graph.rejectForeign(foreign)
+        assertSame(registered, graph.getNode(local.id))
+        assertEquals(Kind.UNSET, registered.type)
+    }
+
+    @Test
+    fun `both claims reject a removed row for a copy and a bound node`() {
+        val storage = createStorage()
+        val source = ClaimGraph(storage, "source")
+        val node = source.addNode("removed")
+        source.addNode("kept")
+        storage.atomic { source.delNode(node.id) }
+        checkRemovedRow(storage, node)
+    }
+
+    @Test
+    fun `both claims reject a row holding another id`() {
+        val storage = createStorage()
+        val row = ClaimGraph(storage, "source").addNode("stored").storageId
+        ClaimGraph(storage, "target").rejectClaims<IllegalArgumentException>(
+            Identity("other", row), "Node other does not exist at row $row",
+        )
+    }
+
+    @Test
+    fun `both claims reject an id registered at another row even with matching type`() {
+        val storage = createStorage()
+        val first = ClaimGraph(storage, "first").addNode("same")
+        val second = ClaimGraph(storage, "second").addNode(first.id)
+        val graph = ClaimGraph(storage, "target")
+        val registered = storage.atomic { graph.claimTyped(first, Kind.NODE, type) }
+        val message = "Node same is not registered at row ${second.storageId}"
+        graph.rejectClaims<IllegalArgumentException>(second, message)
+        graph.rejectClaims<IllegalArgumentException>(Identity(second.id, second.storageId), message)
+        assertSame(registered, graph.getNode(first.id))
+    }
+
+    protected fun checkRemovedRow(storage: IStorage, node: AbcNode) {
+        checkMissingRow(storage, Identity(node.id, node.storageId))
+        checkMissingRow(storage, node)
+    }
+
+    protected fun checkMissingRow(storage: IStorage, identity: NodeIdentity) {
+        ClaimGraph(storage, "target").rejectClaims<EntityNotExistException>(
+            identity, "Entity ID ${identity.storageId} does not exist.",
+        )
+    }
+
+    private class Identity(override val id: String, override val storageId: Int) : NodeIdentity
+
+    private inline fun <reified X : Exception> ClaimGraph.rejectClaims(from: NodeIdentity, message: String) {
+        val registry = nodeIDs.associateWith { getNode(it)?.storageId }
+        val rows = storage.nodeIDs.associateWith { storage.getNodeProperties(it).toMap() }
+        val claims = listOf<() -> ClaimNode>(
+            { storage.atomic { claimNode(from) } },
+            { storage.atomic { claimTyped(from, Kind.NODE, type) } },
+        )
+        for (claim in claims) {
+            val failure = assertFailsWith<X> { claim() }
+            assertEquals(message, failure.message)
+            if (failure is EntityNotExistException) assertEquals(from.storageId.toString(), failure.entityId)
+            assertEquals(registry, nodeIDs.associateWith { getNode(it)?.storageId })
+            assertEquals(rows, storage.nodeIDs.associateWith { storage.getNodeProperties(it).toMap() })
+        }
     }
 
     @Test
@@ -98,19 +175,18 @@ internal abstract class ClaimIdentity {
 
     private fun reject(storage: IStorage, local: ClaimNode, foreign: ClaimNode) {
         val graph = ClaimGraph(storage, "target")
-        fun requireRejection() {
-            val before = storage.getNodeProperties(local.storageId)
-            assertFailsWith<IllegalArgumentException> { graph.readNode(foreign) }
-            assertFailsWith<IllegalArgumentException> { storage.atomic { graph.claimNode(foreign) } }
-            assertFailsWith<IllegalArgumentException> { storage.atomic { graph.claimTyped(foreign, Kind.NODE, type) } }
-            assertFalse(graph.holdsRow(foreign, requireClaim = false))
-            assertEquals(before, storage.getNodeProperties(local.storageId))
-        }
-        requireRejection()
+        graph.rejectForeign(foreign)
         assertEquals(emptySet(), graph.nodeIDs)
         val registered = storage.atomic { graph.claimTyped(local, Kind.NODE, type) }
-        requireRejection()
+        graph.rejectForeign(foreign)
         assertSame(registered, graph.getNode(local.id))
+    }
+
+    private fun ClaimGraph.rejectForeign(foreign: ClaimNode) {
+        val message = "Node ${foreign.id} belongs to another storage"
+        assertEquals(message, assertFailsWith<IllegalArgumentException> { readNode(foreign) }.message)
+        rejectClaims<IllegalArgumentException>(foreign, message)
+        assertFalse(holdsRow(foreign, requireClaim = false))
     }
 
     // Plain backends supply the rows. Only the two private buffers need a schema to capture their own writes.

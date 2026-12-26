@@ -479,10 +479,51 @@ internal class AbcMultipleGraphSharedStorageTest {
         }
     }
 
+    @Test
+    fun `only first claims query row existence for bound and copied identities`() {
+        LayeredStorageImpl().use { layers ->
+            val counted = RestorationCounts(layers)
+            val node = TestMultipleGraph(counted).addNode(NODE_ID_1)
+            val copy = object : NodeIdentity {
+                override val id = node.id
+                override val storageId = node.storageId
+            }
+            val field = TypeProperty<GraphFixtures.TestNode, Kind>("kind", Kind.SOURCE)
+            for ((kind, identity) in mapOf("bound" to node, "copy" to copy)) {
+                val plain = TestMultipleGraph(counted, "plain-$kind")
+                val typed = TestMultipleGraph(counted, "typed-$kind")
+                val extra = if (identity is AbcNode) 0 else 1
+                counted.checkClaimReads(first = 1 + extra, repeat = 0) {
+                    counted.atomic { plain.claimNode(identity) }
+                }
+                counted.checkClaimReads(first = 2 + extra, repeat = 1) {
+                    counted.atomic { typed.claimTyped(identity, Kind.SINK, field) }
+                }
+            }
+        }
+    }
+
     private class RestorationCounts(private val layers: LayeredStorageImpl) : IRevertibleStorage by layers {
         var scans = 0
         var listeners = 0
         var properties = 0
+        var queries = 0
+
+        override fun containsNode(id: Int): Boolean {
+            queries++
+            return layers.containsNode(id)
+        }
+
+        fun checkClaimReads(first: Int, repeat: Int, claim: () -> Unit) {
+            val previousQueries = queries
+            val previousReads = properties
+            claim()
+            assertEquals(previousQueries + 1, queries)
+            assertEquals(first, properties - previousReads)
+            claim()
+            assertEquals(previousQueries + 1, queries)
+            assertEquals(first + repeat, properties - previousReads)
+        }
 
         override val nodeIDs: Set<Int>
             get() {

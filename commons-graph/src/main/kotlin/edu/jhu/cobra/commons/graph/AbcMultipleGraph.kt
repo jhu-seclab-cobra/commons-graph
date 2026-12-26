@@ -154,12 +154,20 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
 
     context(scope: GraphWrite<*>)
     private fun registerClaim(from: NodeIdentity, id: NodeID, row: Int): N {
+        if (!storage.containsNode(row)) throw EntityNotExistException(row)
         // A bound node carries the storage's own ID. A bare identity supplies only a row and text.
         require(from is AbcNode || storage.lookupNodeId(row) == id) { "Node $id does not exist at row $row" }
         owners.mark(row)
         return cache.node(cache.register(id, row))
     }
 
+    /**
+     * Registers [from] on its existing row and returns the bound Node.
+     * A first claim checks row existence once for a bound Node or a bare identity. A repeat makes no Storage reads.
+     *
+     * @throws IllegalArgumentException if the identity names another Storage, ID or registered row.
+     * @throws EntityNotExistException with the requested row number if the row is missing on first registration.
+     */
     context(scope: GraphWrite<*>)
     override fun claimNode(from: NodeIdentity): N {
         scope.checkWrite()
@@ -172,7 +180,8 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
 
     /**
      * Claims [from] and sets [typeProperty] to [type] on first registration.
-     * A matching repeat returns the registered Node without writing to it.
+     * Like [claimNode], a first claim checks row existence once for a bound Node or a bare identity.
+     * A repeat reads only the type, with no existence query or write.
      * The check and claim share the Storage lock on thread-safe Storage.
      *
      * @throws IllegalArgumentException if the identity names another storage, ID or registered row.
