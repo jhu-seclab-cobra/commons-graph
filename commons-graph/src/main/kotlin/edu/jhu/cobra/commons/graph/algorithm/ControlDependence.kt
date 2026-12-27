@@ -13,45 +13,63 @@ import edu.jhu.cobra.commons.graph.NodeID
  * successor, and from the node [exitRepresentative] chooses in each strongly connected component that reaches no
  * exit and that no edge leaves; every node then reaches [exit].
  *
+ * The computation stops at the first pair beyond [pairLimit], so it never holds more pairs than that.
+ *
  * @param successors The out-neighbours of each node as a list; every node, [exit] included, is a key.
  * @param exit The node every path ends at.
+ * @param pairLimit The most distinct pairs the caller accepts.
  * @param project The node a node stands for. Two nodes with one projection are one node when the paths of a decision
  * are compared, and a pair holds projections only.
  * @param exitRepresentative The node of a component without an exit path that gets the edge into [exit]; called once
  * for each such component, with its members. A failure of it reaches the caller unchanged.
- * @return The pairs of the projected decision and the projected dependent: decisions in the iteration order of
- * [successors], and for one decision the dependents in the order of its target paths, without repeats. A decision
- * has at least two targets; a decision with fewer gives no pair.
+ * @return The distinct pairs of the projected decision and the projected dependent in the order they are first found:
+ * decisions in the iteration order of [successors], and for one decision the dependents in the order of its target
+ * paths. A decision has at least two targets; a decision with fewer gives no pair. Null when there are more than
+ * [pairLimit] distinct pairs.
  * @throws IllegalArgumentException when a target does not reach the immediate dominator of its decision.
  */
 public fun controlDependence(
     successors: Map<NodeID, List<NodeID>>,
     exit: NodeID,
+    pairLimit: Int,
     project: (NodeID) -> NodeID,
     exitRepresentative: (Set<NodeID>) -> NodeID,
-): List<Pair<NodeID, NodeID>> = ControlDependenceWalk(successors, exit, project, exitRepresentative).run()
+): List<Pair<NodeID, NodeID>>? = ControlDependenceWalk(successors, exit, pairLimit, project, exitRepresentative).run()
 
 // One computation over the input graph. The graph with the added edges into the exit is rebuilt for each call.
 private class ControlDependenceWalk(
     private val successors: Map<NodeID, List<NodeID>>,
     private val exit: NodeID,
+    private val pairLimit: Int,
     private val project: (NodeID) -> NodeID,
     private val exitRepresentative: (Set<NodeID>) -> NodeID,
 ) {
-    fun run(): List<Pair<NodeID, NodeID>> {
+    // Two copies of one decision can give the same pair.
+    private val pairs = LinkedHashSet<Pair<NodeID, NodeID>>()
+
+    fun run(): List<Pair<NodeID, NodeID>>? {
         val postDominators = immediateDominators(exit, reverse(withExitEdges()))
-        val pairs = mutableListOf<Pair<NodeID, NodeID>>()
         for ((decision, targets) in successors) {
             if (targets.size < 2) continue
-            val stop = postDominators.getValue(decision)
-            val paths = targets.map { pathUp(it, stop, postDominators) }
-            val shared = paths.reduce { common, path -> common.intersect(path) }
             val source = project(decision)
-            for (node in paths.flatten().distinct()) {
-                if (node !in shared) pairs += source to node
+            for (node in dependents(targets, postDominators.getValue(decision), postDominators)) {
+                val pair = source to node
+                if (pairs.size == pairLimit && pair !in pairs) return null
+                pairs += pair
             }
         }
-        return pairs
+        return pairs.toList()
+    }
+
+    // The projected nodes on the path of some but not every one of [targets].
+    private fun dependents(
+        targets: List<NodeID>,
+        stop: NodeID,
+        postDominators: Map<NodeID, NodeID>,
+    ): Set<NodeID> {
+        val paths = targets.map { pathUp(it, stop, postDominators) }
+        val shared = paths.reduce { common, path -> common.intersect(path) }
+        return paths.flatMapTo(LinkedHashSet()) { it - shared }
     }
 
     private fun withExitEdges(): Map<NodeID, List<NodeID>> {
