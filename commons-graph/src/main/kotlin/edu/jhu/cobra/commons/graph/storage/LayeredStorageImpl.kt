@@ -165,7 +165,7 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     override val nodeIDs: Set<Int>
-        get() = read { java.util.Set.copyOf(layers.nodeIds()) }
+        get() = read { layers.nodeIds().toSet() }
 
     override fun containsNode(id: Int): Boolean = read { layers.containsNode(id) }
 
@@ -179,7 +179,7 @@ public class LayeredStorageImpl(
         }
 
     override fun getNodeProperties(id: Int): Map<String, IValue> =
-        read { java.util.Map.copyOf(layers.nodeProperties(id)) }
+        read { layers.nodeProperties(id).toMap() }
 
     override fun getNodeProperty(
         id: Int,
@@ -225,7 +225,7 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     override val edgeIDs: Set<Int>
-        get() = read { java.util.Set.copyOf(layers.edgeIds()) }
+        get() = read { layers.edgeIds().toSet() }
 
     override fun containsEdge(id: Int): Boolean = read { layers.containsEdge(id) }
 
@@ -251,7 +251,7 @@ public class LayeredStorageImpl(
     override fun getEdgeStructure(id: Int): IStorage.EdgeStructure = read { layers.edgeStructure(id) }
 
     override fun getEdgeProperties(id: Int): Map<String, IValue> =
-        read { java.util.Map.copyOf(layers.edgeProperties(id)) }
+        read { layers.edgeProperties(id).toMap() }
 
     /** A copy of the edge's properties as [layer] holds them, read under one lock; null when [layer] has no row. */
     override fun getEdgeProperties(
@@ -612,7 +612,7 @@ public class LayeredStorageImpl(
     // ============================================================================
 
     override val metaNames: Set<String>
-        get() = read { java.util.Set.copyOf(layers.metaNames()) }
+        get() = read { layers.metaNames().toSet() }
 
     override fun getMeta(name: String): IValue? = read { layers.meta(name) }
 

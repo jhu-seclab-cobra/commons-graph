@@ -69,13 +69,11 @@ public class StorageAccess(
         name: String,
     ): PropertyValue? = guard.read { registered().nodeContent(id, name) }
 
-    /** Ordinary rows use the same fixed map order for admitted fields and their value snapshots. */
-    override fun getNodeContents(id: Int): ContentMap = guard.read { registered().ordinaryNodeRow(id) }
-
-    private fun LayeredStorageImpl.ordinaryNodeRow(id: Int): ContentMap = java.util.Map.copyOf(nodeContents(id))
+    /** Returns a fixed row of the admitted node fields; a missing node fails. */
+    override fun getNodeContents(id: Int): ContentMap = guard.read { registered().nodeContents(id) }
 
     private fun LayeredStorageImpl.ordinaryEdgeRow(id: Int): ContentMap =
-        java.util.Map.copyOf(edgeContents(id, StorageLayer.VISIBLE) ?: throw EntityNotExistException(id))
+        edgeContents(id, StorageLayer.VISIBLE) ?: throw EntityNotExistException(id)
 
     /** Returns the admitted field in the selected edge image, or null if absent. */
     override fun getEdgeContent(
@@ -193,7 +191,7 @@ public class StorageAccess(
             if (typed == null) {
                 capture(storage.getNodeProperties(id))
             } else {
-                typed.ordinaryNodeRow(id).mapValues { (_, field) -> field.snapshot() }
+                typed.nodeContents(id).mapValues { (_, field) -> field.snapshot() }
             }
         }
 

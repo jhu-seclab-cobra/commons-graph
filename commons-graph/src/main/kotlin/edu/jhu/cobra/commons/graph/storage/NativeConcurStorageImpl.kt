@@ -97,7 +97,7 @@ public class NativeConcurStorageImpl(
     // ============================================================================
 
     override val nodeIDs: Set<Int>
-        get() = lock.readLock().withLock { java.util.Set.copyOf(outEdges.keys) }
+        get() = lock.readLock().withLock { outEdges.keys.toSet() }
 
     override fun containsNode(id: Int): Boolean = lock.readLock().withLock { id in outEdges }
 
@@ -157,7 +157,7 @@ public class NativeConcurStorageImpl(
     // ============================================================================
 
     override val edgeIDs: Set<Int>
-        get() = lock.readLock().withLock { java.util.Set.copyOf(edgeEndpoints.keys) }
+        get() = lock.readLock().withLock { edgeEndpoints.keys.toSet() }
 
     override fun containsEdge(id: Int): Boolean = lock.readLock().withLock { id in edgeEndpoints }
 
@@ -279,7 +279,7 @@ public class NativeConcurStorageImpl(
     // ============================================================================
 
     override val metaNames: Set<String>
-        get() = lock.readLock().withLock { java.util.Set.copyOf(metaProperties.keys) }
+        get() = lock.readLock().withLock { metaProperties.keys.toSet() }
 
     override fun getMeta(name: String): IValue? = lock.readLock().withLock { metaProperties[name] }
 
