@@ -4,7 +4,7 @@ package edu.jhu.cobra.commons.graph.datalog
 private const val RADIX_BITS = 4
 private const val RADIX = 1 shl RADIX_BITS
 
-// Links are addressed in pages so appending a single row never copies the links of older rounds.
+// Links are addressed in pages so appending a single tuple never copies the links of older rounds.
 private const val LINK_PAGE_SIZE = 256
 
 private class Directory<T : Any>(private val create: () -> T) {
@@ -70,27 +70,27 @@ internal class HashChains(private val fields: Array<Vector>, private val budget:
     var keyCount = 0
         private set
 
-    fun append(row: Int) {
-        for (i in fields.indices) fields[i].bind(row, key, i)
+    fun append(position: Int) {
+        for (i in fields.indices) fields[i].bind(position, key, i)
         val bucket = buckets.getOrPut(hash(key, columns))
         val chain = bucket.find(key, columns, budget)
         if (chain == null) {
-            bucket.head = KeyChain(key, row, bucket.head)
+            bucket.head = KeyChain(key, position, bucket.head)
             key = Values(fields.size)
             keyCount++
             return
         }
         val page = links.getOrPut(chain.last / LINK_PAGE_SIZE)
-        page[chain.last % LINK_PAGE_SIZE] = row + 1
-        chain.last = row
+        page[chain.last % LINK_PAGE_SIZE] = position + 1
+        chain.last = position
     }
 
     fun first(values: Values, slots: IntArray): Int =
         buckets.lookup(hash(values, slots))?.find(values, slots, budget)?.first ?: -1
 
-    fun next(row: Int): Int {
-        val page = links.lookup(row / LINK_PAGE_SIZE) ?: return -1
-        return page[row % LINK_PAGE_SIZE] - 1
+    fun next(position: Int): Int {
+        val page = links.lookup(position / LINK_PAGE_SIZE) ?: return -1
+        return page[position % LINK_PAGE_SIZE] - 1
     }
 
     private fun hash(values: Values, slots: IntArray): Int {

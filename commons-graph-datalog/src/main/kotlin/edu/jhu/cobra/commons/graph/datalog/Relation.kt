@@ -21,36 +21,37 @@ internal fun isIdentifier(text: String): Boolean =
     text.isNotEmpty() && text != "_" && !text.first().isDigit() && text.all { it == '_' || it.isLetterOrDigit() }
 
 /**
- * A named set of rows with ordered, uniquely named columns.
- * Equality compares the name, columns and set of rows by value, independently of row order.
+ * A named set of tuples with ordered, uniquely named columns.
+ * Equality compares the name, columns and set of tuples by value, independently of tuple order.
  *
  * @property name The relation identifier.
  * @property columns The ordered schema.
- * @property rows The first occurrence of each distinct row in encounter order.
+ * @property tuples Distinct tuples in order of first occurrence.
  */
 public class Relation internal constructor(
     public val name: String,
     data: RelationData,
 ) {
     public val columns: List<Column> = data.columns
-    internal val tuples = data.tuples
-    public val rows: List<List<Any>> = tuples.asRows()
+    internal val tupleColumns = data.tuples
+    public val tuples: List<List<Any>> = tupleColumns.asTuples()
 
     /**
-     * Takes a snapshot of [columns] and [rows], retaining each equal row once.
+     * Takes a snapshot of [columns] and [tuples], keeping the first occurrence of each distinct tuple.
      *
      * @throws IllegalArgumentException for invalid identifiers, repeated column names, a wrong width or type.
      */
-    public constructor(name: String, columns: List<Column>, rows: List<List<Any>>) :
-        this(name, snapshot(name, columns, rows))
+    public constructor(name: String, columns: List<Column>, tuples: List<List<Any>>) :
+        this(name, snapshot(name, columns, tuples))
 
-    /** Compares the name, ordered schema and unordered row set by value. */
+    /** Compares the name, ordered schema and set of tuples by value. */
     override fun equals(other: Any?): Boolean =
         other is Relation && name == other.name && columns == other.columns &&
-            rows.size == other.rows.size && (rows == other.rows || rows.toHashSet().containsAll(other.rows))
+            tuples.size == other.tuples.size &&
+            (tuples == other.tuples || tuples.toHashSet().containsAll(other.tuples))
 
-    /** Combines schema and name with an order-independent sum of row hashes. */
-    override fun hashCode(): Int = 31 * (31 * name.hashCode() + columns.hashCode()) + rows.sumOf { it.hashCode() }
+    /** Combines schema and name with an order-independent sum of tuple hashes. */
+    override fun hashCode(): Int = 31 * (31 * name.hashCode() + columns.hashCode()) + tuples.sumOf { it.hashCode() }
 }
 
 internal class RelationData(
@@ -58,21 +59,21 @@ internal class RelationData(
     val tuples: TupleColumns,
 )
 
-private fun snapshot(name: String, columns: List<Column>, rows: List<List<Any>>): RelationData {
+private fun snapshot(name: String, columns: List<Column>, tuples: List<List<Any>>): RelationData {
     require(isIdentifier(name)) { "Invalid relation name $name" }
     val schema = java.util.List.copyOf(columns)
     val names = HashSet<String>()
     for (column in schema) {
         require(isIdentifier(column.name) && names.add(column.name)) { "Invalid or repeated column ${column.name}" }
     }
-    val seen = RowSet()
-    val tuples = TupleColumns(schema, rows.size)
+    val seen = TupleSet()
+    val tupleColumns = TupleColumns(schema, tuples.size)
     val values = Values(schema.size)
     val slots = IntArray(schema.size) { it }
-    for (row in rows) {
-        require(row.size == schema.size) { "Wrong row width in $name" }
+    for (tuple in tuples) {
+        require(tuple.size == schema.size) { "Wrong tuple width in $name" }
         for (i in schema.indices) {
-            val value = row[i]
+            val value = tuple[i]
             val valid = when (schema[i].type) {
                 ColumnType.SYMBOL -> value is String
                 ColumnType.NUMBER -> value is Long
@@ -80,9 +81,9 @@ private fun snapshot(name: String, columns: List<Column>, rows: List<List<Any>>)
             require(valid) { "Wrong type for $name.${schema[i].name}" }
             values.set(i, value)
         }
-        tuples.append(values, slots, seen)
+        tupleColumns.append(values, slots, seen)
     }
-    return RelationData(schema, tuples)
+    return RelationData(schema, tupleColumns)
 }
 
 /** Supplies named input Relations for one evaluation. */

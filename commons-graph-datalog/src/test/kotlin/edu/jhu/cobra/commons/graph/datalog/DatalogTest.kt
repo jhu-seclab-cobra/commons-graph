@@ -6,8 +6,8 @@ internal abstract class DatalogTest {
     protected fun program(name: String): String =
         checkNotNull(javaClass.getResourceAsStream("$name.dl")).bufferedReader(Charsets.UTF_8).use { it.readText() }
 
-    protected fun rows(text: String, source: RelationSource = empty): List<List<Any>> =
-        evaluateDatalog(text, listOf("result"), source).single().rows
+    protected fun evaluateTuples(text: String, source: RelationSource = empty): List<List<Any>> =
+        evaluateDatalog(text, listOf("result"), source).single().tuples
 
     protected fun allocatedBytes(operation: () -> Unit): Long {
         val counters = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean

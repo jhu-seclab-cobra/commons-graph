@@ -9,26 +9,26 @@ internal class ExpressionTest : DatalogTest() {
         ".decl result(value: $type)\nresult($value)."
 
     private fun failure(value: String, type: String = "number") {
-        val error = assertFailsWith<DatalogProgramException>(value) { rows(expression(value, type)) }
+        val error = assertFailsWith<DatalogProgramException>(value) { evaluateTuples(expression(value, type)) }
         assertEquals(2, error.line, value)
     }
 
     @Test
     fun `multiplication binds before addition and subtraction is left associative`() {
-        assertEquals(listOf(listOf(1L)), rows(expression("13 - 2 * 4 - (6 / 3 + 2)")))
+        assertEquals(listOf(listOf(1L)), evaluateTuples(expression("13 - 2 * 4 - (6 / 3 + 2)")))
     }
 
     @Test
     fun `division truncates toward zero and remainder keeps the dividend sign`() {
-        assertEquals(listOf(listOf(-3L)), rows(expression("-7 / 3 + -7 % 3")))
+        assertEquals(listOf(listOf(-3L)), evaluateTuples(expression("-7 / 3 + -7 % 3")))
     }
 
     @Test
     fun `signed boundaries and unary negation fit exactly`() {
         for (number in listOf(Long.MIN_VALUE, Long.MAX_VALUE)) {
-            assertEquals(listOf(listOf(number)), rows(expression(number.toString())))
+            assertEquals(listOf(listOf(number)), evaluateTuples(expression(number.toString())))
         }
-        assertEquals(listOf(listOf(-4L)), rows(expression("-(3 + 1)")))
+        assertEquals(listOf(listOf(-4L)), evaluateTuples(expression("-(3 + 1)")))
     }
 
     @Test
@@ -46,7 +46,7 @@ internal class ExpressionTest : DatalogTest() {
     @Test
     fun `decimal conversion accepts signs and both endpoints`() {
         for (text in listOf("+001", "-0", Long.MIN_VALUE.toString(), Long.MAX_VALUE.toString())) {
-            assertEquals(listOf(listOf(text.toLong())), rows(expression("to_number(\"$text\")")))
+            assertEquals(listOf(listOf(text.toLong())), evaluateTuples(expression("to_number(\"$text\")")))
         }
     }
 
@@ -59,14 +59,14 @@ internal class ExpressionTest : DatalogTest() {
 
     @Test
     fun `length counts code points including a combining mark`() {
-        assertEquals(listOf(listOf(3L)), rows(expression("strlen(cat(\"😀\", \"e\u0301\"))")))
+        assertEquals(listOf(listOf(3L)), evaluateTuples(expression("strlen(cat(\"😀\", \"e\u0301\"))")))
     }
 
     @Test
     fun `substring starts at zero and separates combining marks without splitting a surrogate pair`() {
         val cases = mapOf("0, 1" to "😀", "1, 2" to "e\u0301", "2, 1" to "\u0301", "3, 0" to "", "0, 0" to "")
         for ((slice, expected) in cases) {
-            assertEquals(listOf(listOf(expected)), rows(expression("substr(\"😀e\u0301\", $slice)", "symbol")))
+            assertEquals(listOf(listOf(expected)), evaluateTuples(expression("substr(\"😀e\u0301\", $slice)", "symbol")))
         }
     }
 
@@ -79,22 +79,22 @@ internal class ExpressionTest : DatalogTest() {
 
     @Test
     fun `a bound expression can feed a comparison and a head`() {
-        assertEquals(listOf(listOf("ab")), rows(program("expressions/binding")))
+        assertEquals(listOf(listOf("ab")), evaluateTuples(program("expressions/binding")))
     }
 
     @Test
     fun `empty sum and count are zero`() {
         for (aggregate in listOf("count", "sum X")) {
             val text = ".decl data(x: number) .decl result(n: number) result(N) :- N = $aggregate : { data(X) }."
-            assertEquals(listOf(listOf(0L)), rows(text))
+            assertEquals(listOf(listOf(0L)), evaluateTuples(text))
         }
     }
 
     @Test
-    fun `empty extrema derive no row`() {
+    fun `empty extrema derive no tuple`() {
         for (aggregate in listOf("min", "max")) {
             val text = ".decl data(x: number) .decl result(n: number) result(N) :- N = $aggregate X : { data(X) }."
-            assertEquals(emptyList(), rows(text))
+            assertEquals(emptyList(), evaluateTuples(text))
         }
     }
 }

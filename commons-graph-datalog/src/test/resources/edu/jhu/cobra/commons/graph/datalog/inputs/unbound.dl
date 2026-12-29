@@ -1,0 +1,3 @@
+.decl r(x: number)
+r(x) :- entry_points(_).
+// Line 2 rejects the unbound variable x.

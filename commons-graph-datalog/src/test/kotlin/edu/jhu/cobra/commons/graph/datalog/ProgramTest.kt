@@ -6,6 +6,16 @@ import kotlin.test.assertFailsWith
 
 internal class ProgramTest : DatalogTest() {
     @Test
+    fun `an unbound head variable is reported by its name in the rule`() {
+        val input = Relation("entry_points", listOf(Column("id", ColumnType.NUMBER)), emptyList())
+        val error = assertFailsWith<DatalogProgramException> {
+            evaluateDatalog(program("inputs/unbound"), listOf("r"), RelationSource.of(listOf(input)))
+        }
+        assertEquals("Unbound variable x", error.message)
+        assertEquals(2, error.line)
+    }
+
+    @Test
     fun `output validation precedes parsing in both entries`() {
         for (outputs in listOf(emptyList(), listOf("p", "p"))) {
             val discovery = assertFailsWith<IllegalArgumentException> { getInputRelationNames("?", outputs) }
@@ -45,7 +55,7 @@ internal class ProgramTest : DatalogTest() {
         )
         for (rule in invalid) {
             val text = ".decl n(x:number) .decl t(x:symbol) .decl result(x:number)\n$rule"
-            val error = assertFailsWith<DatalogProgramException>(rule) { rows(text) }
+            val error = assertFailsWith<DatalogProgramException>(rule) { evaluateTuples(text) }
             assertEquals(2, error.line, rule)
         }
     }
@@ -53,19 +63,19 @@ internal class ProgramTest : DatalogTest() {
     @Test
     fun `errors in unused expressions are checked but expressions are never executed`() {
         val prefix = ".decl result(x:number) result(3). .decl extra(x:number)\n"
-        assertEquals(listOf(listOf(3L)), rows("${prefix}extra(1 / 0)."))
-        val error = assertFailsWith<DatalogProgramException> { rows("${prefix}extra(\"a\").") }
+        assertEquals(listOf(listOf(3L)), evaluateTuples("${prefix}extra(1 / 0)."))
+        val error = assertFailsWith<DatalogProgramException> { evaluateTuples("${prefix}extra(\"a\").") }
         assertEquals(2, error.line)
     }
 
     @Test
     fun `recursive joins reach a fixed point with several new occurrences`() {
-        val result = rows(program("strata/closure"))
+        val result = evaluateTuples(program("strata/closure"))
         assertEquals(listOf(listOf(1L, 1L), listOf(1L, 2L), listOf(2L, 1L), listOf(2L, 2L)), result)
     }
 
     @Test
-    fun `sumIgnoresRowOrder`() {
+    fun `sumIgnoresTupleOrder`() {
         val extremes = listOf(Long.MAX_VALUE, Long.MIN_VALUE)
         for (limit in extremes) {
             val values = listOf(limit, 1L, -1L)
@@ -82,13 +92,13 @@ internal class ProgramTest : DatalogTest() {
         val data = order.map { listOf(1L, it) }
         for (input in listOf(data, data + listOf(listOf(5L, 0L)))) {
             val source = RelationSource.of(listOf(Relation("data", columns, input)))
-            assertEquals(listOf(listOf(expected)), rows(text, source), input.toString())
+            assertEquals(listOf(listOf(expected)), evaluateTuples(text, source), input.toString())
             val facts = input.joinToString(" ") { "data(${it[0]},${it[1]})." }
-            assertEquals(listOf(listOf(expected)), rows("$text\n.decl data(k:number,v:number) $facts"))
+            assertEquals(listOf(listOf(expected)), evaluateTuples("$text\n.decl data(k:number,v:number) $facts"))
         }
         val symbols = listOf(Column("k", ColumnType.SYMBOL), columns.last())
         val source = RelationSource.of(listOf(Relation("data", symbols, order.map { listOf("k", it) })))
-        assertEquals(listOf(listOf(expected)), rows(text.replace("data(1,", "data(\"k\","), source))
+        assertEquals(listOf(listOf(expected)), evaluateTuples(text.replace("data(1,", "data(\"k\","), source))
     }
 
     @Test
@@ -97,7 +107,7 @@ internal class ProgramTest : DatalogTest() {
         for (values in listOf(listOf(Long.MAX_VALUE, 1L), listOf(Long.MIN_VALUE, -1L))) {
             val data = Relation("data", columns, values.map { listOf(1L, it) })
             val error = assertFailsWith<DatalogProgramException> {
-                rows(program("strata/overflow"), RelationSource.of(listOf(data)))
+                evaluateTuples(program("strata/overflow"), RelationSource.of(listOf(data)))
             }
             assertEquals(2, error.line)
         }
@@ -107,15 +117,15 @@ internal class ProgramTest : DatalogTest() {
     fun `lineEndings`() {
         for (end in listOf("\r", "\n", "\r\n")) {
             val text = ".decl result() //c${end}result()."
-            assertEquals(listOf(emptyList()), rows(text))
+            assertEquals(listOf(emptyList()), evaluateTuples(text))
             val headless = ".decl result(x:number) //c${end}:- r(1)."
-            assertEquals(2, assertFailsWith<DatalogProgramException> { rows(headless) }.line)
-            val error = assertFailsWith<DatalogProgramException> { rows("$text${end}:- result().") }
+            assertEquals(2, assertFailsWith<DatalogProgramException> { evaluateTuples(headless) }.line)
+            val error = assertFailsWith<DatalogProgramException> { evaluateTuples("$text${end}:- result().") }
             assertEquals(3, error.line)
             val value = "//${end}one${end}two"
             val literal = ".decl result(s:symbol) result(\"$value\\n\\r\")."
-            assertEquals(listOf(listOf("$value\n\r")), rows(literal))
-            assertEquals(4, assertFailsWith<DatalogProgramException> { rows("$literal${end}?") }.line)
+            assertEquals(listOf(listOf("$value\n\r")), evaluateTuples(literal))
+            assertEquals(4, assertFailsWith<DatalogProgramException> { evaluateTuples("$literal${end}?") }.line)
         }
     }
 
@@ -126,17 +136,17 @@ internal class ProgramTest : DatalogTest() {
             val atom = ".decl result(x:number) result(X) :- $name(X)."
             val source = RelationSource { Relation(it, listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L))) }
             assertEquals(listOf(name), getInputRelationNames(atom, outputs))
-            assertEquals(listOf(listOf(1L)), rows(atom, source))
+            assertEquals(listOf(listOf(1L)), evaluateTuples(atom, source))
             val assignment = ".decl result(x:number) result(X) :- $name = 1, X = $name."
             assertEquals(emptyList(), getInputRelationNames(assignment, outputs))
-            assertEquals(listOf(listOf(1L)), rows(assignment))
+            assertEquals(listOf(listOf(1L)), evaluateTuples(assignment))
         }
     }
 
     @Test
     fun `duplicateColumnLine`() {
         val text = ".decl result(x:number,\nx:number)"
-        assertEquals(2, assertFailsWith<DatalogProgramException> { rows(text) }.line)
+        assertEquals(2, assertFailsWith<DatalogProgramException> { evaluateTuples(text) }.line)
     }
 
     @Test
@@ -144,26 +154,30 @@ internal class ProgramTest : DatalogTest() {
         val data = Relation("r", listOf(Column("x", ColumnType.NUMBER)), emptyList())
         for (body in listOf("r(\"text\")", "r(X), r(X,Y)")) {
             val text = ".decl result()\nresult() :- $body."
-            val error = assertFailsWith<DatalogProgramException> { rows(text, RelationSource.of(listOf(data))) }
+            val error = assertFailsWith<DatalogProgramException> {
+                evaluateTuples(text, RelationSource.of(listOf(data)))
+            }
             assertEquals(2, error.line)
         }
     }
 
     @Test
     fun `mutualRecursion`() {
-        assertEquals(listOf(listOf(0L), listOf(1L)), rows(program("strata/mutual")))
+        assertEquals(listOf(listOf(0L), listOf(1L)), evaluateTuples(program("strata/mutual")))
     }
 
     @Test
     fun `secondDeltaPosition`() {
-        assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), rows(program("strata/second")))
+        assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), evaluateTuples(program("strata/second")))
     }
 
     @Test
     fun `positiveEqualityAndNegativeConstant`() {
         val columns = listOf("x", "y", "z").map { Column(it, ColumnType.NUMBER) }
-        fun run(vararg input: List<Long>): List<Row> =
-            rows(program("inputs/equality"), RelationSource.of(listOf(Relation("r", columns, input.toList()))))
+        fun run(vararg input: List<Long>): List<Tuple> {
+            val relation = Relation("r", columns, input.toList())
+            return evaluateTuples(program("inputs/equality"), RelationSource.of(listOf(relation)))
+        }
         val unequal = listOf(1L, 2L, -1L)
         assertEquals(emptyList(), run(unequal))
         assertEquals(emptyList(), run(listOf(2L, 2L, 1L)))
@@ -178,7 +192,7 @@ internal class ProgramTest : DatalogTest() {
         val expected = mapOf("!=" to listOf("a", "aa", "c"), "<=" to listOf("a", "aa", "b"), ">=" to listOf("b", "c"))
         for ((operator, accepted) in expected) {
             val text = ".decl result(s:symbol) result(Y) :- r(X), X $operator \"b\", X = Y."
-            assertEquals(accepted.map { listOf(it) }, rows(text, source), operator)
+            assertEquals(accepted.map { listOf(it) }, evaluateTuples(text, source), operator)
         }
     }
 
@@ -186,9 +200,9 @@ internal class ProgramTest : DatalogTest() {
     fun `sumWithExtremaUsesFinalRange`() {
         val text = ".decl result(t:number)\nresult(S) :- L=min X:{data(X)}, S=sum Y:{data(Y)}."
         val columns = listOf(Column("n", ColumnType.NUMBER))
-        fun sum(vararg values: Long): List<Row> {
+        fun sum(vararg values: Long): List<Tuple> {
             val input = Relation("data", columns, values.map { listOf(it) })
-            return rows(text, RelationSource.of(listOf(input)))
+            return evaluateTuples(text, RelationSource.of(listOf(input)))
         }
         assertEquals(listOf(listOf(Long.MAX_VALUE)), sum(Long.MAX_VALUE, 1, -1))
         assertEquals(listOf(listOf(Long.MIN_VALUE)), sum(Long.MIN_VALUE, -1, 1))

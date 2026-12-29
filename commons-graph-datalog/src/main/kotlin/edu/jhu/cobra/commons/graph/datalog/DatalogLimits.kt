@@ -5,7 +5,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Cooperative evaluation bounds. Both must be positive.
  *
- * @property maxDerivedTuples Maximum distinct derived rows including facts, from 1 through 536,870,912.
+ * @property maxDerivedTuples Maximum distinct derived tuples including facts, from 1 through 536,870,912.
  * @property maxSeconds Maximum elapsed seconds from call entry through output sorting.
  * @throws IllegalArgumentException if either bound is below one or the tuple count exceeds storage capacity.
  */
@@ -25,7 +25,7 @@ public data class DatalogLimits(
 public class DatalogProgramException(message: String, public val line: Int?) : IllegalArgumentException(message)
 
 /**
- * Evaluation stopped without returning rows.
+ * Evaluation stopped without returning tuples.
  *
  * @property limit The exceeded bound, `maxDerivedTuples` or `maxSeconds`.
  * @property derivedTuples Number of distinct derived tuples admitted before stopping.

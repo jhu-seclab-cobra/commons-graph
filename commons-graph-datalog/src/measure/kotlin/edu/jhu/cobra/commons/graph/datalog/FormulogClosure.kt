@@ -40,9 +40,9 @@ private fun loadFormulog(graph: Workload, query: Query): Closure {
     for (node in excluded.indices) {
         if (excluded[node]) db.add(blocked, arrayOf(symbols[node]))
     }
-    for (row in graph.sources.indices) {
-        if (graph.kinds[row].toInt() != 0) continue
-        db.add(arc, arrayOf(symbols[graph.sources[row]], symbols[graph.targets[row]]))
+    for (edge in graph.sources.indices) {
+        if (graph.kinds[edge].toInt() != 0) continue
+        db.add(arc, arrayOf(symbols[graph.sources[edge]], symbols[graph.targets[edge]]))
     }
     return Closure { engine.derive(graph.nodes) }
 }
@@ -50,7 +50,7 @@ private fun loadFormulog(graph: Workload, query: Query): Closure {
 private fun SemiNaiveEvaluation.derive(nodes: Int): BooleanArray {
     this.run()
     val reach = BooleanArray(nodes)
-    for (row in db.getAll(getRelation("reach"))) reach[(row.first() as I32).`val`] = true
+    for (tuple in db.getAll(getRelation("reach"))) reach[(tuple.first() as I32).`val`] = true
     return reach
 }
 
@@ -60,7 +60,7 @@ internal fun evaluateFormulog(graph: Workload, query: Query): List<Answer> {
     val reach = loadFormulog(graph, query).derive()
     val reached = reach.count { it }
     val groups = if (query.kind == Kind.GROUP) Groups(graph, reach) else null
-    return groups?.toRows() ?: ArrayList<Answer>(reached).apply {
+    return groups?.toTuples() ?: ArrayList<Answer>(reached).apply {
         for (node in reach.indices) if (reach[node]) add(Answer(node))
     }
 }
@@ -73,23 +73,23 @@ private class Groups(graph: Workload, reach: BooleanArray) {
     val size: Int
 
     init {
-        for (row in graph.sources.indices) {
-            val source = graph.sources[row]
+        for (edge in graph.sources.indices) {
+            val source = graph.sources[edge]
             if (!reach[source]) continue
-            val key = source * KINDS + graph.kinds[row]
+            val key = source * KINDS + graph.kinds[edge]
             counts[key]++
-            sums[key] += graph.numbers[row].toLong()
+            sums[key] += graph.numbers[edge].toLong()
         }
         size = counts.count { it != 0 }
         for (key in counts.indices) selected[key] = counts[key] > 1
     }
 
-    fun toRows(): List<Answer> {
-        val rows = ArrayList<Answer>(size)
+    fun toTuples(): List<Answer> {
+        val tuples = ArrayList<Answer>(size)
         for (key in counts.indices) {
             if (!selected[key]) continue
-            rows.add(Answer(key / KINDS, key % KINDS, counts[key].toLong(), sums[key]))
+            tuples.add(Answer(key / KINDS, key % KINDS, counts[key].toLong(), sums[key]))
         }
-        return rows
+        return tuples
     }
 }

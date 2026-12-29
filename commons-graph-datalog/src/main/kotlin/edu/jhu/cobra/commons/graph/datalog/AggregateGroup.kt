@@ -43,7 +43,7 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
             val column = table.tuples.fields.getOrNull(item.atom.terms.indexOf(item.operand))
             operands.add { size -> Reduction(item, column, size, line) }
         }
-        val requiresRow = item.operation == Operation.MIN || item.operation == Operation.MAX
+        val requiresTuple = item.operation == Operation.MIN || item.operation == Operation.MAX
         val target = binding.slot(item.target)
         val isNew = bound.add(item.target)
         return object : Step {
@@ -51,7 +51,7 @@ internal class AggregateGroup(atom: Atom, private val table: Table, binding: Bin
                 if (first) page = collect(values)
                 val current = page
                 val count = current?.counts?.get(offset) ?: 0
-                if (count == 0 && requiresRow) return false
+                if (count == 0 && requiresTuple) return false
                 val result = if (count == 0 || item.operation == Operation.COUNT) count.toLong()
                 else checkNotNull(current).reductions[ordinal].getResult(offset)
                 if (!isNew) return values.numbers[target] == result
@@ -86,8 +86,8 @@ private class GroupPage(val number: Int, size: Int, factories: List<(Int) -> Red
         if (column != null) {
             var total = 0L
             var count = 0
-            scan.forEachInGroup(values) { row ->
-                total += column.getNumber(row)
+            scan.forEachInGroup(values) { position ->
+                total += column.getNumber(position)
                 count++
             }
             counts[offset] = count
@@ -95,8 +95,8 @@ private class GroupPage(val number: Int, size: Int, factories: List<(Int) -> Red
             return
         }
         var count = 0
-        scan.forEachInGroup(values) { row ->
-            for (reduction in reductions) reduction.accept(offset, row, first = count == 0)
+        scan.forEachInGroup(values) { position ->
+            for (reduction in reductions) reduction.accept(offset, position, first = count == 0)
             count++
         }
         counts[offset] = count
@@ -113,15 +113,15 @@ private class Reduction(
     private val constant = (item.operand as? Constant)?.value as? Long
     val narrowSummand = column?.takeIf { operation == Operation.SUM && constant == null && it.fitsInt }
     private val results = LongArray(size)
-    // Exact sum = signed low word + carry * 2^64. At most Int.MAX_VALUE rows can contribute.
+    // Exact sum = signed low word + carry * 2^64. At most Int.MAX_VALUE tuples can contribute.
     private val carries = if (operation == Operation.SUM) IntArray(size) else null
 
     fun storeSum(bucket: Int, total: Long) {
         results[bucket] = total
     }
 
-    fun accept(bucket: Int, row: Int, first: Boolean) {
-        val value = constant ?: checkNotNull(column).getNumber(row)
+    fun accept(bucket: Int, position: Int, first: Boolean) {
+        val value = constant ?: checkNotNull(column).getNumber(position)
         if (first) {
             results[bucket] = value
             return

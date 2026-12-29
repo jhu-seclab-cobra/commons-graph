@@ -31,5 +31,5 @@ internal fun Query.getRequest(): Request {
 
 internal data class Request(val text: String, val output: String) {
     fun evaluate(source: RelationSource): List<List<Any>> =
-        evaluateDatalog(text, listOf(output), source).single().rows
+        evaluateDatalog(text, listOf(output), source).single().tuples
 }

@@ -1,4 +1,4 @@
 .decl result(n: number, s: number)
 result(1, V) :- data(0, V).
 result(N, S) :- !data(0, _), N = count : { data(0, _) }, S = sum V : { data(0, V) }.
-// Every key is positive. Neither probe needs to index the rows. result(0, 0).
+// Every key is positive. Neither probe needs to index the tuples. result(0, 0).

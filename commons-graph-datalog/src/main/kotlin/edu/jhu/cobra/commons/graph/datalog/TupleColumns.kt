@@ -24,7 +24,7 @@ internal class Vector(type: ColumnType, capacity: Int) {
         private set
     private var maximum = Long.MIN_VALUE
 
-    // At most Int.MAX_VALUE rows contribute, so even every prefix of such a sum fits a Long.
+    // With at most Int.MAX_VALUE summands that fit in Int, every partial sum fits in Long.
     val fitsInt: Boolean get() = numbers != null && minimum >= Int.MIN_VALUE && maximum <= Int.MAX_VALUE
 
     fun covers(number: Long): Boolean = numbers == null || number in minimum..maximum
@@ -36,36 +36,36 @@ internal class Vector(type: ColumnType, capacity: Int) {
         return if (difference in 0L..<limit.toLong()) difference.toInt() + 1 else null
     }
 
-    fun getNumber(row: Int): Long = checkNotNull(numbers)[row]
+    fun getNumber(position: Int): Long = checkNotNull(numbers)[position]
 
-    fun getValue(row: Int): Any = texts?.get(row) ?: getNumber(row)
+    fun getValue(position: Int): Any = texts?.get(position) ?: getNumber(position)
 
     fun grow(capacity: Int) {
         numbers = numbers?.copyOf(capacity)
         texts = texts?.copyOf(capacity)
     }
 
-    fun store(row: Int, values: Values, slot: Int) {
+    fun store(position: Int, values: Values, slot: Int) {
         val data = numbers
         if (data == null) {
-            checkNotNull(texts)[row] = checkNotNull(values.texts[slot])
+            checkNotNull(texts)[position] = checkNotNull(values.texts[slot])
             return
         }
         val number = values.numbers[slot]
-        data[row] = number
+        data[position] = number
         minimum = minOf(minimum, number)
         maximum = maxOf(maximum, number)
     }
 
-    fun bind(row: Int, values: Values, slot: Int) {
+    fun bind(position: Int, values: Values, slot: Int) {
         val data = numbers
-        if (data != null) values.numbers[slot] = data[row] else values.texts[slot] = checkNotNull(texts)[row]
+        if (data != null) values.numbers[slot] = data[position] else values.texts[slot] = checkNotNull(texts)[position]
     }
 
-    fun matches(row: Int, values: Values, slot: Int): Boolean {
+    fun matches(position: Int, values: Values, slot: Int): Boolean {
         val data = numbers
-        return if (data != null) data[row] == values.numbers[slot] && values.texts[slot] == null
-        else checkNotNull(texts)[row] == values.texts[slot]
+        return if (data != null) data[position] == values.numbers[slot] && values.texts[slot] == null
+        else checkNotNull(texts)[position] == values.texts[slot]
     }
 
     fun compare(first: Int, second: Int): Int {
@@ -75,16 +75,16 @@ internal class Vector(type: ColumnType, capacity: Int) {
         return checkNotNull(strings[first]).compareTo(checkNotNull(strings[second]))
     }
 
-    fun hashAt(row: Int): Int = numbers?.get(row)?.hashCode() ?: checkNotNull(texts)[row].hashCode()
+    fun hashAt(position: Int): Int = numbers?.get(position)?.hashCode() ?: checkNotNull(texts)[position].hashCode()
 }
 
-// A table owns its columns through its last round. A returned Relation keeps only the columns and row order.
+// A table owns its columns through its last round. A returned Relation keeps only the columns and tuple order.
 internal class TupleColumns(schema: List<Column>, private var capacity: Int = 0) {
     val fields = Array(schema.size) { Vector(schema[it].type, capacity) }
     var size = 0
         private set
 
-    fun append(values: Values, slots: IntArray, seen: RowSet?, budget: Budget? = null) {
+    fun append(values: Values, slots: IntArray, seen: TupleSet?, budget: Budget? = null) {
         if (seen == null) {
             budget?.admit()
         } else if (!seen.insert(this, values, slots, budget)) {
@@ -98,29 +98,29 @@ internal class TupleColumns(schema: List<Column>, private var capacity: Int = 0)
         size++
     }
 
-    fun asRows(): List<Row> = object : AbstractList<Row>() {
+    fun asTuples(): List<Tuple> = object : AbstractList<Tuple>() {
         override val size: Int = this@TupleColumns.size
-        override fun get(index: Int): Row = ColumnRow(fields, java.util.Objects.checkIndex(index, size))
+        override fun get(index: Int): Tuple = TupleView(fields, java.util.Objects.checkIndex(index, size))
     }
 }
 
-private class ColumnRow(private val fields: Array<Vector>, private val row: Int) : AbstractList<Any>() {
+private class TupleView(private val fields: Array<Vector>, private val position: Int) : AbstractList<Any>() {
     override val size: Int get() = fields.size
-    override fun get(index: Int): Any = fields[index].getValue(row)
+    override fun get(index: Int): Any = fields[index].getValue(position)
 }
 
 // A power-of-two array has at most 2^30 buckets. Linear probing keeps the load at or below one half.
 internal const val MAX_DERIVED_TUPLES = 1L shl 29
 
-internal class RowSet {
+internal class TupleSet {
     private var buckets = IntArray(16)
 
-    // Probe the slots before either the duplicate set or the columns reserve space for a new row.
+    // Probe the slots before either the duplicate set or the columns reserve space for a new tuple.
     fun insert(tuples: TupleColumns, values: Values, slots: IntArray, budget: Budget?): Boolean {
         var hash = 0
         for (slot in slots) hash = 31 * hash + (values.texts[slot]?.hashCode() ?: values.numbers[slot].hashCode())
-        var index = findBucket(hash, budget) { row ->
-            slots.indices.all { tuples.fields[it].matches(row, values, slots[it]) }
+        var index = findBucket(hash, budget) { position ->
+            slots.indices.all { tuples.fields[it].matches(position, values, slots[it]) }
         }
         if (index < 0) return false
         budget?.admit()
@@ -134,11 +134,11 @@ internal class RowSet {
 
     private fun grow(tuples: TupleColumns, budget: Budget?) {
         buckets = IntArray(Math.multiplyExact(buckets.size, 2))
-        for (row in 0..<tuples.size) {
+        for (position in 0..<tuples.size) {
             budget?.step()
             var hash = 0
-            for (field in tuples.fields) hash = 31 * hash + field.hashAt(row)
-            buckets[findBucket(hash, budget) { false }] = row + 1
+            for (field in tuples.fields) hash = 31 * hash + field.hashAt(position)
+            buckets[findBucket(hash, budget) { false }] = position + 1
         }
     }
 

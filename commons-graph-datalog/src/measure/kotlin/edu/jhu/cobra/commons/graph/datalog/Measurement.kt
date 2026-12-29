@@ -17,11 +17,11 @@ private const val REPETITIONS = 10
 internal data class Trial(val id: String, val run: () -> Sample)
 internal data class Sample(
     val elapsed: Long,
-    val rows: Int,
+    val tupleCount: Int,
     val hash: Int,
     val phases: Map<String, Long> = emptyMap(),
 )
-internal data class Summary(val median: Double, val peak: Long, val rows: Int, val hash: Int)
+internal data class Summary(val median: Double, val peak: Long, val tupleCount: Int, val hash: Int)
 
 internal fun main(args: Array<String>) {
     when (args.first()) {
@@ -33,7 +33,7 @@ internal fun main(args: Array<String>) {
             val baseline = collect(directory, 1_000_000, Shape.CHAIN, "group-formulog")
             val checks = results.map { (key, current) ->
                 val comparison = baseline.getValue(key)
-                check(current.rows == comparison.rows && current.hash == comparison.hash)
+                check(current.tupleCount == comparison.tupleCount && current.hash == comparison.hash)
                 println("case=$key group=$current formulog=$comparison ratio=${current.median / comparison.median}")
                 current.median < comparison.median
             }
@@ -59,9 +59,13 @@ private fun measure(reference: Map<Case, Baseline>, directory: Path) {
             val key = "${case.query}-${case.start}"
             val actual = current.getValue(key)
             val baseline = reference.getValue(case)
-            check(actual.rows == baseline.rows && actual.hash == baseline.hash) { "Wrong Datalog result for $case" }
+            check(actual.tupleCount == baseline.tupleCount && actual.hash == baseline.hash) {
+                "Wrong Datalog result for $case"
+            }
             val comparison = formulog.getValue(key)
-            check(comparison.rows == actual.rows && comparison.hash == actual.hash) { "Wrong Formulog result for $case" }
+            check(comparison.tupleCount == actual.tupleCount && comparison.hash == actual.hash) {
+                "Wrong Formulog result for $case"
+            }
             results[case] = actual to comparison
         }
     }
@@ -118,7 +122,7 @@ private fun summarize(samples: List<List<String>>): Summary {
 private fun sample(graph: Workload, mode: String, fork: Int) {
     val vm = ManagementFactory.getRuntimeMXBean()
     println("# pid=${vm.pid} flags=${vm.inputArguments.joinToString(" ")}")
-    println("# query-start,ns,peakBytes,rows,hash,fork,round")
+    println("# query-start,ns,peakBytes,tuples,hash,fork,round")
     val trials = when (mode) {
         "growth" -> growthTrials(graph)
         "group" -> queries(graph, graph.chainQueries())
@@ -136,7 +140,7 @@ private fun sample(graph: Workload, mode: String, fork: Int) {
             val result = trial.run()
             if (round == WARMUPS + REPETITIONS) ManagementFactory.getMemoryMXBean().gc()
             val peak = pools.sumOf { it.peakUsage.used }
-            val fields = "$peak,${result.rows},${result.hash},$fork,$round"
+            val fields = "$peak,${result.tupleCount},${result.hash},$fork,$round"
             println("${trial.id},${result.elapsed},$fields")
             for ((phase, nanos) in result.phases) println("$phase-${trial.id},$nanos,$fields")
         }
@@ -162,7 +166,7 @@ internal fun datalogTrial(id: String, request: Request, source: RelationSource):
 
 private inline fun <T> time(evaluate: () -> List<T>, hash: (List<T>) -> Int): Sample {
     val start = System.nanoTime()
-    val rows = evaluate()
+    val tuples = evaluate()
     val elapsed = System.nanoTime() - start
-    return Sample(elapsed, rows.size, hash(rows))
+    return Sample(elapsed, tuples.size, hash(tuples))
 }

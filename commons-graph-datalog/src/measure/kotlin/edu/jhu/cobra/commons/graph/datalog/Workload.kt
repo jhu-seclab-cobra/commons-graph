@@ -66,37 +66,37 @@ private fun Workload.connect(): Int {
         for (i in 1..<starts.size) starts[i]--
         return nodes - 1
     }
-    var row = nodes - 1
+    var nextEdge = nodes - 1
     for ((index, start) in starts.withIndex()) {
         val end = starts.getOrElse(index + 1) { nodes }
-        row = connectSegment(start, end, row)
+        nextEdge = connectSegment(start, end, nextEdge)
     }
-    return row
+    return nextEdge
 }
 
 private fun Workload.connectSegment(start: Int, end: Int, offset: Int): Int {
-    var row = offset
+    var nextEdge = offset
     for (node in start..<end) {
         if (shape == Shape.SKEW) {
-            sources[row] = start
-            targets[row++] = node
+            sources[nextEdge] = start
+            targets[nextEdge++] = node
             continue
         }
         // Eight-vertex cliques leave room for all other kinds even at the smallest size.
         val first = node - (node - start) % 8
         for (target in first..<minOf(first + 8, end)) {
             if (target == node + 1) continue
-            sources[row] = node
-            targets[row++] = target
+            sources[nextEdge] = node
+            targets[nextEdge++] = target
         }
     }
-    return row
+    return nextEdge
 }
 
-// Supply the same column values to the text evaluator. Row IDs keep parallel edges distinct.
+// Supply the same column values to the text evaluator. Edge IDs keep parallel edges distinct.
 internal fun Workload.toSource(): RelationSource {
     val columns = listOf("id", "src", "dst", "kind", "value").map { Column(it, ColumnType.NUMBER) }
-    val rows = object : AbstractList<List<Any>>() {
+    val tuples = object : AbstractList<List<Any>>() {
         override val size: Int = sources.size
 
         override fun get(index: Int): List<Any> = listOf(
@@ -106,7 +106,7 @@ internal fun Workload.toSource(): RelationSource {
     }
     return RelationSource.of(
         listOf(
-            Relation("edge", columns + Column("text", ColumnType.SYMBOL), rows),
+            Relation("edge", columns + Column("text", ColumnType.SYMBOL), tuples),
             numbers("kind", 0..<KINDS),
             numbers("excludedOne", exclusionOrder.take(nodes * Kind.EXCLUDE_ONE.excludedPercent / 100)),
             numbers("excludedTwenty", exclusionOrder.take(nodes * Kind.EXCLUDE_TWENTY.excludedPercent / 100)),

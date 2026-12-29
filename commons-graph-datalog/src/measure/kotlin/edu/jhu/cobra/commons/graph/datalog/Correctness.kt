@@ -16,9 +16,9 @@ private fun compare(graph: Workload) {
             val index = (0..<maxOf(expected.size, actual.size)).first {
                 expected.getOrNull(it) != actual.getOrNull(it)
             }
-            "case=$case row=$index expected=${expected.getOrNull(index)} actual=${actual.getOrNull(index)}"
+            "case=$case tupleIndex=$index expected=${expected.getOrNull(index)} actual=${actual.getOrNull(index)}"
         }
-        println("verified case=$case rows=${actual.size}")
+        println("verified case=$case tupleCount=${actual.size}")
     }
 }
 

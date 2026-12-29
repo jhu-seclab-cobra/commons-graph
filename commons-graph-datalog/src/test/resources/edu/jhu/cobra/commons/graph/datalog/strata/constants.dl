@@ -1,3 +1,3 @@
 .decl result(n:number, total:number, lo:number, hi:number)
 result(N,S,L,H) :- candidates(N), N=count:{data(_)}, S=sum -3:{data(_)}, L=min 4:{data(_)}, H=max 5:{data(_)}.
-// Only the bound candidate equal to the count succeeds. Two rows give (2,-6,4,5).
+// Only the bound candidate equal to the count succeeds. Two tuples give (2,-6,4,5).

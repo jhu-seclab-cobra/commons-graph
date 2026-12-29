@@ -15,12 +15,12 @@ public fun getInputRelationNames(program: String, outputRelations: List<String>)
 }
 
 /**
- * Computes the requested Relations on the calling thread, with distinct rows in lexicographic order.
+ * Computes the requested Relations on the calling thread, with distinct tuples in lexicographic order.
  *
  * @param program Datalog text with declarations for derived Relations.
  * @param outputRelations Nonempty list of distinct names in result order.
  * @param inputRelations Source queried once per name in [getInputRelationNames] order. Its exceptions propagate.
- * @param limits Bounds on derived rows and elapsed time.
+ * @param limits Bounds on derived tuples and elapsed time.
  * @return One Relation per requested name.
  * @throws IllegalArgumentException for an empty or repeated request.
  * @throws DatalogProgramException for invalid rules or unknown inputs.
@@ -55,7 +55,7 @@ internal fun Program.check(outputs: List<String>, source: RelationSource, budget
         val relation = source.lookupRelation(name)
         budget.checkTime()
         if (relation == null) throw DatalogProgramException("unknown relation $name", line)
-        tables[name] = Table(relation.columns, relation.tuples, budget)
+        tables[name] = Table(relation.columns, relation.tupleColumns, budget)
     }
     for ((name, columns) in declarations) tables[name] = DerivedTable(columns, budget)
     for (rule in rules) RuleCheck(tables, rule.head.line).check(rule)

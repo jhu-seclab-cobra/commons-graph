@@ -6,7 +6,7 @@ import kotlin.io.path.readLines
 internal data class Case(val edges: Int, val shape: Shape, val query: Kind, val start: Int)
 
 internal data class Baseline(
-    val rows: Int,
+    val tupleCount: Int,
     val hash: Int,
 )
 
@@ -24,7 +24,7 @@ internal fun readBaseline(directory: Path): Map<Case, Baseline> {
             Kind.valueOf(field("query")), field("start").toInt(),
         )
         entries.getOrPut(case) { HashMap() }[field("engine")] = Baseline(
-            field("rows").toInt(), field("result_hash").toInt(),
+            field("tuples").toInt(), field("result_hash").toInt(),
         )
     }
     return entries.filterValues { it.keys.containsAll(listOf("KOTLIN", "FORMULOG", "ABC")) }
@@ -33,14 +33,14 @@ internal fun readBaseline(directory: Path): Map<Case, Baseline> {
 }
 
 // The reference CSV encodes an ungrouped answer as (vertex, -1, 0, 0).
-internal fun getResultHash(rows: List<List<Any>>): Int {
+internal fun getResultHash(tuples: List<List<Any>>): Int {
     var hash = 1
-    for (row in rows) {
-        val vertex = row.first().hashCode()
-        val fields = if (row.size == 1) {
+    for (tuple in tuples) {
+        val vertex = tuple.first().hashCode()
+        val fields = if (tuple.size == 1) {
             (vertex * 31 - 1) * 31 * 31
         } else {
-            ((vertex * 31 + row[1].hashCode()) * 31 + row[2].hashCode()) * 31 + row[3].hashCode()
+            ((vertex * 31 + tuple[1].hashCode()) * 31 + tuple[2].hashCode()) * 31 + tuple[3].hashCode()
         }
         hash = 31 * hash + fields
     }

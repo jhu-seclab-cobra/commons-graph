@@ -44,7 +44,7 @@ internal class RulePlan(
         head = IntArray(rule.head.terms.size) { binding.requireSlot(rule.head.terms[it], bound) }
         sourceOrder = binding.steps
         steps = sourceOrder.toTypedArray()
-        // Only scans can offer another row. A delta rotation permutes scans within the same positions.
+        // Only scans can supply another tuple. A delta rotation permutes scans within the same positions.
         var last = -1
         previousScan = IntArray(steps.size + 1) { depth ->
             output.budget.step()

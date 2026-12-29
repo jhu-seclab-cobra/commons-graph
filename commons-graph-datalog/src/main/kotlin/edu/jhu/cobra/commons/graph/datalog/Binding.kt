@@ -58,7 +58,7 @@ internal interface Step {
     fun first(values: Values): Boolean
 }
 
-internal class Lookup(val index: RowIndex, val slots: IntArray)
+internal class Lookup(val index: TupleIndex, val slots: IntArray)
 
 internal class Scan(
     private val table: Table,
@@ -126,7 +126,7 @@ internal class Scan(
         } ?: ordinary
     }
 
-    var row: Int = 0
+    var matchedPosition: Int = 0
         private set
 
     val groupCapacity: Int get() = ordinary?.index?.groupCapacity ?: 1
@@ -146,18 +146,18 @@ internal class Scan(
     // An exact group has no local equalities to check. Its operands read the columns directly.
     inline fun forEachInGroup(values: Values, consume: (Int) -> Unit) {
         if (!isExact) {
-            while (next(values)) consume(row)
+            while (next(values)) consume(matchedPosition)
             return
         }
         val chain = checkNotNull(ordinary).index
-        table.visitRow()
+        table.visitTuple()
         consume(position)
         var current = chain.secondInGroup(groupKey)
         while (current >= 0) {
-            table.visitRow()
-            val row = current
+            table.visitTuple()
+            val tuplePosition = current
             current = chain.next(current)
-            consume(row)
+            consume(tuplePosition)
         }
     }
 
@@ -185,22 +185,22 @@ internal class Scan(
                 table.budget.step()
                 continue
             }
-            table.visitRow()
-            row = current
+            table.visitTuple()
+            matchedPosition = current
             if (match(current, values)) return true
         }
         return false
     }
 
-    // Only dense groups support the two-row shortcut. Repeated variables still need checking.
-    private fun match(row: Int, values: Values): Boolean {
+    // Only dense groups support the shortcut for the first two tuples. Repeated variables still need checking.
+    private fun match(tuplePosition: Int, values: Values): Boolean {
         for (i in writeColumns.indices) {
             val slot = writeSlots[i]
-            if (pinned?.get(slot) == true && !writeColumns[i].matches(row, values, slot)) return false
-            writeColumns[i].bind(row, values, slot)
+            if (pinned?.get(slot) == true && !writeColumns[i].matches(tuplePosition, values, slot)) return false
+            writeColumns[i].bind(tuplePosition, values, slot)
         }
         if (isExact && lookup === ordinary) return true
-        for (i in checkColumns.indices) if (!checkColumns[i].matches(row, values, checkSlots[i])) return false
+        for (i in checkColumns.indices) if (!checkColumns[i].matches(tuplePosition, values, checkSlots[i])) return false
         return true
     }
 }

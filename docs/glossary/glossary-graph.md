@@ -147,12 +147,17 @@
 
 ## Datalog
 
+### tuple
+- **Definition:** An ordered sequence of values with one value of the declared type for each column.
+- **Example:** `edge(1, 2).` → the tuple `(1, 2)` in `edge`.
+- **Source:** `commons-graph-datalog/src/main/kotlin/edu/jhu/cobra/commons/graph/datalog/Relation.kt` `Relation` property `tuples`
+
 ### Relation
-- **Definition:** A named set of distinct rows with an ordered list of uniquely named columns, each holding text or signed 64-bit integers.
-- **Example:** `r(1). r(1).` with one numeric column → the Relation named `r` has one row, `(1)`.
+- **Definition:** A named set of distinct tuples with an ordered list of uniquely named columns, each holding text or signed 64-bit integers.
+- **Example:** `r(1). r(1).` with one numeric column → the Relation named `r` has one tuple, `(1)`.
 - **Source:** `commons-graph-datalog/src/main/kotlin/edu/jhu/cobra/commons/graph/datalog/Relation.kt` `Relation`, `Column`, `ColumnType`
 
 ### Datalog program
-- **Definition:** Text that declares derived Relations and specifies their rows with facts and rules over supplied and derived Relations.
-- **Example:** `.decl p(x: number) p(1).` → a Datalog program deriving one row of `p`.
+- **Definition:** Text that declares derived Relations and uses facts and rules to derive tuples from supplied and derived Relations.
+- **Example:** `.decl p(x: number) p(1).` → a Datalog program deriving one tuple of `p`.
 - **Source:** `commons-graph-datalog/src/main/kotlin/edu/jhu/cobra/commons/graph/datalog/Program.kt` `Program`, `Rule`

@@ -27,17 +27,17 @@ internal class LimitTest : DatalogTest() {
         val text = program("limits/facts")
         val exact = DatalogLimits(maxDerivedTuples = 2)
         val expected = listOf(listOf(1L), listOf(2L))
-        assertEquals(expected, evaluateDatalog(text, outputs, empty, exact).single().rows)
+        assertEquals(expected, evaluateDatalog(text, outputs, empty, exact).single().tuples)
         val failure = assertFailsWith<DatalogLimitExceededException> {
             evaluateDatalog(text, outputs, empty, DatalogLimits(maxDerivedTuples = 1))
         }
         assertEquals("maxDerivedTuples", failure.limit)
         assertEquals(1L, failure.derivedTuples)
-        assertEquals(expected, evaluateDatalog(text, outputs, empty, exact).single().rows)
+        assertEquals(expected, evaluateDatalog(text, outputs, empty, exact).single().tuples)
     }
 
     @Test
-    fun `intermediate rows count but supplied rows do not`() {
+    fun `intermediate tuples count but supplied tuples do not`() {
         val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L), listOf(2L)))
         val source = RelationSource.of(listOf(data))
         val limits = DatalogLimits(maxDerivedTuples = 1)
@@ -76,7 +76,7 @@ internal class LimitTest : DatalogTest() {
     }
 
     @Test
-    fun `time expiring during output sorting fails before returning the supplied rows`() {
+    fun `time expiring during output sorting fails before returning the supplied tuples`() {
         val data = Relation("result", listOf(Column("n", ColumnType.NUMBER)), listOf(listOf(2L), listOf(1L)))
         var now = 0L
         val budget = Budget(DatalogLimits(maxSeconds = 1)) { now }
@@ -88,7 +88,7 @@ internal class LimitTest : DatalogTest() {
                 return data.columns[index]
             }
         }
-        val table = Table(schema, data.tuples, budget)
+        val table = Table(schema, data.tupleColumns, budget)
         val plan = Evaluation(emptyList(), listOf("result" to table), budget)
         val error = assertFailsWith<DatalogLimitExceededException> { plan.evaluate() }
         assertEquals("maxSeconds", error.limit)
@@ -143,7 +143,7 @@ internal class LimitTest : DatalogTest() {
         val limits = DatalogLimits(maxDerivedTuples = 16)
         val facts = (0..<16).joinToString(" ") { "result($it)." }
         val text = ".decl result(n:number) $facts result(0)."
-        assertEquals(16, evaluateDatalog(text, outputs, empty, limits).single().rows.size)
+        assertEquals(16, evaluateDatalog(text, outputs, empty, limits).single().tuples.size)
         val error = assertFailsWith<DatalogLimitExceededException> {
             evaluateDatalog(program("limits/infinite"), outputs, empty, limits)
         }
@@ -180,7 +180,7 @@ internal class LimitTest : DatalogTest() {
         val small = allocation(64)
         val large = allocation(256)
         assertTrue(large <= 6 * small, "64 atoms allocated $small bytes, 256 allocated $large")
-        assertEquals(emptyList(), rows(text(16_384)))
+        assertEquals(emptyList(), evaluateTuples(text(16_384)))
     }
 
     @Test
@@ -195,7 +195,7 @@ internal class LimitTest : DatalogTest() {
             val budget = Budget(DatalogLimits())
             val tables = parsed.check(outputs, RelationSource { input }, budget)
             return allocatedBytes {
-                assertEquals(emptyList(), parsed.plan(outputs, tables, budget).evaluate().single().rows)
+                assertEquals(emptyList(), parsed.plan(outputs, tables, budget).evaluate().single().tuples)
             }
         }
         allocation(32)
@@ -262,7 +262,7 @@ internal class LimitTest : DatalogTest() {
         val data = Relation("result", columns, List(4_096) { listOf(-it.toLong()) })
         var now = 0L
         val budget = Budget(DatalogLimits(maxSeconds = 1)) { now }
-        val table = Table(columns, data.tuples, budget)
+        val table = Table(columns, data.tupleColumns, budget)
         now = TimeUnit.SECONDS.toNanos(1)
         val error = assertFailsWith<DatalogLimitExceededException> { table.toRelation("result") }
         assertEquals("maxSeconds", error.limit)

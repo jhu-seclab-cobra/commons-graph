@@ -10,46 +10,46 @@ internal class StratumTest : DatalogTest() {
         val result = evaluateDatalog(
             program("strata/unrelated"), listOf("result"), empty, DatalogLimits(maxDerivedTuples = 1),
         )
-        assertEquals(listOf(listOf(7L)), result.single().rows)
+        assertEquals(listOf(listOf(7L)), result.single().tuples)
     }
 
     @Test
     fun `unrelated negative recursion still fails validation`() {
-        val error = assertFailsWith<DatalogProgramException> { rows(program("strata/negative")) }
+        val error = assertFailsWith<DatalogProgramException> { evaluateTuples(program("strata/negative")) }
         assertEquals(3, error.line)
     }
 
     @Test
     fun `recursive aggregate fails at its rule`() {
-        val error = assertFailsWith<DatalogProgramException> { rows(program("strata/recursiveAggregate")) }
+        val error = assertFailsWith<DatalogProgramException> { evaluateTuples(program("strata/recursiveAggregate")) }
         assertEquals(4, error.line)
     }
 
     @Test
     fun `shared aggregate inputs allow different local names and a filter`() {
-        assertEquals(listOf(listOf(2L, 7L, 2L, 5L)), rows(program("strata/shared")))
+        assertEquals(listOf(listOf(2L, 7L, 2L, 5L)), evaluateTuples(program("strata/shared")))
     }
 
     @Test
     fun `repeated local variable restricts the group independently of wildcards`() {
-        assertEquals(listOf(listOf(2L, 1L, 3L)), rows(program("strata/repeated")))
+        assertEquals(listOf(listOf(2L, 1L, 3L)), evaluateTuples(program("strata/repeated")))
     }
 
     @Test
     fun `a rejected group does not report overflow of a later sum`() {
-        assertEquals(emptyList(), rows(program("strata/filtered")))
+        assertEquals(emptyList(), evaluateTuples(program("strata/filtered")))
     }
 
     @Test
     fun `a local text variable does not affect a subsequent numeric binding`() {
-        assertEquals(listOf(listOf(2L)), rows(program("strata/local")))
+        assertEquals(listOf(listOf(2L)), evaluateTuples(program("strata/local")))
     }
 
     @Test
     fun `a dense group outside the index range has empty count and sum`() {
         val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
         val data = Relation("data", columns, listOf(listOf(1L, 10L), listOf(1L, -3L)))
-        val actual = rows(program("strata/emptyGroups"), RelationSource.of(listOf(data)))
+        val actual = evaluateTuples(program("strata/emptyGroups"), RelationSource.of(listOf(data)))
         assertEquals(listOf(listOf(0L, 0L, 0L), listOf(1L, 2L, 7L), listOf(3L, 0L, 0L)), actual)
     }
 
@@ -96,22 +96,23 @@ internal class StratumTest : DatalogTest() {
             listOf(listOf("Aa", 3L, 3L), listOf("BB", 4L, 5L), listOf("Aa", 5L, 5L)),
         )
         val source = RelationSource.of(listOf(requests, data))
-        assertEquals(listOf(listOf("Aa", 2L, 8L), listOf("BB", 0L, 0L)), rows(program("strata/collision"), source))
+        val actual = evaluateTuples(program("strata/collision"), source)
+        assertEquals(listOf(listOf("Aa", 2L, 8L), listOf("BB", 0L, 0L)), actual)
     }
 
     // Each additional 1,024 candidate visits forces a clock check, independent of host speed.
-    private fun measure(name: String, vararg inputs: Relation): Pair<List<Row>, Int> {
+    private fun measure(name: String, vararg inputs: Relation): Pair<List<Tuple>, Int> {
         var checks = 0
         val budget = Budget(DatalogLimits()) { checks++.toLong() }
         val outputs = listOf("result")
         val parsed = parse(program("strata/$name"), outputs)
         val tables = parsed.check(outputs, RelationSource.of(inputs.toList()), budget)
         val result = parsed.plan(outputs, tables, budget).evaluate().single()
-        return result.rows to checks
+        return result.tuples to checks
     }
 
     @Test
-    fun `missingCollisionReadsNoRows`() {
+    fun `missingCollisionReadsNoTuples`() {
         val columns = listOf(Column("k", ColumnType.SYMBOL), Column("v", ColumnType.NUMBER))
         val data = Relation("data", columns, List(4_096) { listOf("BB", it.toLong()) })
         fun requests(size: Int): Relation = Relation("requests", columns, List(size) { listOf("Aa", it.toLong()) })
@@ -123,11 +124,11 @@ internal class StratumTest : DatalogTest() {
     @Test
     fun `outsideSparseAndMixedKeys`() {
         val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
-        fun probe(size: Int, mixed: Boolean): Pair<List<Row>, Int> {
+        fun probe(size: Int, mixed: Boolean): Pair<List<Tuple>, Int> {
             val schema = if (mixed) columns + Column("s", ColumnType.SYMBOL) else columns
             val tuples = List(size) { i ->
-                val row = listOf(3L * i + 1L, i.toLong())
-                if (mixed) row + "key" else row
+                val tuple = listOf(3L * i + 1L, i.toLong())
+                if (mixed) tuple + "key" else tuple
             }
             val query = if (mixed) "outsideMixed" else "outside"
             return measure(query, Relation("data", schema, tuples))
@@ -153,7 +154,7 @@ internal class StratumTest : DatalogTest() {
             val second = parsed.plan(outputs, tables + ("result" to result), budget)
             // The first plan builds the shared index. Only the second plan's group storage is new.
             first.evaluate()
-            return allocatedBytes { assertEquals(listOf(listOf(1L)), second.evaluate().single().rows) }
+            return allocatedBytes { assertEquals(listOf(listOf(1L)), second.evaluate().single().tuples) }
         }
         allocation(256)
         val small = allocation(256)
@@ -163,7 +164,7 @@ internal class StratumTest : DatalogTest() {
 
     @Test
     fun `deltaBeforeTrailingFilter`() {
-        fun run(size: Int): Pair<List<Row>, Int> {
+        fun run(size: Int): Pair<List<Tuple>, Int> {
             val data = Relation("data", listOf(Column("n", ColumnType.NUMBER)), List(size) { listOf(it.toLong()) })
             return measure("trailingFilter", data)
         }
@@ -171,7 +172,7 @@ internal class StratumTest : DatalogTest() {
         val large = run(8_192)
         assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), small.first)
         assertEquals(small.first, large.first)
-        // Building the index visits each row once. Later rounds probe only the delta's key.
+        // Building the index visits each tuple once. Later rounds probe only the delta's key.
         kotlin.test.assertTrue(large.second - small.second <= 8, "small $small, large $large")
     }
 
@@ -181,8 +182,8 @@ internal class StratumTest : DatalogTest() {
         val input = Relation("a", listOf(Column("x", ColumnType.NUMBER)), List(size) { listOf(it.toLong()) })
         val emptyTable = Relation("e", emptyList(), emptyList())
         val (result, visits) = recursiveReads("emptyBeforePair", input, emptyTable)
-        assertEquals(input.rows, result)
-        // Each of two positions reads its delta and probes e. No pair of result rows is visited.
+        assertEquals(input.tuples, result)
+        // Each of two positions reads its delta and probes e. No pair of result tuples is visited.
         assertEquals(2L * size, visits)
     }
 
@@ -190,17 +191,17 @@ internal class StratumTest : DatalogTest() {
     fun `deltaKey`() {
         val (result, visits) = recursiveReads("deltaKey")
         assertEquals((0L..4_096L).map { listOf(it) }, result)
-        // Three delta reads and one visible match per round. No old row matches the new X.
+        // Three delta reads and one visible match per round. No old tuple matches the new X.
         assertEquals(4L * result.size, visits)
     }
 
-    private fun recursiveReads(name: String, vararg inputs: Relation): Pair<List<Row>, Long> {
+    private fun recursiveReads(name: String, vararg inputs: Relation): Pair<List<Tuple>, Long> {
         val outputs = listOf("result")
         val budget = Budget(DatalogLimits())
         val parsed = parse(program("strata/$name"), outputs)
         val tables = parsed.check(outputs, RelationSource.of(inputs.toList()), budget)
         val result = parsed.plan(outputs, tables, budget).evaluate().single()
-        return result.rows to tables.getValue("result").scanRows
+        return result.tuples to tables.getValue("result").scannedTuples
     }
 
     @Test
@@ -227,37 +228,37 @@ internal class StratumTest : DatalogTest() {
 
     @Test
     fun `indirectNegativeCycle`() {
-        assertEquals(4, assertFailsWith<DatalogProgramException> { rows(program("strata/indirect")) }.line)
+        assertEquals(4, assertFailsWith<DatalogProgramException> { evaluateTuples(program("strata/indirect")) }.line)
     }
 
     @Test
     fun `negationReadsCompletedRecursion`() {
         val data = Relation("data", listOf(Column("x", ColumnType.NUMBER)), listOf(listOf(1L), listOf(2L)))
-        assertEquals(listOf(listOf(2L)), rows(program("strata/completed"), RelationSource.of(listOf(data))))
+        assertEquals(listOf(listOf(2L)), evaluateTuples(program("strata/completed"), RelationSource.of(listOf(data))))
     }
 
     @Test
     fun `aggregatesReadCompletedRecursionAcrossRounds`() {
-        assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), rows(program("strata/rounds")))
+        assertEquals(listOf(listOf(0L), listOf(1L), listOf(2L)), evaluateTuples(program("strata/rounds")))
     }
 
     @Test
     fun `recursiveIndexGrows`() {
-        assertEquals((0L..32L).map { listOf(it) }, rows(program("strata/growing")))
-        assertEquals(listOf(0L, 1L, 16L, 32L).map { listOf(it) }, rows(program("strata/nextRound")))
+        assertEquals((0L..32L).map { listOf(it) }, evaluateTuples(program("strata/growing")))
+        assertEquals(listOf(0L, 1L, 16L, 32L).map { listOf(it) }, evaluateTuples(program("strata/nextRound")))
     }
 
     @Test
     fun `leadingDeltaPreservesSharedVariable`() {
         val expected = listOf(listOf(0L, 1L), listOf(0L, 2L), listOf(1L, 2L), listOf(3L, 4L))
-        assertEquals(expected, rows(program("strata/pinned")))
+        assertEquals(expected, evaluateTuples(program("strata/pinned")))
     }
 
     @Test
-    fun `aggregatesUseDistinctRows`() {
+    fun `aggregatesUseDistinctTuples`() {
         val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
         val data = Relation("data", columns, listOf(listOf(1L, 2L), listOf(1L, 2L), listOf(1L, 5L)))
-        val actual = rows(program("strata/duplicates"), RelationSource.of(listOf(data)))
+        val actual = evaluateTuples(program("strata/duplicates"), RelationSource.of(listOf(data)))
         assertEquals(listOf(listOf(2L, 7L, 2L, 5L)), actual)
     }
 
@@ -266,7 +267,7 @@ internal class StratumTest : DatalogTest() {
         val columns = listOf(Column("v", ColumnType.NUMBER))
         val data = Relation("data", columns, listOf(listOf(5L), listOf(6L)))
         val candidates = Relation("candidates", columns, listOf(listOf(1L), listOf(2L)))
-        val actual = rows(program("strata/constants"), RelationSource.of(listOf(data, candidates)))
+        val actual = evaluateTuples(program("strata/constants"), RelationSource.of(listOf(data, candidates)))
         assertEquals(listOf(listOf(2L, -6L, 4L, 5L)), actual)
     }
 
@@ -274,7 +275,7 @@ internal class StratumTest : DatalogTest() {
     fun `differentConstantsShareIndex`() {
         val columns = listOf(Column("k", ColumnType.NUMBER), Column("v", ColumnType.NUMBER))
         val data = Relation("data", columns, listOf(listOf(1L, 0L), listOf(2L, 0L), listOf(2L, 1L)))
-        val actual = rows(program("strata/differentKeys"), RelationSource.of(listOf(data)))
+        val actual = evaluateTuples(program("strata/differentKeys"), RelationSource.of(listOf(data)))
         assertEquals(listOf(listOf(1L, 1L), listOf(2L, 2L)), actual)
     }
 
@@ -288,7 +289,7 @@ internal class StratumTest : DatalogTest() {
         for (tuple in tuples) {
             val key = tuple.dropLast(1).joinToString()
             val text = ".decl result(x:number) result(S) :- S=sum V:{data($key,V)}."
-            assertEquals(listOf(listOf(tuple.last())), rows(text, source))
+            assertEquals(listOf(listOf(tuple.last())), evaluateTuples(text, source))
         }
     }
 }

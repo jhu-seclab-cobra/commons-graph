@@ -1,19 +1,19 @@
 package edu.jhu.cobra.commons.graph.datalog
 
-internal typealias Row = List<Any>
+internal typealias Tuple = List<Any>
 
 internal open class Table(
     val columns: List<Column>,
     val tuples: TupleColumns,
     val budget: Budget,
 ) {
-    private val indexes = HashMap<List<Int>, RowIndex>()
-    var scanRows = 0L
+    private val indexes = HashMap<List<Int>, TupleIndex>()
+    var scannedTuples = 0L
         private set
 
-    fun visitRow() {
+    fun visitTuple() {
         budget.step()
-        scanRows++
+        scannedTuples++
     }
 
     var visible = tuples.size
@@ -21,8 +21,8 @@ internal open class Table(
     var previous = tuples.size
         protected set
 
-    fun getIndex(keys: List<Int>, atom: Atom): RowIndex {
-        val index = indexes.getOrPut(keys) { RowIndex(this, keys.toIntArray()) }
+    fun getIndex(keys: List<Int>, atom: Atom): TupleIndex {
+        val index = indexes.getOrPut(keys) { TupleIndex(this, keys.toIntArray()) }
         index.register(atom)
         return index
     }
@@ -30,25 +30,25 @@ internal open class Table(
     fun toRelation(name: String): Relation {
         if (isOrdered()) return Relation(name, RelationData(columns, tuples))
         val order = Array(tuples.size) { it }
-        order.sortWith(::compareRows)
-        // A later evaluation must read the same order as callers of Relation.rows.
+        order.sortWith(::compareTuples)
+        // A later evaluation must read the same order as callers of Relation.tuples.
         val sorted = TupleColumns(columns, tuples.size)
         val values = Values(columns.size)
         val slots = IntArray(columns.size) { it }
-        for (row in order) {
+        for (position in order) {
             budget.step()
-            for (i in columns.indices) tuples.fields[i].bind(row, values, i)
+            for (i in columns.indices) tuples.fields[i].bind(position, values, i)
             sorted.append(values, slots, seen = null)
         }
         return Relation(name, RelationData(columns, sorted))
     }
 
     private fun isOrdered(): Boolean {
-        for (row in 1..<tuples.size) if (compareRows(row - 1, row) > 0) return false
+        for (position in 1..<tuples.size) if (compareTuples(position - 1, position) > 0) return false
         return true
     }
 
-    private fun compareRows(first: Int, second: Int): Int {
+    private fun compareTuples(first: Int, second: Int): Int {
         budget.step()
         for (field in tuples.fields) {
             val order = field.compare(first, second)
@@ -60,9 +60,9 @@ internal open class Table(
 
 internal class DerivedTable(columns: List<Column>, budget: Budget) :
     Table(columns, TupleColumns(columns), budget) {
-    private var seen: RowSet? = RowSet()
+    private var seen: TupleSet? = TupleSet()
 
-    // For one nonrecursive rule, the head can determine every row in the positive join.
+    // For one nonrecursive rule, the head can determine every tuple in the positive join.
     // Filters and scalar aggregates produce at most one answer for that combination.
     fun planProjection(rule: Rule) {
         val head = HashSet<Term>()

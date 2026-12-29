@@ -3,7 +3,7 @@ package edu.jhu.cobra.commons.graph.datalog
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-internal class RowIndexTest : DatalogTest() {
+internal class TupleIndexTest : DatalogTest() {
     private val outputs = listOf("result")
 
     @Test
@@ -18,14 +18,14 @@ internal class RowIndexTest : DatalogTest() {
             val plan = parsed.plan(outputs, tables, budget)
             val atom = parsed.rules.single().dependencies.last()
             val index = tables.getValue("r").getIndex(listOf(0, 1), atom)
-            assertEquals(emptyList(), plan.evaluate().single().rows)
-            assertEquals(pairs.rows.size, index.keyCount, "distinct pairs requested = ${size * size}")
-            assertEquals(pairs.rows.size, index.rowVisits)
+            assertEquals(emptyList(), plan.evaluate().single().tuples)
+            assertEquals(pairs.tuples.size, index.keyCount, "distinct pairs requested = ${size * size}")
+            assertEquals(pairs.tuples.size, index.tupleVisits)
         }
     }
 
     @Test
-    fun `extensionVisitsOnlyNewRows`() {
+    fun `extensionVisitsOnlyNewTuples`() {
         for (size in listOf(32, 512)) {
             val text = """
                 .decl result(x:number)
@@ -46,11 +46,11 @@ internal class RowIndexTest : DatalogTest() {
             seed.apply()
             for (round in 0..size) {
                 output.advance()
-                val before = index.rowVisits
+                val before = index.tupleVisits
                 recursive.applyDeltas()
-                assertEquals(output.visible - output.previous, index.rowVisits - before, "size $size, round $round")
+                assertEquals(output.visible - output.previous, index.tupleVisits - before, "size $size, round $round")
             }
-            assertEquals((0L..<2L * size).map { listOf(it) }, output.toRelation("result").rows)
+            assertEquals((0L..<2L * size).map { listOf(it) }, output.toRelation("result").tuples)
         }
     }
 }
