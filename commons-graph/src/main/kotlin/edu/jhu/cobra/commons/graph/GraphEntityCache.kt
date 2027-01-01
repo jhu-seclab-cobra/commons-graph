@@ -113,6 +113,7 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
     fun removeNode(entry: NodeEntry<N>) {
         nodeEntries.remove(entry.nodeId)
         nodeByStorageId.remove(entry.storageId)
+        entry.ref?.get()?.keepNoType()
     }
 
     // A notice can arrive before the Graph subclass has initialized its fields. Only touch cache state here.
@@ -127,8 +128,8 @@ internal class GraphEntityCache<N : AbcNode, E : AbcEdge>(
             val entry = nodeByStorageId[storageId]
             // A restored row reads as at the last freeze, so a claim made since then has lost its mark.
             when {
-                entry != null && !isOwned(storageId) -> removeNode(entry)
-                entry == null && registerRestored(storageId) -> {
+                entry != null -> if (isOwned(storageId)) entry.ref?.get()?.forgetType() else removeNode(entry)
+                registerRestored(storageId) -> {
                     recordRestoredEdges(storage.getIncomingEdges(storageId))
                     recordRestoredEdges(storage.getOutgoingEdges(storageId))
                 }

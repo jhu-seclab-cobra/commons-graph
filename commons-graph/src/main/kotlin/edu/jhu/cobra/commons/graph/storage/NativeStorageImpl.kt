@@ -25,7 +25,8 @@ public class NativeStorageImpl(
     projection: AdjacencyProjection? = null,
     override val tagGroup: (String) -> String = IDENTITY_TAG_GROUP,
 ) : ExactAdjacencyStorage {
-    override val origin: StorageOrigin = StorageOrigin()
+    private val keptTypes = KeptTypes()
+    override val origin: StorageOrigin = StorageOrigin(keptTypes)
 
     private val pairs = EdgePairIndex()
     private val tagAdjacency = TagAdjacencyIndex(tagGroup)
@@ -109,6 +110,7 @@ public class NativeStorageImpl(
         scope.checkWrite()
         if (id !in outEdges) throw EntityNotExistException(id.toString())
         exact?.validateChange(id, properties, ::getNodeProperty)
+        keptTypes.endBefore(properties) { nodeRows[id, it] }
         nodeRows.set(id, properties)
     }
 
@@ -118,6 +120,7 @@ public class NativeStorageImpl(
         val outSet = outEdges[id] ?: throw EntityNotExistException(id.toString())
         val outEdgeIds = outSet.toList()
         val inEdgeIds = inEdges[id]?.toList() ?: emptyList()
+        keptTypes.end()
         for (eid in outEdgeIds) deleteIncidentEdge(eid)
         for (eid in inEdgeIds) deleteIncidentEdge(eid)
         outEdges.remove(id)
@@ -298,6 +301,7 @@ public class NativeStorageImpl(
 
     override fun clear() {
         val started = System.nanoTime()
+        keptTypes.end()
         pairs.clear()
         tagAdjacency.clear()
         exact?.clear()

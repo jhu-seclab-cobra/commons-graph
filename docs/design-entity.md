@@ -105,6 +105,14 @@ abstract class AbcNode : AbcEntity(), ReadableNode {
 - `bind()` stores the Storage reference, its [Storage origin](design-storage.md#storageorigin), the logical row and the Node ID together. A copy of the identity retains the same `origin` reference.
 - `doUseStorage(target)` returns `origin === target.origin`. It reads no row and accepts decorators that preserve the logical rows of the bound Storage.
 - Property access filters the reserved graph-layer properties (`PROP_NODE_ID`, `PROP_OWNERS`) from all user-facing APIs
+- The object keeps the constant that the last [TypeProperty](design-edge-type-property.md#typeproperty) read found, so a repeated read of a node type takes no lock and reaches no Storage. It costs a reference and an `Int` per object.
+
+A kept type ends when the Storage raises the count of its [KeptTypes](design-edge-type-property.md#kepttypes), when a revert notice names the node and when the graph removes the node. These reads reach the Storage every time:
+- a read of an absent or unknown type name, or through another `TypeProperty` than the last one;
+- a first read inside a critical section or a read scope. It keeps nothing, so that no other thread gets a type of an unfinished section;
+- a read through an object that the graph does not hold, which no revert notice reaches: the one `readNode` returns for an unregistered node, or one of a removed node.
+
+A graph updates its node objects in its own revert listener. A listener registered before the graph can therefore still get the older type while the notice is delivered.
 
 ---
 

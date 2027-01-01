@@ -25,7 +25,8 @@ private val operationLogger = KotlinLogging.logger {}
 public class NativeConcurStorageImpl(
     override val tagGroup: (String) -> String = IDENTITY_TAG_GROUP,
 ) : IStorage {
-    override val origin: StorageOrigin = StorageOrigin()
+    private val keptTypes = KeptTypes()
+    override val origin: StorageOrigin = StorageOrigin(keptTypes)
 
     private val pairs = EdgePairIndex()
     private val tagAdjacency = TagAdjacencyIndex(tagGroup)
@@ -133,6 +134,7 @@ public class NativeConcurStorageImpl(
         scope.checkWrite()
         lock.writeLock().withLock {
             if (id !in outEdges) throw EntityNotExistException(id.toString())
+            keptTypes.endBefore(properties) { nodeRows[id, it] }
             nodeRows.set(id, properties)
         }
     }
@@ -144,6 +146,7 @@ public class NativeConcurStorageImpl(
             if (id !in outEdges) throw EntityNotExistException(id.toString())
             val outEdgeIds = outEdges[id]?.set?.toList() ?: emptyList()
             val inEdgeIds = inEdges[id]?.set?.toList() ?: emptyList()
+            keptTypes.end()
             for (eid in outEdgeIds) deleteIncidentEdge(eid)
             for (eid in inEdgeIds) deleteIncidentEdge(eid)
             outEdges.remove(id)
@@ -302,6 +305,7 @@ public class NativeConcurStorageImpl(
     override fun clear(): Unit {
         val started = System.nanoTime()
         lock.writeLock().withLock {
+            keptTypes.end()
             pairs.clear()
             tagAdjacency.clear()
             outEdges.clear()

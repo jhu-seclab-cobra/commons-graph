@@ -39,7 +39,7 @@ public class InterpretationStorage(
     ExactAdjacencyStorage,
     SuppliedEdgeReads,
     ContentAccess by base.registered {
-    override val origin: StorageOrigin = StorageOrigin()
+    override val origin: StorageOrigin = StorageOrigin(base.origin.keptTypes)
 
     private val nodeIds = LogicalIds()
     private val edgeIds = LogicalIds()
@@ -285,7 +285,7 @@ public class InterpretationStorage(
         properties: Map<String, IValue?>,
     ): Unit {
         scope.checkWrite()
-        nodes.change(id, captureNode(properties))
+        changeNode(id, captureNode(properties))
     }
 
     context(scope: GraphWrite<*>)
@@ -296,8 +296,15 @@ public class InterpretationStorage(
         scope.checkWrite()
         criticalSection {
             base.registered.validateNode(properties)
-            nodes.change(id, properties)
+            changeNode(id, properties)
         }
+    }
+
+    // Without an open buffer the write reaches the underlying storage, which ends the kept types itself.
+    context(scope: GraphWrite<*>)
+    private fun changeNode(id: Int, properties: ContentUpdates) {
+        if (stack.top != null) origin.keptTypes?.endBefore(properties) { nodes.property(id, it) }
+        nodes.change(id, properties)
     }
 
     // A buffer deletes only a node it added itself: a node deleted from the storage never comes back.
@@ -312,6 +319,7 @@ public class InterpretationStorage(
                 }) {
                     "Node $id was not added by the innermost open write buffer"
                 }
+                origin.keptTypes?.end()
                 (getIncomingEdges(id) + getOutgoingEdges(id)).forEach { deleteEdge(it) }
             }
             nodes.delete(id)

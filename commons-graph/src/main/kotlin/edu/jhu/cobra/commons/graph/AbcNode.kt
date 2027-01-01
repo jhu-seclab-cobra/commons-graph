@@ -3,6 +3,8 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.RESERVED_NODE_PROPS
 import edu.jhu.cobra.commons.graph.storage.IStorage
 import edu.jhu.cobra.commons.graph.storage.StorageOrigin
+import edu.jhu.cobra.commons.graph.storage.isOutsideCriticalSection
+import edu.jhu.cobra.commons.graph.storage.readPoint
 import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-entity.md#abcnode
@@ -44,6 +46,14 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
     public lateinit var nodeId: NodeID
         internal set
 
+    // The type the last read found, and how often the kept types had ended at that read. Both change only in a critical
+    // section of the storage; a reader without the lock reads the type again after the count (`keptType`).
+    @Volatile
+    private var kept: KeptType<*>? = null
+
+    @Volatile
+    private var keptAt: Int = 0
+
     /** Binds storage and identity; only the graph layer calls it, right after construction. */
     internal fun bind(
         storage: IStorage,
@@ -54,6 +64,51 @@ public abstract class AbcNode : AbcEntity(), ReadableNode {
         this.origin = storage.origin
         this.storageId = storageId
         this.nodeId = nodeId
+    }
+
+    /** The constant of [property] this object keeps, or null when it keeps none that is still current. */
+    internal fun keptType(property: TypeProperty<*, *>): IEntity.Type? {
+        val current = kept ?: return null
+        if (current.property !== property || keptAt != origin.keptTypes?.ended) return null
+        return if (kept === current) current.type else null
+    }
+
+    /**
+     * Reads the type stored at [key] and keeps the constant that [constantOf] finds for it.
+     *
+     * A read inside a critical section keeps nothing: a reader without the lock would get the type a section stored
+     * before that section ends.
+     */
+    internal fun readType(
+        key: String,
+        constantOf: (IValue?) -> KeptType<*>?,
+    ): IValue? {
+        val types = origin.keptTypes
+        if (types == null || kept === KeptType.NEVER || !storage.isOutsideCriticalSection()) return this[key]
+        return storage.readPoint {
+            types.watch(key)
+            this[key].also { stored -> constantOf(stored)?.let { keep(it, types.ended) } }
+        }
+    }
+
+    private fun keep(
+        type: KeptType<*>,
+        ended: Int,
+    ) {
+        if (kept === KeptType.NEVER) return
+        kept = null
+        keptAt = ended
+        kept = type
+    }
+
+    /** Drops the kept type; the graph calls it when a revert notice names this node. */
+    internal fun forgetType() {
+        if (kept !== KeptType.NEVER) kept = null
+    }
+
+    /** Keeps no type from now on; the graph calls it for an object that it does not hold. */
+    internal fun keepNoType() {
+        kept = KeptType.NEVER
     }
 
     override val id: NodeID

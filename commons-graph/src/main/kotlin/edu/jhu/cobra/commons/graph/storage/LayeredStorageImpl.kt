@@ -48,7 +48,8 @@ public class LayeredStorageImpl(
     override val tagGroup: (String) -> String,
     private val frozenLayerFactory: () -> IStorage = { NativeStorageImpl(tagGroup = tagGroup) },
 ) : LayeredStorage {
-    override val origin: StorageOrigin = StorageOrigin()
+    private val keptTypes = KeptTypes()
+    override val origin: StorageOrigin = StorageOrigin(keptTypes)
 
     /** Constructs layered storage with the property keys registered in [schema] and no edge property families. */
     public constructor(
@@ -196,6 +197,7 @@ public class LayeredStorageImpl(
             if (!layers.containsNode(id)) throw EntityNotExistException(id.toString())
             val prepared = registered?.prepare(properties)
             exact?.validateChange(id, properties, layers::nodeProperty)
+            keptTypes.endBefore(properties) { layers.nodeProperty(id, it) }
             layers.promoteNode(id)
             if (prepared == null) active.setNodeProperties(id, properties)
             else active.nodeRows.setCaptured(id, prepared.apply({ active.nodeRows.capturedProperty(id, it) },
@@ -211,6 +213,7 @@ public class LayeredStorageImpl(
             // copy would resurrect the frozen one, so the frozen guard runs first.
             if (layers.frozen?.containsNode(id) == true) throw FrozenLayerModificationException(id.toString())
             if (!active.containsNode(id)) throw EntityNotExistException(id.toString())
+            keptTypes.end()
             exact?.let { index ->
                 (active.outEdges[id].orEmpty() + active.inEdges[id].orEmpty()).forEach(index::remove)
             }
@@ -355,6 +358,7 @@ public class LayeredStorageImpl(
             val selected = properties.filterKeys { it == projection.kindProperty || it == projection.keyProperty }
             exact?.validateChange(id, selected.mapValues { it.value?.snapshot() }, layers::nodeProperty)
         }
+        keptTypes.endBefore(properties) { layers.nodeContent(id, it) }
         layers.promoteNode(id)
         active.nodeRows.setCaptured(id, prepared.apply({ active.nodeRows.capturedProperty(id, it) }, state.symbols))
     }
@@ -651,6 +655,7 @@ public class LayeredStorageImpl(
                     restored = StorageEntityIds(emptySet(), emptySet()),
                     edgeStructuresBefore = removedEdges.associateWith(layers::edgeStructure),
                 )
+            keptTypes.end()
             layers.frozen?.close()
             layers.frozen = null
             active.clear()

@@ -243,7 +243,11 @@ public abstract class AbcMultipleGraph<N : AbcNode, E : AbcEdge>(
             require(storage.hasNodeAt(row) { id }) {
                 "Node $id does not exist at row $row"
             }
-            newNodeObj().also { it.bind(storage, row, id) }
+            // No revert notice reaches an object outside the cache, so it keeps no type.
+            newNodeObj().also {
+                it.bind(storage, row, id)
+                it.keepNoType()
+            }
         }
 
     override fun containNode(whoseID: NodeID): Boolean = withCache { cache.containsNode(whoseID) }
