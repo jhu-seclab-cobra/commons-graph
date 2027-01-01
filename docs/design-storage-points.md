@@ -11,9 +11,16 @@
 
 ### EntityPointIndex
 
-An ordinary type or property read that a Write buffer answers takes no lock. Otherwise the underlying
-`StorageAccess` holds its [exclusive guard](design-storage-capabilities.md#read-scope) once across the lookup,
-including the existence check, any required Edge structure and Property family selection. An outer hold suffices.
+`getNodeProperty`, `hasNodeProperty`, `getEdgeProperty(id, name)` and `hasEdgeProperty(id, name)` select the Write
+buffer first and take no lock when it answers. A property they leave to the underlying storage takes the
+[exclusive guard](design-storage-capabilities.md#read-scope) once, after the logical ID is translated. That one hold
+covers the existence check, any required Edge structure, the Property family selection and the value.
+
+`getNodeContent`, `getEdgeContent` and `getEdgeProperty(id, name, layer)` take the guard before they select a buffer, so
+they hold it once even when a buffer answers. A thread without a hold enters them through a
+[critical section](design-storage-concurrency.md#storage-critical-section), which releases the guard on a stack
+overflow. For every point read an outer hold of the thread suffices, including the hold of a Read scope.
+
 An explicit property edit, including a removal, supplies the same result under either family selection.
 For an inherited member, a buffered anchor selects the Active layer. Without such an edit the underlying
 Layered Storage applies its own family rules.
