@@ -1,6 +1,5 @@
 package edu.jhu.cobra.commons.graph.storage
 
-import edu.jhu.cobra.commons.graph.EntityNotExistException
 import edu.jhu.cobra.commons.value.IValue
 
 // Design: docs/design-storage.md#layeredstorageimpl
@@ -62,13 +61,15 @@ internal class FrozenLayer private constructor(
         else storage.getEdgeProperty(it, name)?.let(::LegacyProperty)
     }
 
-    fun nodeContent(globalId: Int, name: String): PropertyValue? {
-        val local = nodeGlobalToLocal[globalId] ?: throw EntityNotExistException(globalId)
+    /** The frozen property of a node; the result of [missing] when the node is not frozen. */
+    inline fun nodeContent(globalId: Int, name: String, missing: () -> PropertyValue?): PropertyValue? {
+        val local = nodeGlobalToLocal[globalId] ?: return missing()
         return if (storage is NativeStorageImpl) storage.nodeContent(local, name)
         else storage.getNodeProperty(local, name)?.let { value -> LegacyProperty(value) }
     }
 
-    inline fun edgeContent(globalId: Int, name: String, missing: () -> PropertyValue? = { null }): PropertyValue? {
+    /** The frozen property of an edge; the result of [missing] when the edge is not frozen. */
+    inline fun edgeContent(globalId: Int, name: String, missing: () -> PropertyValue?): PropertyValue? {
         val local = edgeGlobalToLocal[globalId] ?: return missing()
         return if (storage is NativeStorageImpl) storage.edgeContent(local, name)
         else storage.getEdgeProperty(local, name)?.let { value -> LegacyProperty(value) }
