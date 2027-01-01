@@ -6,47 +6,99 @@ import edu.jhu.cobra.commons.graph.GraphFixtures.TestNode
 import edu.jhu.cobra.commons.graph.GraphWrite.Companion.atomic
 import edu.jhu.cobra.commons.graph.IEntity
 import edu.jhu.cobra.commons.graph.Kind
-import edu.jhu.cobra.commons.graph.MergeConflictException
 import edu.jhu.cobra.commons.graph.TypeProperty
 import edu.jhu.cobra.commons.value.IValue
+import edu.jhu.cobra.commons.value.ListVal
 import edu.jhu.cobra.commons.value.NullVal
+import edu.jhu.cobra.commons.value.StrVal
 import edu.jhu.cobra.commons.value.strVal
+import java.util.EnumMap
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 internal class PointReadComparisonTest {
     @Test
     fun `should match independent point selection and ordered reads after every operation`() {
-        repeat(100) { seed ->
+        val reached = EnumMap<ReadBranch, Int>(ReadBranch::class.java)
+        repeat(SEEDS) { seed ->
             val random = Random(seed)
-            val family = if (seed % 2 == 0) EdgePropertyFamilies("link", "input:", "members") else null
-            val expected = History(family)
-            val actual = History(family)
-            val reference = SeparateReads(expected)
-            repeat(2_000) { step ->
+            val expected = History(seed)
+            val actual = History(seed)
+            val reference = SeparateReads(expected.view, expected.base, expected.layers, reached)
+            val direct = DirectFieldReads(actual.view)
+            expected.readRestored(reference, reference)
+            actual.readRestored(actual.view, direct)
+            repeat(STEPS) { step ->
                 val operation = Operation(step, random)
-                assertEquals(expected.applyOperation(operation), actual.applyOperation(operation))
-                val query = operation.query(expected)
+                val label = "seed=$seed step=$step operation=$operation"
+                assertEquals(expected.applyOperation(operation), actual.applyOperation(operation), label)
+                assertEquals(expected.takeRestored(), actual.takeRestored(), label)
+                val query = operation.query(expected, random)
                 assertEquals(
-                    expected.results(reference, query),
-                    actual.results(actual.view, query),
-                    "seed=$seed step=$step query=$query",
+                    expected.results(reference, reference, query),
+                    actual.results(actual.view, direct, query),
+                    "$label query=$query",
                 )
             }
             expected.base.close()
             actual.base.close()
         }
+        println(ReadBranch.entries.joinToString("\n") { "$it=${reached[it] ?: 0}" })
+        assertEquals(emptyList(), ReadBranch.entries.filter { it !in reached }, "branches no seed reached")
+    }
+
+    @Test
+    fun `should reject every property of an edge deleted in the buffer that added it`() {
+        val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
+        view.bindPropertyFamilies(families)
+        view.openBuffer()
+        val node = view.addNode()
+        val edge = view.addEdge(node, node, "link", mapOf("members" to "a".strVal, "input:a" to "a".strVal))
+        view.atomic { view.deleteEdge(edge) }
+        for (name in names) {
+            assertFailsWith<EntityNotExistException>(name) { view.getEdgeProperty(edge, name) }
+            assertFailsWith<EntityNotExistException>(name) { view.hasEdgeProperty(edge, name) }
+        }
+    }
+
+    private companion object {
+        const val SEEDS = 100
+        const val STEPS = 33 * CYCLE
     }
 }
 
+// The steps after which every buffer is closed again.
+private const val CYCLE = 60
+
 private val names = listOf("kind", "p", "members", "input:a", "input:b")
 private val field = TypeProperty<IEntity, Kind>("kind", Kind.SOURCE)
+private val families = EdgePropertyFamilies("link", "input:", "members")
+private val members = IndexedPropertyKey("members", "input:", String::class, InputCodec, edgeTag = "link")
+
+private object InputCodec : IndexedPropertyCodec<String> {
+    override fun capture(value: String): String = value
+
+    override fun decode(value: IValue): String = (value as? StrVal)?.core ?: value.toString()
+
+    override fun encode(value: String): IValue = StrVal(value)
+
+    override fun cellName(first: String, second: String): String = "input:$second"
+
+    override fun cellAddress(name: String): Pair<String, String> = "input" to name.removePrefix("input:")
+
+    override fun decodeMembers(value: IValue): List<String> =
+        if (value is ListVal) value.map(::decode) else listOf(decode(value))
+
+    override fun encodeMembers(members: List<String>): IValue = ListVal(members.map(::StrVal))
+}
 
 private data class Query(val node: Int, val edge: Int, val name: String)
 
-private class Operation(val step: Int, private val random: Random) {
-    val choice = random.nextInt(8)
+private class Operation(val step: Int, random: Random) {
+    val choice = random.nextInt(10)
+    private val pick = random.nextInt(1 shl 16)
     val tag = if (random.nextBoolean()) "link" else "other"
     val name = names.random(random)
     val value = when (random.nextInt(5)) {
@@ -57,180 +109,179 @@ private class Operation(val step: Int, private val random: Random) {
     val edits = mapOf(name to value)
     val row = mapOf("kind" to Kind.SINK.name.strVal, "input:a" to "a".strVal, "members" to "a".strVal)
 
-    fun query(history: History): Query {
+    /** The ID of [ids] this operation works on, or [last] when there is none. */
+    fun target(ids: Set<Int>, last: Int): Int = if (ids.isEmpty()) last else ids.elementAt(pick % ids.size)
+
+    fun query(history: History, random: Random): Query {
         val view = history.view
-        val node = view.nodeIDs.random(random)
+        val node = if (random.nextBoolean()) history.node else view.nodeIDs.random(random)
         val edge = if (random.nextBoolean()) history.edge else view.edgeIDs.randomOrNull(random) ?: history.edge
         return Query(node, edge, names.random(random))
     }
+
+    override fun toString(): String = "choice=$choice pick=$pick tag=$tag $name=$value"
 }
 
-private class History(family: EdgePropertyFamilies?) {
-    val layers = LayeredStorageImpl(StorageSchema(emptyList()))
-    val base = StorageAccess(layers)
+// The result of [read], or the class and message of the exception it throws.
+private inline fun outcome(read: () -> Any?): Any? = try {
+    read()
+} catch (failure: Exception) {
+    failure.javaClass to failure.message
+}
+
+private class History(seed: Int) {
+    private val schema = StorageSchema(if (seed / 2 % 2 == 0) listOf(members) else emptyList())
+    val layers = LayeredStorageImpl(schema)
+    private val access = StorageAccess(layers)
+    val base: LayeredContentStorage =
+        if (seed / 4 % 2 == 0) access else object : LayeredContentStorage by access {}
     val view = InterpretationStorage(base, ::graphWriteMerge)
     private val first = view.addNode()
     private val second = view.addNode()
+
+    /** The node and the edge the last operation on a node or an edge added, edited or deleted. */
+    var node = second
+        private set
     var edge = view.addEdge(first, second, "link", mapOf("input:a" to "base".strVal))
-    private var node = second
+        private set
+
     private lateinit var parent: HoldableBuffer
     private lateinit var child: WriteBuffer
+    private lateinit var other: HoldableBuffer
+    private var parentEdge = edge
+    private var childCommitted = false
+    private val restored = ArrayList<Any?>()
 
     init {
-        family?.let(view::bindPropertyFamilies)
+        if (seed % 2 == 0) view.bindPropertyFamilies(families)
     }
 
-    // Save the initial rows and a later group of edits. Each cycle returns to those rows to bound the graph.
-    fun applyOperation(op: Operation): String? {
-        if (op.step == 0 || op.step == 30) {
-            base.freeze()
-            return null
+    /** Reads every edge a revert of the view restores from inside its notice. */
+    fun readRestored(reads: IStorage, fields: FieldReads) {
+        view.addRevertListener { notice ->
+            val ids = notice.restored.edges
+            view.withRestoredEdges(ids) { ids.forEach { restored.add(edgeResults(reads, fields, it)) } }
         }
-        when (op.step % 40) {
-            7 -> parent = view.openBuffer(ReferenceEnumerationFixture())
-            8 -> node = view.addNode(op.row)
-            9 -> edge = view.addEdge(first, node, op.tag, op.row)
-            12 -> child = view.openBuffer()
-            16 -> finishChild(op)
+    }
+
+    fun takeRestored(): List<Any?> = restored.toList().also { restored.clear() }
+
+    /**
+     * Saves the initial rows and a later group of edits. Each cycle opens two outermost buffers, holds both, ends
+     * both and returns to the saved rows, which bounds the graph.
+     */
+    fun applyOperation(op: Operation): Any? = outcome {
+        if (op.step == 6 || op.step == 45) base.freeze()
+        else when (val step = op.step % CYCLE) {
+            7, 8, 9 -> startParent(step, op)
+            12, 13, 16 -> changeChild(step, op)
             20 -> parent.hold()
-            21 -> if (op.choice < 4) return publish() else view.retire(listOf(parent), emptyList())
-            28, 39 -> base.atomic { base.clearActiveLayer() }
-            35 -> replaceOrDelete(op)
+            24 -> other = view.openBuffer(ReferenceEnumerationFixture())
+            28 -> other.hold()
+            31 -> if (childCommitted) view.retire(listOf(child), emptyList())
+            32 -> finishHeld(op)
+            39, 59 -> base.atomic { base.clearActiveLayer() }
             else -> randomOperation(op)
         }
-        return null
-    }
-
-    private fun finishChild(op: Operation) {
-        if (op.choice < 4) child.commit() else child.discard()
-    }
-
-    private fun replaceOrDelete(op: Operation) {
-        if (view.containsEdge(edge)) view.atomic { view.deleteEdge(edge) } else addEdge(op)
-    }
-
-    private fun publish(): String? = try {
-        view.publish(listOf(parent))
         null
-    } catch (conflict: MergeConflictException) {
-        // Duplicate triples can carry incompatible values. Compare the rejection and release the held writes.
-        parent.discard()
-        checkNotNull(conflict.message)
+    }
+
+    private fun startParent(step: Int, op: Operation) {
+        when (step) {
+            7 -> parent = view.openBuffer(ReferenceEnumerationFixture())
+            8 -> node = view.addNode(op.row)
+            else -> parentEdge = view.addEdge(first, node, op.tag, op.row).also { edge = it }
+        }
+    }
+
+    private fun changeChild(step: Int, op: Operation) {
+        when (step) {
+            12 -> child = view.openBuffer()
+            13 -> deleteEdge(if (op.choice < 7) parentEdge else op.target(view.edgeIDs, edge))
+            else -> {
+                childCommitted = op.choice < 6
+                if (childCommitted) child.commit() else child.discard()
+            }
+        }
+    }
+
+    private fun finishHeld(op: Operation) {
+        if (op.choice >= 5) {
+            view.retire(listOf(parent, other), emptyList())
+            return
+        }
+        try {
+            view.publish(listOf(parent, other))
+        } catch (failure: Exception) {
+            // The writes cannot merge with the stored values. Release them and compare the rejection.
+            other.discard()
+            parent.discard()
+            throw failure
+        }
     }
 
     private fun randomOperation(op: Operation) {
         when (op.choice) {
             0 -> node = view.addNode(op.row)
-            1 -> addEdge(op)
-            2, 3 -> view.atomic { view.setNodeProperties(if (view.containsNode(node)) node else first, op.edits) }
-            4, 5 -> if (view.containsEdge(edge)) view.atomic { view.setEdgeProperties(edge, op.edits) } else addEdge(op)
-            6 -> view.setMeta(op.name, op.value)
-            else -> view.getNodeProperty(first, op.name)
+            1 -> edge = view.addEdge(first, if (view.containsNode(node)) node else second, op.tag, op.row)
+            2, 3 -> {
+                node = op.target(view.nodeIDs, node)
+                view.atomic { view.setNodeProperties(node, op.edits) }
+            }
+            4, 5 -> {
+                edge = op.target(view.edgeIDs, edge)
+                view.atomic { view.setEdgeProperties(edge, op.edits) }
+            }
+            6 -> view.atomic { view.setEdgeProperties(edge, op.edits) }
+            7 -> deleteEdge(op.target(view.edgeIDs, edge))
+            8 -> if (node != first && node != second) view.atomic { view.deleteNode(node) }
+            else -> view.setMeta(op.name, op.value)
         }
     }
 
-    private fun addEdge(op: Operation) {
-        val target = if (view.containsNode(node)) node else second
-        edge = view.addEdge(first, target, op.tag, op.row)
+    private fun deleteEdge(id: Int) {
+        edge = id
+        view.atomic { view.deleteEdge(id) }
     }
 
-    fun results(reads: IStorage, query: Query): List<Any?> {
+    fun results(reads: IStorage, fields: FieldReads, query: Query): List<Any?> {
         val (id, selected, name) = query
         val node = TestNode().apply { bind(reads, id, "n") }
         val edge = TestEdge().apply { bind(reads, selected, "a", "b", "link") }
         return listOf(
-            field.get(node), node[name], name in node,
+            outcome { field.get(node) }, outcome { node[name] }, outcome { name in node },
+            outcome { reads.getNodeProperties(id).toList() }, outcome { reads.hasNodeProperty(id, name) },
+            outcome { fields.nodeContent(id, name) },
             outcome { field.get(edge) }, outcome { edge[name] }, outcome { name in edge },
-            reads.containsNode(id), reads.containsEdge(selected), outcome { reads.getEdgeStructure(selected) },
-            reads.nodeIDs.toList(), reads.edgeIDs.toList(), reads.getNodeProperties(id).toList(),
-            outcome { reads.getEdgeProperties(selected).toList() },
-            reads.hasActiveEdgeProperty(selected, name),
-            StorageLayer.entries.map { reads.edgeProperty(selected, name, it) },
-            StorageLayer.entries.map { reads.edgeRow(selected, it)?.toList() },
+            reads.containsNode(id), reads.nodeIDs.toList(), reads.edgeIDs.toList(),
+            edgeResults(reads, fields, selected),
             reads.metaNames.toList(), reads.getMeta(name),
-            reads.getIncomingEdges(id).toList(), reads.getOutgoingEdges(first).toList(),
-            reads.getIncomingEdges(id, "link").toList(), reads.getOutgoingEdges(first, "link").toList(),
-            reads.getIncomingEdges(id, setOf("link", "other")).toList(),
+            outcome { reads.getIncomingEdges(id).toList() }, reads.getOutgoingEdges(first).toList(),
+            outcome { reads.getIncomingEdges(id, "link").toList() }, reads.getOutgoingEdges(first, "link").toList(),
+            outcome { reads.getIncomingEdges(id, setOf("link", "other")).toList() },
             reads.getOutgoingEdges(first, setOf("other", "link")).toList(),
-            reads.getEdges(first, id).toList(), reads.getEdges(first, id, "link").toList(),
-            reads.findEdge(first, id), reads.findEdge(first, id, "link"),
-            view.supplied.incomingEdges(id).value.toList(), view.supplied.outgoingEdges(first).value.toList(),
-            view.supplied.edgesBetween(first, id).value.toList(),
+            outcome { reads.getEdges(first, id).toList() }, outcome { reads.getEdges(first, id, "link").toList() },
+            outcome { reads.findEdge(first, id) }, outcome { reads.findEdge(first, id, "link") },
+            outcome { view.supplied.incomingEdges(id).value.toList() },
+            view.supplied.outgoingEdges(first).value.toList(),
+            outcome { view.supplied.edgesBetween(first, id).value.toList() },
         )
     }
 
-    private inline fun outcome(read: () -> Any?): Any? = try {
-        read()
-    } catch (missing: EntityNotExistException) {
-        missing::class
-    }
-}
-
-// Keep the separate lookups and use the independent IValue layer selectors for these unregistered fields.
-private class SeparateReads(history: History) : IStorage by history.view, LayerReads by history.view {
-    private val view = history.view
-    private val base = history.base
-    private val layers = history.layers
-    private val points = StorageProbe(view, base, emptyList()).stack.points
-    private val nodes = overlay("nodes")
-    private val edges = overlay("edges")
-
-    private fun overlay(name: String): OverlayEntities {
-        val field = InterpretationStorage::class.java.getDeclaredField(name)
-        field.isAccessible = true
-        return field.get(view) as OverlayEntities
-    }
-
-    override fun getEdgeStructure(id: Int): IStorage.EdgeStructure =
-        edges.structureIn(id, nodes.ids, base, points.rows(true, id)) {}
-
-    override fun getNodeProperty(id: Int, name: String): IValue? = point(nodes, id, name)
-
-    override fun hasNodeProperty(id: Int, name: String): Boolean = getNodeProperty(id, name) != null
-
-    override fun getEdgeProperty(id: Int, name: String): IValue? {
-        val family = base.propertyFamilies ?: return point(edges, id, name)
-        val tag = points.segment(true, id, null)?.structures?.get(id)?.tag
-            ?: edges.ids.baseOf(id)?.takeIf(base::containsEdge)?.let { base.getEdgeStructure(it).tag }
-        val anchor = tag?.let { family.anchor(it, name) }
-        if (anchor != null && hasActiveEdgeProperty(id, anchor)) return active(id, name)
-        return point(edges, id, name)
-    }
-
-    override fun hasEdgeProperty(id: Int, name: String): Boolean = getEdgeProperty(id, name) != null
-
-    private fun point(overlay: OverlayEntities, id: Int, name: String): IValue? {
-        val entity = points.entity(overlay === edges, id)
-        val presence = entity?.newestPresence()
-        val selected = entity?.newest(name)
-        if (presence != null && (selected == null || presence.pointOrder >= selected.pointOrder)) {
-            val writes = overlay.writesOf(presence)
-            if (id in writes.deleted) throw EntityNotExistException(id)
-            return writes.added[id]?.get(name)?.snapshot()
-        }
-        if (selected != null) return overlay.writesOf(selected).changed[id]?.get(name)?.snapshot()
-        val stored = overlay.ids.baseOrThrow(id)
-        if (overlay === nodes) return layers.getNodeProperty(stored, name)
-        if (!base.containsEdge(stored)) throw EntityNotExistException(stored)
-        return layers.getEdgeProperty(stored, name, StorageLayer.VISIBLE)
-    }
-
-    override fun getEdgeProperty(id: Int, name: String, layer: StorageLayer): IValue? =
-        when (layer) {
-            StorageLayer.VISIBLE -> if (containsEdge(id)) getEdgeProperty(id, name) else null
-            StorageLayer.FROZEN -> edges.ids.baseOf(id)?.let { layers.getEdgeProperty(it, name, layer) }
-            StorageLayer.ACTIVE -> active(id, name)
-        }
-
-    private fun active(id: Int, name: String): IValue? {
-        val entity = points.entity(true, id)
-        val presence = entity?.newestPresence()
-        val selected = entity?.newest(name)
-        return when {
-            presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) ->
-                presence.edges.added[id]?.get(name)?.snapshot()
-            selected != null -> selected.edges.changed[id]?.get(name)?.snapshot()
-            else -> edges.ids.baseOf(id)?.let { layers.getEdgeProperty(it, name, StorageLayer.ACTIVE) }
-        }
+    private fun edgeResults(reads: IStorage, fields: FieldReads, id: Int): List<Any?> {
+        val run = fields.edgeRun(id)
+        return listOf(
+            id, reads.containsEdge(id), outcome { reads.getEdgeStructure(id) },
+            outcome { reads.getEdgeProperties(id).toList() },
+            StorageLayer.entries.map { layer -> outcome { reads.edgeRow(id, layer)?.toList() } },
+            names.map { name ->
+                listOf(
+                    outcome { reads.getEdgeProperty(id, name) }, outcome { reads.hasEdgeProperty(id, name) },
+                    outcome { run(name) }, outcome { reads.hasActiveEdgeProperty(id, name) },
+                    StorageLayer.entries.map { layer -> outcome { reads.edgeProperty(id, name, layer) } },
+                    StorageLayer.entries.map { layer -> outcome { fields.edgeContent(id, name, layer) } },
+                )
+            },
+        )
     }
 }
