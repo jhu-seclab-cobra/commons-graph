@@ -37,7 +37,7 @@ internal class RelationReads(
         groups: Set<String>?,
         direction: EdgeDirection,
     ): Set<Int> =
-        base.criticalSection {
+        base.readPoint {
             if (!nodes.contains(id)) throw EntityNotExistException(id)
             val stored = base.storedAdjacency(id, groups, direction, nodeIds, edgeIds)
             foldAdjacency(
@@ -56,7 +56,7 @@ internal class RelationReads(
         group: String,
         direction: EdgeDirection,
     ): Set<Int> =
-        base.criticalSection {
+        base.readPoint {
             if (!nodes.contains(id)) throw EntityNotExistException(id)
             val storedId = nodeIds.baseOf(id)
             val stored: MutableSet<Int> =
@@ -89,8 +89,8 @@ internal class RelationReads(
     }
 
     // Re-read the physical first row every time; only a deleted first row needs the O(M) matching snapshot.
-    fun find(src: Int, dst: Int, tag: String? = null): Int? = base.criticalSection {
-        if (!nodes.contains(src) || !nodes.contains(dst)) return@criticalSection null
+    fun find(src: Int, dst: Int, tag: String? = null): Int? = base.readPoint {
+        if (!nodes.contains(src) || !nodes.contains(dst)) return@readPoint null
         val source = nodeIds.baseOf(src)
         val target = nodeIds.baseOf(dst)
         val first = if (source == null || target == null) null
@@ -98,8 +98,8 @@ internal class RelationReads(
         if (first != null) {
             val logical = edgeIds.logicalOf(first)
             val presence = points.segment(edge = true, id = logical, name = null)?.edges?.presence(logical)
-            if (presence != false) return@criticalSection logical
-            return@criticalSection between(src, dst, tag).firstOrNull()
+            if (presence != false) return@readPoint logical
+            return@readPoint between(src, dst, tag).firstOrNull()
         }
         foldRelations(LinkedHashSet(), points.relationEffects.relations(EdgeRelationKey(src, dst, tag))) {}.firstOrNull()
     }
@@ -109,8 +109,8 @@ internal class RelationReads(
         dst: Int,
         tag: String?,
     ): Set<Int> =
-        base.criticalSection {
-            if (!nodes.contains(src) || !nodes.contains(dst)) return@criticalSection emptySet()
+        base.readPoint {
+            if (!nodes.contains(src) || !nodes.contains(dst)) return@readPoint emptySet()
             foldRelations(
                 base.storedEdgesBetween(src, dst, tag, nodeIds, edgeIds),
                 points.relationEffects.relations(EdgeRelationKey(src, dst, tag)),

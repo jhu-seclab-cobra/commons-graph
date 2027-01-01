@@ -19,7 +19,12 @@ covers the existence check, any required Edge structure, the Property family sel
 `getNodeContent`, `getEdgeContent` and `getEdgeProperty(id, name, layer)` take the guard before they select a buffer, so
 they hold it once even when a buffer answers. A thread without a hold enters them through a
 [critical section](design-storage-concurrency.md#storage-critical-section), which releases the guard on a stack
-overflow. For every point read an outer hold of the thread suffices, including the hold of a Read scope.
+overflow. Over a lock that reports no hold count they run as plain reads, whose release can fail on a stack overflow.
+For every point read an outer hold of the thread suffices, including the hold of a Read scope.
+
+`getNodeContents`, `getEdgeContents`, the adjacency, pair and exact reads of [Relation selection](#relation-selection),
+`SuppliedReads.edgesBetween`, `getNodeRowKind`, `getEdgeRowKind`, `workSnapshot` and `bufferedCounts` take the guard
+once in the same way and reuse an outer hold, so they also run inside a Read scope.
 
 An explicit property edit, including a removal, supplies the same result under either family selection.
 For an inherited member, a buffered anchor selects the Active layer. Without such an edit the underlying

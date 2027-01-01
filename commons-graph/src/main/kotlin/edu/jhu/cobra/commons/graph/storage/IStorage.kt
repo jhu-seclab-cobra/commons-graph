@@ -240,27 +240,27 @@ public interface IStorage : Flushable {
     public val tagGroup: (String) -> String get() = IDENTITY_TAG_GROUP
 
     /** A copy of incoming IDs whose immutable tag belongs to [group], in full-adjacency order. */
-    public fun getIncomingEdges(id: Int, group: String): Set<Int> = criticalSection {
+    public fun getIncomingEdges(id: Int, group: String): Set<Int> = readPoint {
         getIncomingEdges(id).filterTo(LinkedHashSet()) { tagGroup(getEdgeStructure(it).tag) == group }
     }
 
     /** A copy of outgoing IDs whose immutable tag belongs to [group], in full-adjacency order. */
-    public fun getOutgoingEdges(id: Int, group: String): Set<Int> = criticalSection {
+    public fun getOutgoingEdges(id: Int, group: String): Set<Int> = readPoint {
         getOutgoingEdges(id).filterTo(LinkedHashSet()) { tagGroup(getEdgeStructure(it).tag) == group }
     }
 
     /** Copies incoming IDs selected by any group, in full-adjacency order. */
-    public fun getIncomingEdges(id: Int, groups: Set<String>): Set<Int> = criticalSection {
+    public fun getIncomingEdges(id: Int, groups: Set<String>): Set<Int> = readPoint {
         getIncomingEdges(id).filterTo(LinkedHashSet()) { tagGroup(getEdgeStructure(it).tag) in groups }
     }
 
     /** Copies outgoing IDs selected by any group, in full-adjacency order. */
-    public fun getOutgoingEdges(id: Int, groups: Set<String>): Set<Int> = criticalSection {
+    public fun getOutgoingEdges(id: Int, groups: Set<String>): Set<Int> = readPoint {
         getOutgoingEdges(id).filterTo(LinkedHashSet()) { tagGroup(getEdgeStructure(it).tag) in groups }
     }
 
     /** Copies the matching pair's IDs in adjacency order; null [tag] selects every complete tag. */
-    public fun getEdges(src: Int, dst: Int, tag: String? = null): Set<Int> = criticalSection {
+    public fun getEdges(src: Int, dst: Int, tag: String? = null): Set<Int> = readPoint {
         if (!containsNode(src) || !containsNode(dst)) emptySet() else getOutgoingEdges(src).filterTo(LinkedHashSet()) {
             val edge = getEdgeStructure(it)
             edge.dst == dst && (tag == null || edge.tag == tag)
@@ -268,14 +268,14 @@ public interface IStorage : Flushable {
     }
 
     /** An edge between two endpoints, or null when absent. */
-    public fun findEdge(src: Int, dst: Int): Int? = criticalSection {
+    public fun findEdge(src: Int, dst: Int): Int? = readPoint {
         if (!containsNode(src) || !containsNode(dst)) null else getOutgoingEdges(src).firstOrNull {
             getEdgeStructure(it).dst == dst
         }
     }
 
     /** The first edge with the complete triple, or null when either endpoint or the edge is absent. */
-    public fun findEdge(src: Int, dst: Int, tag: String): Int? = criticalSection {
+    public fun findEdge(src: Int, dst: Int, tag: String): Int? = readPoint {
         if (!containsNode(src) || !containsNode(dst)) null else getOutgoingEdges(src).firstOrNull {
             getEdgeStructure(it).let { edge -> edge.dst == dst && edge.tag == tag }
         }

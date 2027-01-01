@@ -3,7 +3,7 @@ package edu.jhu.cobra.commons.graph
 import edu.jhu.cobra.commons.graph.AbcMultipleGraph.Companion.PROP_NODE_ID
 import edu.jhu.cobra.commons.graph.poset.LABEL_PROP
 import edu.jhu.cobra.commons.graph.storage.IStorage
-import edu.jhu.cobra.commons.graph.storage.criticalSection
+import edu.jhu.cobra.commons.graph.storage.readPoint
 import edu.jhu.cobra.commons.value.StrVal
 
 // Design: docs/design-graph.md#abcmultiplegraph
@@ -19,7 +19,7 @@ public fun IStorage.getNodeId(storageId: Int): NodeID =
     lookupNodeId(storageId) ?: error("Storage row $storageId misses $PROP_NODE_ID")
 
 /** Classifies node row [storageId]. A row with neither a Node ID nor a Label raises [IllegalStateException]. */
-public fun IStorage.getNodeRowKind(storageId: Int): RowKind = criticalSection {
+public fun IStorage.getNodeRowKind(storageId: Int): RowKind = readPoint {
     when {
         lookupNodeId(storageId) != null -> RowKind.GRAPH_NODE
         getNodeProperty(storageId, LABEL_PROP) is StrVal -> RowKind.OTHER
@@ -31,7 +31,7 @@ public fun IStorage.getNodeRowKind(storageId: Int): RowKind = criticalSection {
 }
 
 /** Classifies edge row [edgeId]. Unknown or mismatched endpoint kinds raise [IllegalStateException]. */
-public fun IStorage.getEdgeRowKind(edgeId: Int): RowKind = criticalSection {
+public fun IStorage.getEdgeRowKind(edgeId: Int): RowKind = readPoint {
     val (src, dst) = getEdgeStructure(edgeId)
     val kind = getNodeRowKind(src)
     check(kind == getNodeRowKind(dst)) { "Storage edge $edgeId joins a graph node and a label row" }

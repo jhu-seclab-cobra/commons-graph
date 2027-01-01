@@ -84,7 +84,7 @@ public class SuppliedReads internal constructor(
         dst: Int,
         tag: String? = null,
     ): Supplied<Set<Int>> =
-        base.criticalSection {
+        base.readPoint {
             supply { observe ->
                 if (!nodes.containsIn(src, stack.points.suppliedRows(edge = false, id = src), observe) ||
                     !nodes.containsIn(dst, stack.points.suppliedRows(edge = false, id = dst), observe)

@@ -56,6 +56,8 @@ internal enum class ReadBranch {
     LAYER_FROZEN,
     LAYER_FROZEN_UNSTORED_EDGE,
     LAYER_ACTIVE_ADDED,
+    LAYER_ACTIVE_ADDED_AND_DELETED,
+    LAYER_ACTIVE_DELETED,
     LAYER_ACTIVE_EDITED,
     LAYER_ACTIVE_STORED,
 
@@ -175,9 +177,21 @@ internal class SeparateReads(
         val selected = entity?.newest(name)
         return when {
             presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) ->
-                presence.edges.added[id]?.get(name)?.snapshot()
+                if (id in presence.edges.deleted) null else presence.edges.added[id]?.get(name)?.snapshot()
             selected != null -> selected.edges.changed[id]?.get(name)?.snapshot()
             else -> edges.ids.baseOf(id)?.let { layered.getEdgeProperty(it, name, StorageLayer.ACTIVE) }
+        }
+    }
+
+    override fun hasActiveEdgeProperty(id: Int, name: String): Boolean {
+        val entity = points.entity(true, id)
+        val presence = entity?.newestPresence()
+        val selected = entity?.newest(name)
+        return when {
+            presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) ->
+                id !in presence.edges.deleted && name in presence.edges.added[id].orEmpty()
+            selected != null -> true
+            else -> edges.ids.baseOf(id)?.let { layered.hasActiveEdgeProperty(it, name) } == true
         }
     }
 
@@ -224,12 +238,18 @@ internal class SeparateReads(
                     if (edges.ids.baseOf(id) == null) ReadBranch.LAYER_FROZEN_UNSTORED_EDGE else ReadBranch.LAYER_FROZEN
                 StorageLayer.ACTIVE -> when {
                     presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) ->
-                        ReadBranch.LAYER_ACTIVE_ADDED
+                        presenceBranch(id, presence.edges)
                     selected != null -> ReadBranch.LAYER_ACTIVE_EDITED
                     else -> ReadBranch.LAYER_ACTIVE_STORED
                 }
             },
         )
+    }
+
+    private fun presenceBranch(id: Int, writes: EntityWrites): ReadBranch = when {
+        id !in writes.deleted -> ReadBranch.LAYER_ACTIVE_ADDED
+        id in writes.added -> ReadBranch.LAYER_ACTIVE_ADDED_AND_DELETED
+        else -> ReadBranch.LAYER_ACTIVE_DELETED
     }
 
     private fun countStoredNode(stored: Int) {

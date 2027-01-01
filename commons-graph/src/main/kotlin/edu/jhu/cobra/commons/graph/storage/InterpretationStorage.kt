@@ -48,10 +48,10 @@ public class InterpretationStorage(
     private val stack = BufferStack(base, nodeIds, edgeIds, reads, ::announce)
 
     /** A fixed snapshot of cumulative work, without retaining any written data. */
-    public fun workSnapshot(): StorageWork = base.criticalSection { StorageWork(stack.work) }
+    public fun workSnapshot(): StorageWork = base.readPoint { StorageWork(stack.work) }
 
     /** Counts the original buffered records, excluding the derived copies used for reads. */
-    public fun bufferedCounts(): BufferedCounts = base.criticalSection {
+    public fun bufferedCounts(): BufferedCounts = base.readPoint {
         val segments = stack.held?.allSegments() ?: stack.segments
         BufferedCounts(
             roots = segments.mapTo(HashSet()) { it.owner.root }.size,
@@ -253,7 +253,7 @@ public class InterpretationStorage(
         name: String,
     ): Boolean = nodes.property(id, name) != null
 
-    override fun getNodeContents(id: Int): ContentMap = criticalSection { nodes.properties(id) }
+    override fun getNodeContents(id: Int): ContentMap = base.readPoint { nodes.properties(id) }
 
     override fun getNodeContent(
         id: Int,
@@ -376,7 +376,7 @@ public class InterpretationStorage(
         name: String,
     ): Boolean = edgeContentValue(id, name) != null
 
-    override fun getEdgeContents(id: Int): ContentMap = criticalSection { edges.properties(id) }
+    override fun getEdgeContents(id: Int): ContentMap = base.readPoint { edges.properties(id) }
 
     override fun getEdgeProperties(id: Int, layer: StorageLayer): Map<String, IValue>? =
         getEdgeContents(id, layer)?.mapValues { it.value.snapshot() }
@@ -390,7 +390,7 @@ public class InterpretationStorage(
         id: Int,
         layer: StorageLayer,
     ): ContentMap? =
-        criticalSection {
+        base.readPoint {
             when (layer) {
                 StorageLayer.VISIBLE -> {
                     if (containsEdge(id)) edges.properties(id) else null
@@ -467,7 +467,7 @@ public class InterpretationStorage(
         val selected = entity?.newest(name)
         return when {
             presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) ->
-                presence.edges.added[id]?.containsKey(name) == true
+                presence.edges.addedRow(id)?.containsKey(name) == true
             selected != null -> true
             else -> edgeIds.baseOf(id)?.let { base.hasActiveEdgeProperty(it, name) } == true
         }
@@ -497,7 +497,7 @@ public class InterpretationStorage(
                     val selected = entity?.newest(name)
                     when {
                         presence != null && (selected == null || presence.pointOrder >= selected.pointOrder) -> {
-                            presence.edges.added[id]?.get(name)
+                            presence.edges.addedRow(id)?.get(name)
                         }
 
                         selected != null -> {
@@ -581,7 +581,7 @@ public class InterpretationStorage(
     override fun getExactOutgoingEdges(source: Int, kind: IValue, key: IValue): Set<Int> =
         getExactOutgoingEdges(source, setOf(kind), key)
 
-    override fun getExactOutgoingEdges(source: Int, kinds: Set<IValue>, key: IValue): Set<Int> = base.criticalSection {
+    override fun getExactOutgoingEdges(source: Int, kinds: Set<IValue>, key: IValue): Set<Int> = base.readPoint {
         checkNotNull(adjacencyProjection) { "No exact adjacency projection was configured" }
         if (!containsNode(source)) throw EntityNotExistException(source)
         val exact = base as ExactAdjacencyReads

@@ -97,6 +97,8 @@ internal class StorageAccessGuard(private val lock: Lock) {
  *
  * A thread that already holds the guard of a [StorageAccess] reuses that hold, also inside a read scope, which rejects
  * a critical section. Every other thread enters a critical section, which keeps the stack that releases the lock.
+ * A [StorageAccess] over a lock that reports no hold count runs a plain read, whose release can fail on a stack
+ * overflow.
  */
 internal inline fun <R> IStorage.readPoint(action: () -> R): R {
     val lock = criticalSectionLock

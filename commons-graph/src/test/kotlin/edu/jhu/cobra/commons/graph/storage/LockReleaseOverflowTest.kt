@@ -40,6 +40,16 @@ internal class LockReleaseOverflowTest {
         checkInNewProcess("edge")
     }
 
+    @Test
+    fun `a node row read of a view that exhausts the stack lets another thread write`() {
+        checkInNewProcess("row")
+    }
+
+    @Test
+    fun `a relation read of a view that exhausts the stack lets another thread write`() {
+        checkInNewProcess("relation")
+    }
+
     /**
      * Runs [OverflowingViewRead] in its own process. Whether a read or the unlock after it needs more stack depends on
      * the methods compiled so far, which the tests that ran before in this process would decide.
@@ -97,13 +107,16 @@ internal class LockReleaseOverflowTest {
 }
 
 /**
- * Repeats one content read of a buffered entity until the stack overflows. Both reads find their result without a
- * deep call, so the overflow can land inside the unlock.
+ * Repeats one read of a buffered entity until the stack overflows. Each read finds its result without a deep call, so
+ * the overflow can land inside the unlock.
  */
 internal object OverflowingViewRead {
     private const val ROUNDS = 6
 
-    /** Reads the node when the first of [arguments] is `node`, otherwise the frozen layer of the edge. */
+    /**
+     * Runs the read the only entry of [arguments] names: `node` a property of the node, `edge` the frozen layer of the
+     * edge, `row` the whole node row, `relation` the edges that leave the node.
+     */
     @JvmStatic
     fun main(arguments: Array<String>) {
         val view = InterpretationStorage(createGraphStorage(), ::graphWriteMerge)
@@ -112,8 +125,13 @@ internal object OverflowingViewRead {
         val edge = view.addEdge(node, node, "loop", mapOf("name" to "buffered".strVal))
         val test = LockReleaseOverflowTest()
         repeat(ROUNDS) {
-            if (arguments.single() == "node") test.checkOverflow(view) { nodeContentUntilOverflow(it, node) }
-            else test.checkOverflow(view) { edgeContentUntilOverflow(it, edge) }
+            when (val read = arguments.single()) {
+                "node" -> test.checkOverflow(view) { nodeContentUntilOverflow(it, node) }
+                "edge" -> test.checkOverflow(view) { edgeContentUntilOverflow(it, edge) }
+                "row" -> test.checkOverflow(view) { nodeRowUntilOverflow(it, node) }
+                "relation" -> test.checkOverflow(view) { outgoingEdgesUntilOverflow(it, node) }
+                else -> error("Unknown read $read")
+            }
         }
     }
 
@@ -125,5 +143,15 @@ internal object OverflowingViewRead {
     private fun edgeContentUntilOverflow(view: InterpretationStorage, edge: Int) {
         view.getEdgeContent(edge, "name", StorageLayer.FROZEN)
         edgeContentUntilOverflow(view, edge)
+    }
+
+    private fun nodeRowUntilOverflow(view: InterpretationStorage, node: Int) {
+        view.getNodeContents(node)
+        nodeRowUntilOverflow(view, node)
+    }
+
+    private fun outgoingEdgesUntilOverflow(view: InterpretationStorage, node: Int) {
+        view.getOutgoingEdges(node)
+        outgoingEdgesUntilOverflow(view, node)
     }
 }

@@ -29,7 +29,7 @@ under the same guard as the physical adjacency. No edge property participates in
 
 Native adjacency preserves insertion order; layered adjacency keeps frozen records before active-only
 records, and promotions do not move a frozen record. The selected overloads use that same order.
-Default implementations on `IStorage` filter full adjacency under `criticalSection`, allowing the
+Default implementations on `IStorage` filter full adjacency under one hold of the Storage's guard, allowing the
 external backend modules to retain their existing representation and linear scan cost.
 
 Native and concurrent storage accept `tagGroup` in construction; layered storage accepts it beside its

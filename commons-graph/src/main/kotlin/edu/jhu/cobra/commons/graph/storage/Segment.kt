@@ -20,6 +20,9 @@ internal class EntityWrites {
             else -> null
         }
 
+    // The row of [id] this segment adds; null when it does not add [id] or deletes it again.
+    fun addedRow(id: Int): Map<String, PropertyValue>? = if (presence(id) == true) added[id] else null
+
     fun isEmpty(): Boolean = added.isEmpty() && changed.isEmpty() && deleted.isEmpty()
 }
 
