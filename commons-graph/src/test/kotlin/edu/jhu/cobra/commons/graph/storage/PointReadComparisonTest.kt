@@ -65,7 +65,7 @@ internal class PointReadComparisonTest {
 
     private companion object {
         const val SEEDS = 100
-        const val STEPS = 33 * CYCLE
+        const val STEPS = 34 * CYCLE
     }
 }
 
