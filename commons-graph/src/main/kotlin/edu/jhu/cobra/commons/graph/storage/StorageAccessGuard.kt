@@ -92,10 +92,16 @@ internal class StorageAccessGuard(private val lock: Lock) {
     }
 }
 
-// A forwarding storage shares its owner's lock. Only a read can reuse it inside a borrowed scope.
+/**
+ * Runs the read [action] under this storage's lock.
+ *
+ * A thread that already holds the guard of a [StorageAccess] reuses that hold, also inside a read scope, which rejects
+ * a critical section. Every other thread enters a critical section, which keeps the stack that releases the lock.
+ */
 internal inline fun <R> IStorage.readPoint(action: () -> R): R {
     val lock = criticalSectionLock
-    return if (lock is StorageAccessGuard.MutationLock) lock.readPoint(action) else criticalSection(action)
+    return if (lock is StorageAccessGuard.MutationLock && lock.holdsOfCurrentThread() != 0) lock.readPoint(action)
+    else criticalSection(action)
 }
 
 // One callback owns each borrowed scope; immutable/captured return values have no scope dependency.
