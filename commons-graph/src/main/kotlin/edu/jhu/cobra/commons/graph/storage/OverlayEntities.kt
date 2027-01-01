@@ -95,9 +95,13 @@ internal class OverlayEntities(
         }
     }
 
-    fun property(
+    fun property(id: Int, name: String): PropertyValue? =
+        selectProperty(id, name) { stored, _ -> base.property(stored, name) }
+
+    inline fun selectProperty(
         id: Int,
         name: String,
+        storedValue: (Int, EntityPointWrites?) -> PropertyValue?,
     ): PropertyValue? {
         val entity = stack.points.entity(edge, id)
         val presence = entity?.newestPresence()
@@ -109,7 +113,7 @@ internal class OverlayEntities(
                 writes.added[id]?.get(name)
             }
             selected != null -> writesOf(selected).changed[id]?.get(name)
-            else -> base.property(ids.baseOrThrow(id), name)
+            else -> storedValue(ids.baseOrThrow(id), entity)
         }
     }
 

@@ -26,7 +26,17 @@ Code: `storage/StorageAccess.kt`
 
 `StorageAccess.getNodeContent`, `getNodeContents`, `getEdgeContent` and `getEdgeContents` select one field or a detached row under the same guard as a scoped read. These operations check the access lifetime and require registered storage. They return the same property values and use the same edge layer selection as the scope. They expose no borrowed reader and run no caller action, so they need no scope or read depth increment.
 
-The adapter holds the storage's reentrant exclusive guard throughout the action on the calling thread. A read inside a graph operation or write reuses the exclusive hold of its thread and still checks the lifetime. With no such hold, an unknown hold count or an enclosing read scope, it acquires the guard. The thread holding that guard owns the read depth and resets it to zero when the outermost read scope exits. After acquiring the guard, a write, freeze, revert, clear, close or compatibility critical-section acquisition checks that depth. An attempt inside a read scope restores the previous hold count and fails before mutation. An attempt on another thread can proceed once it acquires the guard. A caller snapshots selected IDs, exits the scope and then writes. `StorageAccessGuard` implements these checks over the storage's lock, and a `StorageScope` confines one borrowed scope to its entering thread and expires it at exit.
+The adapter holds the storage's reentrant exclusive guard throughout the action on the calling thread.
+An ordinary read reuses a counted hold of that thread, including the hold of a Read scope, and checks the lifetime.
+A nested Read scope takes its own hold inside a Read scope. A first scope can reuse a graph operation's or writer's
+hold. Both ordinary reads and scopes acquire the guard when the hold count is unknown or zero.
+
+Only the holder changes the read depth. Each Read scope increments it on entry and decrements it on every exit.
+A write, Freeze, revert, clear, close or compatibility critical section checks that depth under the guard.
+An attempt inside a Read scope restores the previous hold count and fails before mutation. Another thread can proceed
+once it acquires the guard. A caller snapshots selected IDs, exits the scope and then writes.
+`StorageAccessGuard` checks depth and lifetime. `StorageScope` confines a borrowed scope to its entering thread
+and expires it at exit.
 
 `StorageReadScope` selects node IDs, edge IDs, edge structure, directional Tag group IDs, pair/triple IDs and node/edge/meta properties through the current storage APIs. A missing node in a directional read retains its entity error; absent pair/triple lookup retains empty/null. Borrowed outgoing and incoming iterators preserve the selected storage encounter order. Callback iteration consumes the same iterator within the action. Snapshot collections and copied property content may escape.
 

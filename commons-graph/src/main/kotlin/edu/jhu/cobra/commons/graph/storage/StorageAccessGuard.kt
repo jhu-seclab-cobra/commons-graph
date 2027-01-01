@@ -13,7 +13,11 @@ internal class StorageAccessGuard(private val lock: Lock) {
     // Only the thread holding the storage lock accesses this field.
     private var readDepth = 0
 
-    val mutationLock: Lock = object : HoldCountingLock, Lock by lock {
+    val mutationLock: Lock = MutationLock()
+
+    inner class MutationLock : HoldCountingLock, Lock by lock {
+        inline fun <R> readPoint(action: () -> R): R = this@StorageAccessGuard.read(action)
+
         override fun holdsOfCurrentThread(): Int = lock.holdsOfCurrentThread()
         override fun checkHeldEntry() {
             checkWritable()
@@ -43,9 +47,9 @@ internal class StorageAccessGuard(private val lock: Lock) {
         check(readDepth == 0) { "Mutation inside a read scope" }
     }
 
-    // A graph operation already excludes writers. Explicit nested scopes keep their own holds.
+    // A counted hold excludes writers for the entire read, including reads inside a borrowed scope.
     inline fun <R> read(action: () -> R): R {
-        if (lock.holdsOfCurrentThread() > 0 && readDepth == 0) {
+        if (lock.holdsOfCurrentThread() > 0) {
             checkOpen()
             return action()
         }
@@ -55,15 +59,18 @@ internal class StorageAccessGuard(private val lock: Lock) {
         }
     }
 
-    inline fun <R> readScoped(action: () -> R): R =
-        read {
-            readDepth++
-            try {
-                action()
-            } finally {
-                readDepth--
-            }
+    inline fun <R> readScoped(action: () -> R): R = read {
+        if (readDepth > 0 && lock.holdsOfCurrentThread() > 0) lock.withLock { borrow(action) } else borrow(action)
+    }
+
+    private inline fun <R> borrow(action: () -> R): R {
+        readDepth++
+        try {
+            return action()
+        } finally {
+            readDepth--
         }
+    }
 
     fun <R> write(action: () -> R): R =
         lock.withLock {
@@ -83,6 +90,12 @@ internal class StorageAccessGuard(private val lock: Lock) {
             }
         }
     }
+}
+
+// A forwarding storage shares its owner's lock. Only a read can reuse it inside a borrowed scope.
+internal inline fun <R> IStorage.readPoint(action: () -> R): R {
+    val lock = criticalSectionLock
+    return if (lock is StorageAccessGuard.MutationLock) lock.readPoint(action) else criticalSection(action)
 }
 
 // One callback owns each borrowed scope; immutable/captured return values have no scope dependency.

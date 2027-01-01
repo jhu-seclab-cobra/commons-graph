@@ -11,6 +11,13 @@
 
 ### EntityPointIndex
 
+An ordinary type or property read that a Write buffer answers takes no lock. Otherwise the underlying
+`StorageAccess` holds its [exclusive guard](design-storage-capabilities.md#read-scope) once across the lookup,
+including the existence check, any required Edge structure and Property family selection. An outer hold suffices.
+An explicit property edit, including a removal, supplies the same result under either family selection.
+For an inherited member, a buffered anchor selects the Active layer. Without such an edit the underlying
+Layered Storage applies its own family rules.
+
 Plain entity existence, named properties and whole rows use the same per-entity entries, keyed by entity kind and logical ID. Each entry records presence effects, named property effects and ordered row effects. A newer addition or deletion takes precedence over an older property edit. Values remain in `EntityWrites` under the [stored-content contract](design-storage-fields.md); entries retain segment references and order only.
 
 Adding or changing a property updates its named entry. Segment removal, held projection replacement, retirement and publication remove or rebuild only affected entries. Retirement reindexes a changed segment only while its remaining writes keep it live. Plain row entries reference the folded held-node projection; supplied row entries reference held visible copies with their original owners. Removing or refreshing a segment removes its visibility-specific entries.

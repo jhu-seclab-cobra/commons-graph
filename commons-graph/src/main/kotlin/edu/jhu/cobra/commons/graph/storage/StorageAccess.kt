@@ -246,7 +246,7 @@ public class StorageAccess(
             if (typed == null) {
                 storage.getEdgeProperty(id, name)?.deepCopy()
             } else {
-                typed.visibleContent(id, name)?.snapshot()
+                typed.requiredEdgeContent(id, name)?.snapshot()
             }
         }
 
@@ -255,16 +255,14 @@ public class StorageAccess(
         name: String,
     ): Boolean =
         guard.read {
-            if (typed == null) storage.hasEdgeProperty(id, name) else typed.visibleContent(id, name) != null
+            if (typed == null) storage.hasEdgeProperty(id, name) else typed.requiredEdgeContent(id, name) != null
         }
 
-    private fun LayeredStorageImpl.visibleContent(
-        id: Int,
-        name: String,
-    ): PropertyValue? {
-        if (!containsEdge(id)) throw EntityNotExistException(id)
-        return edgeContent(id, name, StorageLayer.VISIBLE)
-    }
+    internal fun requiredEdgeContent(id: Int, name: String): PropertyValue? =
+        guard.read {
+            if (typed == null && !storage.containsEdge(id)) throw EntityNotExistException(id)
+            registered().requiredEdgeContent(id, name)
+        }
 
     override fun getEdgeProperty(
         id: Int,

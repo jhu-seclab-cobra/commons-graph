@@ -58,10 +58,10 @@ internal class LayerStack(
         else -> throw EntityNotExistException(id.toString())
     }
 
-    fun nodeContent(id: Int, name: String): PropertyValue? = when {
-        active.containsNode(id) -> active.nodeRows.content(id, name)
-        frozen?.containsNode(id) == true -> frozen?.nodeContent(id, name)
-        else -> throw EntityNotExistException(id.toString())
+    fun nodeContent(id: Int, name: String): PropertyValue? {
+        if (active.containsNode(id)) return active.nodeRows.content(id, name)
+        val saved = frozen ?: throw EntityNotExistException(id)
+        return saved.nodeContent(id, name)
     }
 
     fun edgeContents(id: Int, layer: StorageLayer): Map<String, PropertyValue>? {
@@ -76,15 +76,22 @@ internal class LayerStack(
         return if (layer == StorageLayer.ACTIVE) null else frozen?.capturedEdgeRow(id)?.contents()
     }
 
-    fun edgeContent(id: Int, name: String, layer: StorageLayer): PropertyValue? {
-        if (layer == StorageLayer.FROZEN) return frozen?.edgeContent(id, name)
-        if (layer == StorageLayer.VISIBLE && !containsEdge(id)) return null
-        if (layer == StorageLayer.ACTIVE) return if (active.containsEdge(id)) active.edgeContent(id, name) else null
-        if (active.containsEdge(id)) {
-            if (id !in active.promotedEdgeEdits || active.hasEdgeProperty(id, name)) return active.edgeContent(id, name)
-            val anchor = families().anchor(active.edgeEndpoints.getValue(id).tag, name)
-            if (anchor != null && active.hasEdgeProperty(id, anchor) || active.masksFrozenProperty(id, name)) return null
+    fun edgeContent(id: Int, name: String, layer: StorageLayer): PropertyValue? = when (layer) {
+        StorageLayer.FROZEN -> frozen?.edgeContent(id, name)
+        StorageLayer.ACTIVE -> if (active.containsEdge(id)) active.edgeContent(id, name) else null
+        StorageLayer.VISIBLE -> visibleEdgeContent(id, name) { null }
+    }
+
+    inline fun visibleEdgeContent(id: Int, name: String, missing: () -> PropertyValue?): PropertyValue? {
+        val structure = active.edgeEndpoints[id]
+        if (structure == null) {
+            val saved = frozen ?: return missing()
+            if (id in active.deletedEdgeIds) return missing()
+            return saved.edgeContent(id, name, missing)
         }
+        if (id !in active.promotedEdgeEdits || active.hasEdgeProperty(id, name)) return active.edgeContent(id, name)
+        val anchor = families().anchor(structure.tag, name)
+        if (anchor != null && active.hasEdgeProperty(id, anchor) || active.masksFrozenProperty(id, name)) return null
         return frozen?.edgeContent(id, name)
     }
 
@@ -150,13 +157,6 @@ internal class LayerStack(
             null else frozen?.edgeProperty(id, name)
     }
 
-    private fun localActiveEdgeProperty(
-        id: Int,
-        name: String,
-    ): IValue? {
-        return active.explicitEdgeProperty(id, name)
-    }
-
     fun capturedEdgeProperty(id: Int, name: String, layer: StorageLayer): CapturedProperty? = when (layer) {
         StorageLayer.FROZEN -> frozen?.capturedEdgeProperty(id, name)
         StorageLayer.ACTIVE -> if (active.containsEdge(id)) active.capturedEdgeProperty(id, name) else null
@@ -174,7 +174,7 @@ internal class LayerStack(
     ): IValue? =
         when (layer) {
             StorageLayer.VISIBLE -> if (containsEdge(id)) edgeProperty(id, name) else null
-            StorageLayer.ACTIVE -> if (active.containsEdge(id)) localActiveEdgeProperty(id, name) else null
+            StorageLayer.ACTIVE -> if (active.containsEdge(id)) active.explicitEdgeProperty(id, name) else null
             StorageLayer.FROZEN -> frozen?.edgeProperty(id, name)
         }
 

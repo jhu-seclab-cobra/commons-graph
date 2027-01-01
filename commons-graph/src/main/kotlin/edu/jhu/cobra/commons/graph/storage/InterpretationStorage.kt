@@ -258,7 +258,7 @@ public class InterpretationStorage(
     override fun getNodeContent(
         id: Int,
         name: String,
-    ): PropertyValue? = criticalSection { nodes.property(id, name) }
+    ): PropertyValue? = base.readPoint { nodes.property(id, name) }
 
     override fun getNodeProperty(
         id: Int,
@@ -352,9 +352,19 @@ public class InterpretationStorage(
         }
     }
 
-    override fun getEdgeStructure(id: Int): EdgeStructure =
-        retiredImages.restoredImage(id, restoredEdges)?.structure
-            ?: edges.structureIn(id, nodeIds, base, stack.points.rows(true, id)) {}
+    override fun getEdgeStructure(id: Int): EdgeStructure {
+        retiredImages.restoredImage(id, restoredEdges)?.let { return it.structure }
+        val presence = stack.points.segment(true, id, null)
+        if (presence != null) {
+            if (id in presence.edges.deleted) throw EntityNotExistException(id)
+            return checkNotNull(presence.structures[id])
+        }
+        return base.readPoint {
+            val stored = edgeIds.baseOrThrow(id)
+            if (stored != id && !base.containsEdge(stored)) throw EntityNotExistException(id)
+            base.getEdgeStructure(stored).toLogical(nodeIds)
+        }
+    }
 
     override fun getEdgeProperties(id: Int): Map<String, IValue> {
         val row = edges.properties(id)
@@ -408,60 +418,43 @@ public class InterpretationStorage(
     private fun edgeContentValue(
         id: Int,
         name: String,
+        run: EdgePropertyRun? = null,
     ): PropertyValue? {
         val image = retiredImages.restoredImage(id, restoredEdges)
         if (image != null) return image.properties[name]?.value
-        val family = propertyFamilies ?: return edges.property(id, name)
-        return familyValue(id, name, readableTag(id)?.let { family.anchor(it, name) })
+        // Explicit values and removals win in both ACTIVE and VISIBLE. Only inheritance needs a family selection.
+        return edges.selectProperty(id, name) { stored, writes ->
+            if (writes == null && base is StorageAccess) {
+                base.requiredEdgeContent(stored, name)
+            } else {
+                base.readPoint { inheritedEdgeContent(stored, name, writes, run) }
+            }
+        }
     }
 
-    // The tag of the newest buffered structure of edge [id], else of the stored edge; null when neither exists.
-    private fun readableTag(id: Int): String? =
-        stack.points.segment(true, id, null)?.structures?.get(id)?.tag
-            ?: edgeIds.baseOf(id)?.takeIf(base::containsEdge)?.let { base.getEdgeStructure(it).tag }
-
-    // A member of a family whose [anchor] the active layer holds reads the active layer alone.
-    private fun familyValue(
-        id: Int,
+    private fun inheritedEdgeContent(
+        stored: Int,
         name: String,
-        anchor: String?,
-    ): PropertyValue? =
-        if (anchor != null && hasActiveEdgeProperty(id, anchor)) {
-            getEdgeContent(id, name, StorageLayer.ACTIVE)
-        } else {
-            edges.property(id, name)
-        }
+        writes: EntityPointWrites?,
+        run: EdgePropertyRun?,
+    ): PropertyValue? {
+        val family = propertyFamilies ?: return base.edgeContent(stored, name)
+        // The required structure lookup also rejects a missing edge. No second presence lookup is needed.
+        val tag = run?.getTag(stored) ?: base.getEdgeStructure(stored).tag
+        val anchor = family.anchor(tag, name)
+        val local = anchor != null && (writes?.newest(anchor) != null || base.hasActiveEdgeProperty(stored, anchor))
+        return base.edgeContent(stored, name, if (local) StorageLayer.ACTIVE else StorageLayer.VISIBLE)
+    }
 
     /** A reader of edge [id] that reads as [getEdgeProperty], for reads no write or restored-edge scope separates. */
     internal fun edgeProperties(id: Int): (String) -> IValue? = EdgePropertyRun(id)
 
-    private inner class EdgePropertyRun(
-        private val id: Int,
-    ) : (String) -> IValue? {
-        private var resolved = false
-        private var image: AliveEdge<WrittenValue<PropertyValue>>? = null
-        private var family: EdgePropertyFamilies? = null
+    private inner class EdgePropertyRun(private val id: Int) : (String) -> IValue? {
         private var tag: String? = null
 
-        override fun invoke(name: String): IValue? {
-            if (!resolved) resolve()
-            val image = image
-            val family = family
-            val value =
-                when {
-                    image != null -> image.properties[name]?.value
-                    family == null -> edges.property(id, name)
-                    else -> familyValue(id, name, tag?.let { family.anchor(it, name) })
-                }
-            return value?.snapshot()
-        }
+        fun getTag(stored: Int): String = tag ?: base.getEdgeStructure(stored).tag.also { tag = it }
 
-        private fun resolve() {
-            image = retiredImages.restoredImage(id, restoredEdges)
-            family = if (image == null) propertyFamilies else null
-            tag = if (family == null) null else readableTag(id)
-            resolved = true
-        }
+        override fun invoke(name: String): IValue? = edgeContentValue(id, name, this)?.snapshot()
     }
 
     override val propertyFamilies: EdgePropertyFamilies? get() = base.propertyFamilies
@@ -488,7 +481,7 @@ public class InterpretationStorage(
         name: String,
         layer: StorageLayer,
     ): PropertyValue? =
-        criticalSection {
+        base.readPoint {
             when (layer) {
                 StorageLayer.VISIBLE -> {
                     if (containsEdge(id)) edgeContentValue(id, name) else null

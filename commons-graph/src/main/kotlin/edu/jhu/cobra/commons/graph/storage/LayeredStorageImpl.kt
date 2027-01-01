@@ -330,6 +330,12 @@ public class LayeredStorageImpl(
             layers.edgeContents(id, layer)
         }
 
+    internal fun requiredEdgeContent(id: Int, name: String): PropertyValue? =
+        read {
+            state()
+            layers.visibleEdgeContent(id, name) { throw EntityNotExistException(id) }
+        }
+
     internal fun edgeContent(
         id: Int,
         name: String,

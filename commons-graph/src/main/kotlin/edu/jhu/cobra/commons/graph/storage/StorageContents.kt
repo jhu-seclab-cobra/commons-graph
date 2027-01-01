@@ -70,8 +70,11 @@ internal fun ContentStorage.edgeContent(
     id: Int,
     name: String,
 ): PropertyValue? {
-    if (!containsEdge(id)) throw EntityNotExistException(id)
-    return registered.getEdgeContent(id, name)
+    if (this is StorageAccess) return requiredEdgeContent(id, name)
+    return readPoint {
+        if (!containsEdge(id)) throw EntityNotExistException(id)
+        registered.getEdgeContent(id, name)
+    }
 }
 
 /** A reader of edge [id]'s properties for a run of reads with no write between; reads as [IStorage.getEdgeProperty]. */
